@@ -68,3 +68,10 @@ it('guards every upstream job that can write packages', function (string $name) 
     }
     expect($writers)->not->toBeEmpty();
 })->with(['release', 'nightly', 'main', 'pull-request']);
+
+it('uses no third-party action in the job that can publish', function () {
+    $actions = array_filter(array_column(forkWorkflow('fork-release')['jobs']['publish']['steps'], 'uses'));
+
+    expect($actions)->not->toBeEmpty()
+        ->and(array_filter($actions, fn (string $action) => ! str_starts_with($action, 'actions/')))->toBe([]);
+});
