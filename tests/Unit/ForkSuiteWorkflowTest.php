@@ -11,8 +11,8 @@ function suiteWorkflow(string $name = 'fork-suite'): array
     return Yaml::parseFile(dirname(__DIR__, 2)."/.github/workflows/{$name}.yaml");
 }
 
-it('runs for pull requests, by hand and for other workflows', function () {
-    expect(array_keys(suiteWorkflow()['on']))->toEqualCanonicalizing(['pull_request', 'workflow_dispatch', 'workflow_call']);
+it('runs for pull requests, pushes and by hand', function () {
+    expect(array_keys(suiteWorkflow()['on']))->toEqualCanonicalizing(['pull_request', 'workflow_dispatch', 'push']);
 });
 
 it('cannot write to the repository or the registry', function () {
@@ -54,15 +54,67 @@ it('fails when the comparison finds a regression', function () {
         ->and($job)->not->toHaveKeys(['continue-on-error', 'if']);
 });
 
-it('gates the release build on the suite', function () {
+it('checks the suite before the release build', function () {
     $jobs = suiteWorkflow('fork-release')['jobs'];
 
-    expect($jobs['suite']['uses'])->toBe('$/.github/workflows/fork-suite.yaml')
-        ->and($jobs['suite']['needs'])->toBe('check')
-        ->and($jobs['suite'])->not->toHaveKeys(['continue-on-error'])
-        ->and($jobs['build']['needs'])->toBe(['check', 'suite'])
+    expect(last($jobs['check']['steps'])['run'])->toBe('scripts/check-suite-run.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"')
+        ->and(last($jobs['check']['steps']))->not->toHaveKeys(['if', 'continue-on-error'])
+        ->and($jobs['build']['needs'])->toBe('check')
         ->and($jobs['publish']['needs'])->toBe('build');
 });
+
+// Test code in the release run could upload an artifact that the publishing job takes for a built image.
+it('runs no suite code in the release run', function () {
+    $jobs = suiteWorkflow('fork-release')['jobs'];
+
+    expect(array_keys($jobs))->toBe(['check', 'build', 'publish'])
+        ->and(array_column($jobs, 'uses'))->toBe(['$/.github/workflows/build.yaml'])
+        ->and(json_encode($jobs))->not->toContain('ci-suite', 'npm ', 'composer ')
+        ->and(suiteWorkflow()['on'])->not->toHaveKey('workflow_call');
+});
+
+/** Runs scripts/check-suite-run.sh with a gh stand-in that answers with these workflow runs. */
+function checkSuiteRun(?array $runs): array
+{
+    $dir = sys_get_temp_dir().'/suite-run-'.bin2hex(random_bytes(4));
+    mkdir($dir);
+    file_put_contents("$dir/runs.json", json_encode(['workflow_runs' => $runs]));
+    // Applies the --jq filter to the answer as gh does
+    file_put_contents("$dir/gh", "#!/bin/bash\necho \"\$2\" > $dir/url\n".($runs === null ? "exit 1\n" : "[ \"\$3\" = --jq ] && jq -r \"\$4\" $dir/runs.json\n"));
+    chmod("$dir/gh", 0755);
+    exec("PATH=$dir:/usr/bin:/bin bash ".escapeshellarg(dirname(__DIR__, 2).'/scripts/check-suite-run.sh').' me/fork '.str_repeat('a', 40).' 2>&1', $output, $exit);
+    $url = trim((string) file_get_contents("$dir/url"));
+    exec('rm -rf '.escapeshellarg($dir));
+
+    return ['exit' => $exit, 'url' => $url];
+}
+
+function suiteRun(array $change = []): array
+{
+    return $change + ['head_sha' => str_repeat('a', 40), 'event' => 'push', 'status' => 'completed', 'conclusion' => 'success', 'head_repository' => ['full_name' => 'me/fork'], 'path' => '.github/workflows/fork-suite.yaml'];
+}
+
+it('accepts a successful suite run of the same commit', function (string $event) {
+    $check = checkSuiteRun([suiteRun(['event' => $event])]);
+
+    expect($check['exit'])->toBe(0)
+        ->and($check['url'])->toStartWith('repos/me/fork/actions/workflows/fork-suite.yaml/runs?')->toContain('head_sha='.str_repeat('a', 40));
+})->with(['push', 'workflow_dispatch']);
+
+it('rejects any other suite run', function (?array $runs) {
+    expect(checkSuiteRun($runs)['exit'])->not->toBe(0);
+})->with([
+    'none' => [[]],
+    'request failed' => [null],
+    'failed' => [fn () => [suiteRun(['conclusion' => 'failure'])]],
+    'cancelled' => [fn () => [suiteRun(['conclusion' => 'cancelled'])]],
+    'skipped' => [fn () => [suiteRun(['conclusion' => 'skipped'])]],
+    'still running' => [fn () => [suiteRun(['status' => 'in_progress', 'conclusion' => null])]],
+    'another commit' => [fn () => [suiteRun(['head_sha' => str_repeat('b', 40)])]],
+    'a pull request' => [fn () => [suiteRun(['event' => 'pull_request'])]],
+    'another repository' => [fn () => [suiteRun(['head_repository' => ['full_name' => 'other/fork']])]],
+    'failed again after it passed' => [fn () => [suiteRun(['conclusion' => 'failure']), suiteRun()]],
+]);
 
 it('records the base as one full commit hash', function () {
     expect(file_get_contents(dirname(__DIR__, 2).'/.github/fork-base'))->toMatch('/\A[0-9a-f]{40}\n\z/');

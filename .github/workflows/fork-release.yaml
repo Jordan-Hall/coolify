@@ -25,6 +25,7 @@ jobs:
     name: Check the version
     if: ${{ github.repository != 'coollabsio/coolify' }}
     permissions:
+      actions: read # find the suite run of this commit
       contents: read
     runs-on: ubuntu-26.04 # https://github.com/actions/runner-images
     timeout-minutes: 10
@@ -47,16 +48,14 @@ jobs:
             exit 1
           fi
 
-  suite:
-    name: Suite
-    needs: check
-    permissions:
-      contents: read
-    uses: $/.github/workflows/fork-suite.yaml
+      - name: Check that the suite passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check-suite-run.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"
 
   build:
     name: Build
-    needs: [check, suite]
+    needs: check
     permissions:
       contents: read
     uses: $/.github/workflows/build.yaml

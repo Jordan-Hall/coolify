@@ -3,7 +3,8 @@ name: Fork suite
 on:
   pull_request:
   workflow_dispatch:
-  workflow_call:
+  push:
+    branches: [kubernetes]
 
 permissions: {}
 
@@ -51,13 +52,17 @@ jobs:
           path: suite
           persist-credentials: false
 
-      - name: Install PHP and Node.js
+      - name: Install Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install PHP
         run: |
           sudo add-apt-repository -y ppa:ondrej/php
           sudo apt-get update -q
           sudo apt-get install -yq php8.4-{cli,sqlite3,pgsql,redis,gd,intl,bcmath,gmp,mbstring,xml,curl,zip} composer rsync
-          curl -fsSL https://deb.nodesource.com/setup_24.x | sudo bash -
-          sudo apt-get install -yq nodejs
           sudo update-alternatives --set php /usr/bin/php8.4
 
       - name: Run the suite
