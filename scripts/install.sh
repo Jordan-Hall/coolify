@@ -10,6 +10,8 @@
 ## DOCKER_POOL_FORCE_OVERRIDE - Force override Docker address pool configuration, also when Docker must restart with running containers (default: false)
 ## AUTOUPDATE - Set to "false" to disable auto-updates
 ## REGISTRY_URL - Custom registry URL for Docker images (default: docker.io)
+## COOLIFY_CDN - Custom https:// CDN base URL for release files (default: https://cdn.coollabs.io/coolify)
+## COOLIFY_IMAGE - Custom image repository for the Coolify image (default: the upstream image)
 
 ## Arguments that can be passed:
 ## --preview or --nightly - Install the newest version of the preview or nightly channel and switch the instance to that update channel
@@ -31,6 +33,32 @@ DATE=$(date +"%Y%m%d-%H%M%S")
 
 OS_TYPE=$(grep -w "ID" /etc/os-release | cut -d "=" -f 2 | tr -d '"')
 ENV_FILE="/data/coolify/source/.env"
+
+# Use COOLIFY_CDN and COOLIFY_IMAGE from the environment, else from the saved $ENV_FILE
+resolve_install_source() {
+    if [ -z "${COOLIFY_CDN:-}" ]; then
+        COOLIFY_CDN=$(grep -m1 '^COOLIFY_CDN=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" || true)
+    fi
+    if [ -z "${COOLIFY_IMAGE:-}" ]; then
+        COOLIFY_IMAGE=$(grep -m1 '^COOLIFY_IMAGE=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" || true)
+    fi
+    if [ -n "$COOLIFY_CDN" ]; then
+        if [[ ! "$COOLIFY_CDN" =~ ^https://[A-Za-z0-9._~:/-]+$ ]]; then
+            echo "COOLIFY_CDN must be an https:// URL using only letters, digits and . _ ~ : / -" >&2
+            exit 1
+        fi
+        CDN="${COOLIFY_CDN%/}"
+        VERSIONS_SOURCE="$CDN/versions.json"
+    else
+        VERSIONS_SOURCE="https://cdn.coollabs.io/coolify/versions.json"
+    fi
+    if [ -n "$COOLIFY_IMAGE" ] && [[ ! "$COOLIFY_IMAGE" =~ ^[a-z0-9._:/-]+$ ]]; then
+        echo "COOLIFY_IMAGE may only use lowercase letters, digits and . _ : / -" >&2
+        exit 1
+    fi
+}
+resolve_install_source
+
 DOCKER_VERSION="latest"
 # TODO: Ask for a user
 CURRENT_USER=$USER
@@ -529,7 +557,7 @@ if [ "$OS_TYPE" = 'amzn' ]; then
 fi
 
 # Fetch versions.json once and parse all values from it
-VERSIONS_JSON=$(curl -L --silent https://cdn.coollabs.io/coolify/versions.json)
+VERSIONS_JSON=$(curl -L --silent "$VERSIONS_SOURCE")
 CHANNEL_VERSIONS=$(echo "$VERSIONS_JSON" | sed -n "/^    \"$CHANNEL\": {/,/^    }/p")
 LATEST_VERSION=$(echo "$CHANNEL_VERSIONS" | sed -n '/"coolify"/,/}/s/.*"version": *"\([^"]*\)".*/\1/p' | head -n 1)
 LATEST_HELPER_VERSION=$(echo "$CHANNEL_VERSIONS" | sed -n '/"helper"/,/}/s/.*"version": *"\([^"]*\)".*/\1/p' | head -n 1)
@@ -951,6 +979,19 @@ update_env_var() {
     fi
 }
 
+# Set KEY to VALUE, replacing an existing line for KEY or appending one
+set_env_var() {
+    local key="$1"
+    local value="$2"
+
+    if grep -q "^${key}=" "$ENV_FILE"; then
+        # awk reads the value from the environment, so characters such as | & \ in it stay literal
+        KEY="$key" VALUE="$value" awk 'index($0, ENVIRON["KEY"] "=") == 1 { $0 = ENVIRON["KEY"] "=" ENVIRON["VALUE"] } { print }' "$ENV_FILE" >"$ENV_FILE.tmp" && mv "$ENV_FILE.tmp" "$ENV_FILE"
+    else
+        printf '%s=%s\n' "$key" "$value" >>"$ENV_FILE"
+    fi
+}
+
 # Quote a user-supplied value so that Docker Compose and phpdotenv both read it back unchanged
 # (spaces, #, $ and quotes otherwise break parsing or change the value).
 quote_env_value() {
@@ -993,6 +1034,17 @@ fi
 if [ -n "${REGISTRY_URL+x}" ]; then
     # Only update if REGISTRY_URL was explicitly provided
     update_env_var "REGISTRY_URL" "$REGISTRY_URL"
+fi
+
+if [ -n "$COOLIFY_CDN" ]; then
+    set_env_var "COOLIFY_CDN" "$COOLIFY_CDN"
+    set_env_var "VERSIONS_URL" "$CDN/versions.json"
+    set_env_var "UPGRADE_SCRIPT_URL" "$CDN/upgrade.sh"
+    set_env_var "RELEASES_URL" "$CDN/releases.json"
+fi
+
+if [ -n "$COOLIFY_IMAGE" ]; then
+    set_env_var "COOLIFY_IMAGE" "$COOLIFY_IMAGE"
 fi
 
 if [ "$AUTOUPDATE" = "false" ]; then

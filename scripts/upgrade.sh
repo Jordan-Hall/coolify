@@ -12,6 +12,35 @@ elif [ -f "$ENV_FILE" ] && grep -q "^REGISTRY_URL=" "$ENV_FILE"; then
 else
     REGISTRY_URL="docker.io"
 fi
+
+# Use COOLIFY_CDN and COOLIFY_IMAGE from the environment, else from the saved $ENV_FILE (same as install.sh)
+resolve_upgrade_source() {
+    if [ -z "${COOLIFY_CDN:-}" ]; then
+        COOLIFY_CDN=$(grep -m1 '^COOLIFY_CDN=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" || true)
+    fi
+    if [ -z "${COOLIFY_IMAGE:-}" ]; then
+        COOLIFY_IMAGE=$(grep -m1 '^COOLIFY_IMAGE=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" || true)
+    fi
+    if [ -n "$COOLIFY_CDN" ]; then
+        if [[ ! "$COOLIFY_CDN" =~ ^https://[A-Za-z0-9._~:/-]+$ ]]; then
+            echo "COOLIFY_CDN must be an https:// URL using only letters, digits and . _ ~ : / -" >&2
+            exit 1
+        fi
+        CDN="${COOLIFY_CDN%/}"
+    fi
+    if [ -n "$COOLIFY_IMAGE" ]; then
+        if [[ ! "$COOLIFY_IMAGE" =~ ^[a-z0-9._:/-]+$ ]]; then
+            echo "COOLIFY_IMAGE may only use lowercase letters, digits and . _ : / -" >&2
+            exit 1
+        fi
+        # Exported so that every docker compose call in this script sees the image
+        export COOLIFY_IMAGE
+    else
+        unset COOLIFY_IMAGE
+    fi
+}
+resolve_upgrade_source
+
 SKIP_BACKUP=${4:-false}
 STATUS_FILE="/data/coolify/source/.upgrade-status"
 STATUS_LOCK_FILE="/data/coolify/source/.upgrade-status.lock"
@@ -118,6 +147,9 @@ echo "Started: $(date '+%Y-%m-%d %H:%M:%S')" >>"$LOGFILE"
 echo "Target Version: ${LATEST_IMAGE}" >>"$LOGFILE"
 echo "Helper Version: ${LATEST_HELPER_VERSION}" >>"$LOGFILE"
 echo "Registry URL: ${REGISTRY_URL}" >>"$LOGFILE"
+if [ -n "$COOLIFY_IMAGE" ]; then
+    echo "Coolify image: ${COOLIFY_IMAGE}" >>"$LOGFILE"
+fi
 echo "============================================================" >>"$LOGFILE"
 
 log_section "Step 1/6: Downloading configuration files"
@@ -292,6 +324,10 @@ ensure_flux_port() {
 log "Checking environment variables..."
 quote_root_user_env_values
 set_env_var "REGISTRY_URL" "$REGISTRY_URL"
+# The helper container that restarts Coolify reads the saved file, not this environment
+if [ -n "$COOLIFY_IMAGE" ]; then
+    set_env_var "COOLIFY_IMAGE" "$COOLIFY_IMAGE"
+fi
 update_env_var "PUSHER_APP_ID" "$(openssl rand -hex 32)"
 update_env_var "PUSHER_APP_KEY" "$(openssl rand -hex 32)"
 update_env_var "PUSHER_APP_SECRET" "$(openssl rand -hex 32)"
