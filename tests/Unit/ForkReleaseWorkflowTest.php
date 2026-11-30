@@ -1,0 +1,70 @@
+<?php
+
+use Symfony\Component\Yaml\Yaml;
+
+/**
+ * Checks that a fork can only publish to its own registry and releases, and that upstream
+ * publishing jobs cannot run in a fork.
+ */
+function forkWorkflow(string $name): array
+{
+    return Yaml::parseFile(dirname(__DIR__, 2)."/.github/workflows/{$name}.yaml");
+}
+
+it('runs only by hand and never on the upstream repository', function () {
+    $workflow = forkWorkflow('fork-release');
+
+    expect(array_keys($workflow['on']))->toBe(['workflow_dispatch'])
+        ->and($workflow['permissions'])->toBe([])
+        ->and($workflow['jobs']['check']['if'])->toBe("\${{ github.repository != 'coollabsio/coolify' }}")
+        ->and($workflow['jobs']['build']['needs'])->toBe('check')
+        ->and($workflow['jobs']['publish']['needs'])->toBe('build');
+});
+
+it('publishes only to the registry and releases of the fork', function () {
+    $steps = forkWorkflow('fork-release')['jobs']['publish']['steps'];
+    $commands = implode("\n", array_column($steps, 'run'));
+
+    expect($commands)->toContain('ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION')
+        ->not->toContain('coollabsio')
+        ->not->toContain('docker.io');
+});
+
+it('makes the release public only after the image and every asset are uploaded', function () {
+    $names = array_column(forkWorkflow('fork-release')['jobs']['publish']['steps'], 'name');
+    $commands = implode("\n", array_column(forkWorkflow('fork-release')['jobs']['publish']['steps'], 'run'));
+
+    expect(array_search('Push the built images', $names))->toBeLessThan(array_search('Create the GitHub release', $names))
+        ->and(strpos($commands, '--draft --title'))->toBeInt()
+        ->and(strpos($commands, '--draft --title'))->toBeLessThan(strpos($commands, '--draft=false --latest'));
+});
+
+it('passes the version to shell commands only through the environment', function () {
+    foreach (forkWorkflow('fork-release')['jobs'] as $job) {
+        foreach ($job['steps'] ?? [] as $step) {
+            expect($step['run'] ?? '')->not->toContain('${{');
+        }
+    }
+});
+
+it('guards every upstream job that can write packages', function (string $name) {
+    $jobs = forkWorkflow($name)['jobs'];
+    $guarded = function (string $id) use (&$guarded, $jobs): bool {
+        if (str_contains($jobs[$id]['if'] ?? '', "github.repository == 'coollabsio/coolify'")) {
+            return true;
+        }
+        foreach ((array) ($jobs[$id]['needs'] ?? []) as $need) {
+            if ($guarded($need)) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+    $writers = array_filter(array_keys($jobs), fn (string $id) => isset($jobs[$id]['permissions']['packages']));
+
+    foreach ($writers as $id) {
+        expect($guarded($id))->toBeTrue("$name job $id can publish from a fork");
+    }
+    expect($writers)->not->toBeEmpty();
+})->with(['release', 'nightly', 'main', 'pull-request']);
