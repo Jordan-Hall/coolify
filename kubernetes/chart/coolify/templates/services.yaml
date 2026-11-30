@@ -1,0 +1,48 @@
+{{- $name := include "coolify.name" . }}
+{{- $root := . }}
+{{- range list
+  (dict "suffix" "" "component" "web" "ports" (list (list "http" 8080)))
+  (dict "suffix" "-realtime" "component" "realtime" "ports" (list (list "realtime" 6001) (list "terminal" 6002)))
+  (dict "suffix" "-flux" "component" "flux" "ports" (list (list "flux" 7443) (list "flux-internal" 7080)))
+}}
+{{- $arg := dict "root" $root "component" .component }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}{{ .suffix }}
+  namespace: {{ $root.Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+spec:
+  selector: {{- include "coolify.selector" $arg | nindent 4 }}
+  ports:
+  {{- range .ports }}
+    - {name: {{ index . 0 }}, port: {{ index . 1 }}, targetPort: {{ index . 0 }}}
+  {{- end }}
+{{- end }}
+{{- if ne .Values.service.type "ClusterIP" }}
+{{- range list
+  (dict "suffix" "-public" "component" "web" "ports" (list (list "http" .Values.service.port)))
+  (dict "suffix" "-realtime-public" "component" "realtime" "ports" (list (list "realtime" .Values.service.realtimePort) (list "terminal" .Values.service.terminalPort)))
+  (dict "suffix" "-flux-public" "component" "flux" "ports" (list (list "flux" .Values.service.fluxPort)))
+}}
+{{- $arg := dict "root" $root "component" .component }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}{{ .suffix }}
+  namespace: {{ $root.Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+  {{- with $root.Values.service.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ $root.Values.service.type }}
+  selector: {{- include "coolify.selector" $arg | nindent 4 }}
+  ports:
+  {{- range .ports }}
+    - {name: {{ index . 0 }}, port: {{ index . 1 }}, targetPort: {{ index . 0 }}}
+  {{- end }}
+{{- end }}
+{{- end }}

@@ -172,6 +172,25 @@ it('makes no backup when no migration is needed or the database is new', functio
     'new' => [fn () => fn () => DB::table('migrations')->delete()],
 ]);
 
+it('clears the cache for a new version only', function () {
+    fakeUpgradeProcesses();
+    Cache::put('lock', 'held');
+    $this->artisan('kubernetes:migrate')->assertExitCode(0);
+    expect(Cache::get('lock'))->toBeNull();
+
+    Cache::put('lock', 'held');
+    $this->artisan('kubernetes:migrate')->assertExitCode(0);
+    expect(Cache::get('lock'))->toBe('held');
+});
+
+it('keeps the cache when the migration fails', function () {
+    fakeUpgradeProcesses('migrate');
+    Cache::put('lock', 'held');
+
+    $this->artisan('kubernetes:migrate')->assertExitCode(1);
+    expect(Cache::get('lock'))->toBe('held');
+});
+
 it('refuses to migrate a newer database', function () {
     addUnknownMigration();
     $order = fakeUpgradeProcesses();

@@ -1,0 +1,44 @@
+{{- $name := include "coolify.name" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-config
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" (dict "root" . "component" "config") | nindent 4 }}
+data:
+{{- $defaults := dict
+  "APP_NAME" "Coolify"
+  "NODE_EXTRA_CA_CERTS" "/etc/ssl/certs/ca-certificates.crt"
+  "APP_ENV" "production"
+  "COOLIFY_RUNTIME" "kubernetes"
+  "COOLIFY_OWNER" .Values.owner
+  "COOLIFY_RELEASE" .Release.Name
+  "COOLIFY_NAMESPACE" .Release.Namespace
+  "DB_HOST" (ternary (printf "%s-db" $name) .Values.postgresql.external.host .Values.postgresql.enabled)
+  "DB_PORT" (ternary "5432" (.Values.postgresql.external.port | toString) .Values.postgresql.enabled)
+  "DB_DATABASE" (ternary "coolify" .Values.postgresql.external.database .Values.postgresql.enabled)
+  "DB_USERNAME" (ternary "coolify" .Values.postgresql.external.username .Values.postgresql.enabled)
+  "REDIS_HOST" (ternary (printf "%s-redis" $name) .Values.redis.external.host .Values.redis.enabled)
+  "REDIS_PORT" (ternary "6379" (.Values.redis.external.port | toString) .Values.redis.enabled)
+  "PUSHER_BACKEND_HOST" (printf "%s-realtime" $name)
+  "PUSHER_BACKEND_PORT" "6001"
+  "REALTIME_HOST" (printf "%s-realtime" $name)
+  "TERMINAL_AUTH_HOST" $name
+  "FLUX_HOST" (printf "%s-flux" $name)
+  "FLUX_INTERNAL_URL" (printf "http://%s-flux:7080" $name)
+  "FLUX_INTERNAL_LISTEN_ADDRESS" "0.0.0.0:7080"
+  "FLUX_EVENTS_URL" (printf "http://%s:8080/api/v1/internal/sentinel/control/events" $name)
+  "FLUX_PORT" (.Values.service.fluxPort | toString)
+  "PHP_MEMORY_LIMIT" "256M"
+  "PHP_FPM_PM_CONTROL" "dynamic"
+  "PHP_FPM_PM_START_SERVERS" "1"
+  "PHP_FPM_PM_MIN_SPARE_SERVERS" "1"
+  "PHP_FPM_PM_MAX_SPARE_SERVERS" "10"
+}}
+{{- if and .Values.ingress.enabled .Values.domain }}
+{{- $_ := set $defaults "PUSHER_PORT" (ternary "443" "80" .Values.ingress.tls.enabled) }}
+{{- $_ := set $defaults "TERMINAL_PORT" (ternary "443" "80" .Values.ingress.tls.enabled) }}
+{{- end }}
+{{- range $key, $value := merge (dict) .Values.env $defaults }}
+  {{ $key }}: {{ $value | toString | quote }}
+{{- end }}

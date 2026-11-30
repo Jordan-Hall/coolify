@@ -1,0 +1,235 @@
+<?php
+
+use Symfony\Component\Process\Process;
+use Symfony\Component\Yaml\Yaml;
+
+/** Renders the chart as "helm template" does. Helm must be installed: the chart is part of the product. */
+function helmTemplate(array $set = [], string $release = 'coolify', array $flags = []): Process
+{
+    $command = ['helm', 'template', $release, dirname(__DIR__, 2).'/kubernetes/chart/coolify', '--namespace', 'coolify-system', ...$flags];
+    foreach ($set + ['existingSecret' => 'coolify-env'] as $key => $value) {
+        array_push($command, '--set', "{$key}={$value}");
+    }
+    $process = new Process($command);
+    $process->run();
+
+    return $process;
+}
+
+function renderChart(array $set = [], string $release = 'coolify', array $flags = []): array
+{
+    $process = helmTemplate($set, $release, $flags);
+    expect($process->getExitCode())->toBe(0, $process->getErrorOutput());
+    $objects = [];
+    foreach (preg_split('/^---$/m', $process->getOutput()) as $document) {
+        if ($object = Yaml::parse($document)) {
+            $objects["{$object['kind']}/{$object['metadata']['name']}"] = $object;
+        }
+    }
+
+    return $objects;
+}
+
+function chartPods(array $objects): array
+{
+    return array_filter(array_map(fn ($object) => $object['spec']['template'] ?? null, $objects));
+}
+
+function migrationJob(array $objects): string
+{
+    return array_values(preg_grep('#^Job/#', array_keys($objects)))[0];
+}
+
+it('runs every part of Coolify in its own pod', function () {
+    $objects = renderChart();
+    $workloads = array_keys(chartPods($objects));
+    sort($workloads);
+
+    expect($workloads)->toBe([
+        'Deployment/coolify', 'Deployment/coolify-flux', 'Deployment/coolify-realtime', 'Deployment/coolify-scheduler',
+        'Deployment/coolify-worker', migrationJob($objects), 'StatefulSet/coolify-db', 'StatefulSet/coolify-redis',
+    ]);
+});
+
+it('runs without Docker, root or privileges', function () {
+    $objects = renderChart(['extraCa.configMap' => 'company-ca']);
+    expect(json_encode($objects))->not->toContain('docker.sock')->not->toContain('hostPath')->not->toContain('hostNetwork')->not->toContain('privileged');
+    foreach (chartPods($objects) as $name => $pod) {
+        $spec = $pod['spec'];
+        expect($spec['automountServiceAccountToken'])->toBeFalse($name)
+            ->and($spec['securityContext']['runAsNonRoot'])->toBeTrue($name)
+            ->and($spec['securityContext']['seccompProfile'])->toBe(['type' => 'RuntimeDefault']);
+        foreach ([...$spec['containers'], ...($spec['initContainers'] ?? [])] as $container) {
+            expect($container['securityContext'])->toBe(['allowPrivilegeEscalation' => false, 'capabilities' => ['drop' => ['ALL']]])
+                ->and($container['resources'])->toHaveKeys(['requests.cpu', 'requests.memory', 'limits.memory']);
+        }
+    }
+});
+
+it('starts pods only on a database that their version can use', function () {
+    foreach (chartPods(renderChart()) as $name => $pod) {
+        if (str_starts_with($name, 'Deployment/')) {
+            expect(end($pod['spec']['initContainers'])['command'])->toBe(['php', 'artisan', 'kubernetes:await-schema']);
+        }
+    }
+});
+
+it('migrates in a new Job for every release', function () {
+    $first = migrationJob(renderChart());
+
+    expect(migrationJob(renderChart(['image.tag' => '9.9.9'])))->not->toBe($first)
+        ->and(migrationJob(renderChart(['postgresql.external.host' => 'other'])))->not->toBe($first)
+        ->and(migrationJob(renderChart()))->toBe($first);
+});
+
+it('keeps the dashboard available during an upgrade', function () {
+    $spec = renderChart()['Deployment/coolify']['spec'];
+
+    expect($spec['strategy'])->toBe(['type' => 'RollingUpdate', 'rollingUpdate' => ['maxSurge' => 1, 'maxUnavailable' => 0]])
+        ->and($spec['template']['spec']['containers'][0])->toHaveKeys(['readinessProbe', 'livenessProbe', 'startupProbe', 'lifecycle'])
+        ->and(renderChart()['Deployment/coolify-worker']['spec']['strategy'])->toBe(['type' => 'Recreate']);
+});
+
+it('connects every Service to a pod that listens on its port', function (array $set) {
+    $objects = renderChart($set);
+    foreach ($objects as $name => $service) {
+        if ($service['kind'] !== 'Service') {
+            continue;
+        }
+        $pods = array_filter(chartPods($objects), fn ($pod) => array_intersect_assoc($service['spec']['selector'], $pod['metadata']['labels']) === $service['spec']['selector']);
+        expect($pods)->toHaveCount(1, $name);
+        $ports = array_merge(...array_map(fn ($container) => array_column($container['ports'] ?? [], 'name'), array_values($pods)[0]['spec']['containers']));
+        foreach ($service['spec']['ports'] as $port) {
+            expect($ports)->toContain($port['targetPort']);
+        }
+    }
+})->with(['LoadBalancer' => [[]], 'NodePort' => [['service.type' => 'NodePort']], 'ClusterIP' => [['service.type' => 'ClusterIP']]]);
+
+it('gives the pods the addresses of the Services', function (string $release, string $name) {
+    $objects = renderChart([], $release);
+    $config = $objects["ConfigMap/{$name}-config"]['data'];
+
+    expect($config)->toMatchArray([
+        'COOLIFY_RUNTIME' => 'kubernetes',
+        'DB_HOST' => "{$name}-db", 'REDIS_HOST' => "{$name}-redis",
+        'PUSHER_BACKEND_HOST' => "{$name}-realtime", 'REALTIME_HOST' => "{$name}-realtime", 'TERMINAL_AUTH_HOST' => $name,
+        'FLUX_HOST' => "{$name}-flux", 'FLUX_INTERNAL_URL' => "http://{$name}-flux:7080",
+        'FLUX_EVENTS_URL' => "http://{$name}:8080/api/v1/internal/sentinel/control/events",
+    ]);
+    foreach (['-db', '-redis', '-realtime', '-flux', ''] as $suffix) {
+        expect($objects)->toHaveKey("Service/{$name}{$suffix}");
+    }
+    expect($objects["Service/{$name}"]['spec']['ports'][0]['port'])->toBe(8080);
+})->with([['coolify', 'coolify'], ['team', 'team-coolify']]);
+
+it('puts no secret in the objects it renders', function () {
+    $objects = renderChart();
+    expect(preg_grep('#^Secret/#', array_keys($objects)))->toBe([]);
+    foreach (chartPods($objects) as $name => $pod) {
+        if (! str_starts_with($name, 'StatefulSet/')) {
+            expect(end($pod['spec']['containers'])['envFrom'][1])->toBe(['secretRef' => ['name' => 'coolify-env']]);
+        }
+    }
+});
+
+it('refuses to make a new APP_KEY without a cluster', function () {
+    $process = helmTemplate(['existingSecret' => '']);
+
+    expect($process->getExitCode())->not->toBe(0)->and($process->getErrorOutput())->toContain('existingSecret is required');
+});
+
+it('refuses settings that cannot work', function (array $set, string $reason) {
+    $process = helmTemplate($set);
+
+    expect($process->getExitCode())->not->toBe(0)->and($process->getErrorOutput())->toContain($reason);
+})->with([
+    [['postgresql.enabled' => 'false'], 'postgresql.external.host is required'],
+    [['redis.enabled' => 'false'], 'redis.external.host is required'],
+    [['ingress.enabled' => 'true'], 'domain is required'],
+    [['web.replicas' => '2'], 'ReadWriteMany'],
+    [['owner' => 'nobody'], 'owner'],
+    [['service.type' => 'Nothing'], 'type'],
+    [['web.replica' => '2'], 'replica'],
+    [['service.port' => '70000'], 'port'],
+    [['image.digest' => 'latest'], 'digest'],
+]);
+
+it('uses another database and Redis', function () {
+    $objects = renderChart(['postgresql.enabled' => 'false', 'postgresql.external.host' => 'pg.test', 'postgresql.external.port' => '6432', 'redis.enabled' => 'false', 'redis.external.host' => 'redis.test']);
+
+    expect(array_keys($objects))->not->toContain('StatefulSet/coolify-db', 'StatefulSet/coolify-redis', 'Service/coolify-db')
+        ->and($objects['ConfigMap/coolify-config']['data'])->toMatchArray(['DB_HOST' => 'pg.test', 'DB_PORT' => '6432', 'REDIS_HOST' => 'redis.test']);
+});
+
+it('keeps the data at uninstall', function () {
+    $objects = renderChart();
+
+    expect($objects['PersistentVolumeClaim/coolify-storage']['metadata']['annotations'])->toBe(['helm.sh/resource-policy' => 'keep'])
+        ->and($objects['StatefulSet/coolify-db']['spec']['persistentVolumeClaimRetentionPolicy'])->toBe(['whenDeleted' => 'Retain', 'whenScaled' => 'Retain']);
+});
+
+it('restarts the pods when a setting changes', function () {
+    $checksum = fn (array $set) => renderChart($set)['Deployment/coolify-worker']['spec']['template']['metadata']['annotations']['checksum/config'];
+
+    expect($checksum(['env.APP_NAME' => 'Other']))->not->toBe($checksum([]));
+});
+
+it('lets only Coolify reach the database, Redis and the Flux commands', function (string $policy, int $port, array $components) {
+    $ingress = renderChart()["NetworkPolicy/{$policy}"]['spec']['ingress'];
+    $rules = array_values(array_filter($ingress, fn ($rule) => in_array(['port' => $port], $rule['ports'])));
+
+    expect($rules)->toHaveCount(1)
+        ->and($rules[0]['from'][0]['podSelector']['matchLabels']['app.kubernetes.io/instance'])->toBe('coolify')
+        ->and($rules[0]['from'][0]['podSelector']['matchExpressions'][0]['values'])->toBe($components);
+})->with([
+    ['coolify-db', 5432, ['web', 'worker', 'scheduler', 'realtime', 'flux', 'migration']],
+    ['coolify-redis', 6379, ['web', 'worker', 'scheduler', 'realtime', 'flux', 'migration']],
+    ['coolify-flux', 7080, ['web', 'worker', 'scheduler']],
+]);
+
+it('never exposes the Flux commands outside the cluster', function () {
+    expect(array_column(renderChart()['Service/coolify-flux-public']['spec']['ports'], 'targetPort'))->toBe(['flux']);
+});
+
+it('serves a domain with TLS', function () {
+    $objects = renderChart(['domain' => 'coolify.test', 'ingress.enabled' => 'true', 'ingress.tls.enabled' => 'true', 'ingress.className' => 'traefik']);
+    $spec = $objects['Ingress/coolify']['spec'];
+
+    expect($spec['ingressClassName'])->toBe('traefik')
+        ->and($spec['tls'])->toBe([['hosts' => ['coolify.test'], 'secretName' => 'coolify-tls']])
+        ->and($spec['rules'][0]['host'])->toBe('coolify.test')
+        ->and($objects['ConfigMap/coolify-config']['data'])->toMatchArray(['PUSHER_PORT' => '443', 'TERMINAL_PORT' => '443']);
+});
+
+it('trusts a company certificate in every Coolify container', function () {
+    foreach (chartPods(renderChart(['extraCa.configMap' => 'company-ca', 'extraCa.key' => 'root.pem'])) as $name => $pod) {
+        if (str_starts_with($name, 'StatefulSet/')) {
+            continue;
+        }
+        expect($pod['spec']['initContainers'][0]['name'])->toBe('prepare-ca');
+        foreach ([...array_slice($pod['spec']['initContainers'], 1), ...$pod['spec']['containers']] as $container) {
+            expect(array_column($container['volumeMounts'], 'mountPath'))->toContain('/etc/ssl/certs/ca-certificates.crt');
+        }
+    }
+});
+
+it('creates the first user from a Secret', function () {
+    $environment = collect(renderChart(['rootUser.existingSecret' => 'first-user'])[migrationJob(renderChart(['rootUser.existingSecret' => 'first-user']))]['spec']['template']['spec']['containers'][0]['env']);
+
+    expect($environment->pluck('valueFrom.secretKeyRef.key', 'name')->filter()->all())
+        ->toBe(['ROOT_USERNAME' => 'username', 'ROOT_USER_EMAIL' => 'email', 'ROOT_USER_PASSWORD' => 'password']);
+});
+
+it('uses the pinned image', function () {
+    $digest = 'sha256:'.str_repeat('a', 64);
+    $objects = renderChart(['image.repository' => 'registry.test/coolify', 'image.digest' => $digest]);
+
+    expect($objects['Deployment/coolify']['spec']['template']['spec']['containers'][0]['image'])->toBe("registry.test/coolify@{$digest}");
+});
+
+it('passes the checks of Helm', function () {
+    $process = new Process(['helm', 'lint', '--strict', dirname(__DIR__, 2).'/kubernetes/chart/coolify', '--set', 'existingSecret=coolify-env']);
+    $process->run();
+
+    expect($process->getExitCode())->toBe(0, $process->getOutput());
+});

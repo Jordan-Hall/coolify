@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Support\Kubernetes\SchemaState;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\Storage;
 class KubernetesMigrate extends Command
 {
     private const DIRECTORY = 'coolify/before-upgrade';
+
+    private const CACHE_VERSION = 'kubernetes:cache-version';
 
     private const BACKUPS_TO_KEEP = 5;
 
@@ -33,9 +36,22 @@ class KubernetesMigrate extends Command
             return self::FAILURE;
         }
 
-        return $this->artisan('migrate', '--force') && $this->artisan('db:seed', '--class=ProductionSeeder', '--force')
-            ? self::SUCCESS
-            : self::FAILURE;
+        if (! $this->artisan('migrate', '--force') || ! $this->artisan('db:seed', '--class=ProductionSeeder', '--force')) {
+            return self::FAILURE;
+        }
+        $this->clearCacheOfOtherVersion();
+
+        return self::SUCCESS;
+    }
+
+    /** Cached objects of another version may not be readable. */
+    private function clearCacheOfOtherVersion(): void
+    {
+        $version = config('constants.coolify.version');
+        if (Cache::get(self::CACHE_VERSION) !== $version) {
+            Cache::flush();
+            Cache::forever(self::CACHE_VERSION, $version);
+        }
     }
 
     private function backup(): bool

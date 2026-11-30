@@ -38,7 +38,11 @@ class Init extends Command
     {
         // Tests share bootstrap/cache with a running instance, so they must not cache the testing config.
         if (! app()->runningUnitTests()) {
-            Artisan::call('optimize:clear');
+            // On Kubernetes, the pods share one cache. A pod that restarts must not remove its locks and
+            // limits, so it rebuilds only its own files and the migration Job clears the cache.
+            if (! config('constants.kubernetes.enabled')) {
+                Artisan::call('optimize:clear');
+            }
             Artisan::call('optimize');
         }
         // On Kubernetes, the worker pod runs the rest. A web pod that restarts must not fail running jobs.

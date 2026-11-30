@@ -1,0 +1,8 @@
+apiVersion: v2
+name: coolify
+description: Coolify on Kubernetes, without Docker
+type: application
+# The release build sets both versions.
+version: 0.0.0
+appVersion: "0.0.0"
+kubeVersion: ">=1.29.0-0"

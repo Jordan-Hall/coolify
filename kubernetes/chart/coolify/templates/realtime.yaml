@@ -1,0 +1,85 @@
+{{- $name := include "coolify.name" . }}
+{{- $arg := dict "root" . "component" "realtime" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-realtime
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+spec:
+  replicas: {{ .Values.realtime.replicas }}
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {{- include "coolify.selector" $arg | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "coolify.labels" $arg | nindent 8 }}
+      annotations: {{- include "coolify.podAnnotations" $arg | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: 60
+      {{- include "coolify.podSettings" $arg | nindent 6 }}
+      initContainers: {{- include "coolify.awaitSchema" $arg | nindent 8 }}
+      containers:
+        - name: reverb
+          {{- include "coolify.container" (dict "root" . "role" "realtime") | nindent 10 }}
+          command: [/etc/s6-overlay/s6-rc.d/reverb/run]
+          ports:
+            - {name: realtime, containerPort: 6001}
+          readinessProbe:
+            httpGet: {path: /up, port: realtime}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /up, port: realtime}
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            failureThreshold: 4
+          resources: {{- toYaml .Values.realtime.resources | nindent 12 }}
+        - name: terminal
+          {{- include "coolify.container" (dict "root" . "role" "realtime") | nindent 10 }}
+          command: [/etc/s6-overlay/s6-rc.d/terminal-server/run]
+          ports:
+            - {name: terminal, containerPort: 6002}
+          readinessProbe:
+            httpGet: {path: /ready, port: terminal}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: terminal}
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            failureThreshold: 4
+          resources: {{- toYaml .Values.realtime.resources | nindent 12 }}
+      volumes: {{- include "coolify.volumes" $arg | nindent 8 }}
+---
+{{- $arg := dict "root" . "component" "flux" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-flux
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {{- include "coolify.selector" $arg | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "coolify.labels" $arg | nindent 8 }}
+      annotations: {{- include "coolify.podAnnotations" $arg | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: 40
+      {{- include "coolify.podSettings" $arg | nindent 6 }}
+      initContainers: {{- include "coolify.awaitSchema" $arg | nindent 8 }}
+      containers:
+        - name: flux
+          {{- include "coolify.container" (dict "root" . "role" "flux") | nindent 10 }}
+          command: [php, artisan, "flux:supervise"]
+          ports:
+            - {name: flux, containerPort: 7443}
+            - {name: flux-internal, containerPort: 7080}
+          resources: {{- toYaml .Values.flux.resources | nindent 12 }}
+      volumes: {{- include "coolify.volumes" $arg | nindent 8 }}

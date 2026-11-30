@@ -1,0 +1,109 @@
+{{- $root := . }}
+{{- $name := include "coolify.name" . }}
+{{- range list
+  (dict "suffix" "db" "component" "postgresql" "values" .Values.postgresql "port" 5432 "user" 70 "mount" "/var/lib/postgresql/data")
+  (dict "suffix" "redis" "component" "redis" "values" .Values.redis "port" 6379 "user" 999 "mount" "/data")
+}}
+{{- if .values.enabled }}
+{{- $arg := dict "root" $root "component" .component }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-{{ .suffix }}
+  namespace: {{ $root.Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+spec:
+  clusterIP: None
+  selector: {{- include "coolify.selector" $arg | nindent 4 }}
+  ports:
+    - {name: {{ .component }}, port: {{ .port }}, targetPort: {{ .component }}}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}-{{ .suffix }}
+  namespace: {{ $root.Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+spec:
+  serviceName: {{ $name }}-{{ .suffix }}
+  replicas: 1
+  # Uninstall and scale-down never delete the data.
+  persistentVolumeClaimRetentionPolicy: {whenDeleted: Retain, whenScaled: Retain}
+  selector:
+    matchLabels: {{- include "coolify.selector" $arg | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "coolify.selector" $arg | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .user }}
+        runAsGroup: {{ .user }}
+        fsGroup: {{ .user }}
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      {{- include "coolify.placement" $root | nindent 6 }}
+      containers:
+        - name: {{ .component }}
+          image: {{ .values.image | quote }}
+          securityContext: {{- include "coolify.containerSecurity" $root | nindent 12 }}
+          ports:
+            - {name: {{ .component }}, containerPort: {{ .port }}}
+          {{- if eq .component "postgresql" }}
+          env:
+            - {name: POSTGRES_USER, value: coolify}
+            - {name: POSTGRES_DB, value: coolify}
+            # A subdirectory, because the root of some volumes contains lost+found.
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ include "coolify.secretName" $root }}, key: DB_PASSWORD}}
+          startupProbe:
+            exec: {command: [pg_isready, -U, coolify, -d, coolify]}
+            periodSeconds: 3
+            failureThreshold: 200
+          readinessProbe:
+            exec: {command: [pg_isready, -U, coolify, -d, coolify]}
+            periodSeconds: 5
+          livenessProbe:
+            exec: {command: [pg_isready, -U, coolify, -d, coolify]}
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          {{- else }}
+          command: [sh, -c]
+          # The password comes from the standard input, so it is not in the process list.
+          args: ['printf "requirepass %s\n" "$REDIS_PASSWORD" | exec redis-server - --save 20 1 --loglevel warning --dir /data']
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ include "coolify.secretName" $root }}, key: REDIS_PASSWORD}}
+            - name: REDISCLI_AUTH
+              valueFrom: {secretKeyRef: {name: {{ include "coolify.secretName" $root }}, key: REDIS_PASSWORD}}
+          readinessProbe:
+            exec: {command: [sh, -c, 'test "$(redis-cli ping)" = PONG']}
+            periodSeconds: 5
+          livenessProbe:
+            exec: {command: [sh, -c, 'redis-cli ping | grep -Eq "PONG|LOADING"']}
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          {{- end }}
+          volumeMounts:
+            - {name: data, mountPath: {{ .mount }}}
+          resources: {{- toYaml .values.resources | nindent 12 }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .values.className }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests: {storage: {{ .values.size }}}
+{{- end }}
+{{- end }}

@@ -1,0 +1,51 @@
+{{- $name := include "coolify.name" . }}
+{{- $arg := dict "root" . "component" "migration" }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  # A new name for each release, because a Job cannot change.
+  name: {{ $name }}-migrate-{{ printf "%v %s %s" .Release.Revision (include "coolify.image" .) (toJson .Values) | sha256sum | trunc 10 }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+spec:
+  backoffLimit: 20
+  template:
+    metadata:
+      labels: {{- include "coolify.labels" $arg | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      {{- include "coolify.podSettings" $arg | nindent 6 }}
+      initContainers:
+        {{- include "coolify.prepareCa" . | nindent 8 }}
+        # The volume hides the directories of the image, so copy what is missing.
+        - name: prepare-storage
+          {{- include "coolify.container" (dict "root" . "role" "init") | nindent 10 }}
+            - {name: storage, mountPath: /volume}
+          command: [sh, -c]
+          args:
+            - |
+              set -e
+              for directory in ssh/keys ssh/mux applications databases services backups images deployments upload public; do
+                mkdir -p "/volume/app/$directory"
+              done
+              mkdir -p /volume/flux
+              chmod 700 /volume/app/ssh /volume/app/ssh/keys /volume/flux
+          resources: {{- toYaml .Values.migration.resources | nindent 12 }}
+        - name: await-database
+          {{- include "coolify.container" (dict "root" . "role" "init") | nindent 10 }}
+          command: [sh, -c]
+          args:
+            - |
+              for _ in $(seq 300); do
+                pg_isready --quiet --host "$DB_HOST" --port "$DB_PORT" --username "$DB_USERNAME" && exit 0
+                sleep 2
+              done
+              echo "The database does not answer at $DB_HOST:$DB_PORT." >&2
+              exit 1
+          resources: {{- toYaml .Values.migration.resources | nindent 12 }}
+      containers:
+        - name: migrate
+          {{- include "coolify.container" (dict "root" . "role" "migration") | nindent 10 }}
+          command: [php, artisan, "kubernetes:migrate"]
+          resources: {{- toYaml .Values.migration.resources | nindent 12 }}
+      volumes: {{- include "coolify.volumes" $arg | nindent 8 }}

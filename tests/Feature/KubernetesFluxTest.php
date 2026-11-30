@@ -89,6 +89,19 @@ it('stops cleanly with the pod', function () {
     expect($result)->toBe(['exit' => 0, 'started' => 1]);
 });
 
+it('does not restart Flux when the cache is cleared', function () {
+    SuperviseFlux::request(SuperviseFlux::RESTART);
+    $slept = 0;
+    Sleep::whenFakingSleep(function () use (&$slept) {
+        if (++$slept === 2) {
+            Cache::flush();
+        }
+    });
+
+    expect(superviseFlux([Process::describe()->iterations(8)->exitCode(0), Process::describe()->exitCode(3)]))
+        ->toBe(['exit' => 1, 'started' => 1]);
+});
+
 it('stops a waiting pod', function () {
     $checks = 0;
 
@@ -102,9 +115,9 @@ it('asks the Flux pod instead of an s6 service', function (bool $restart, string
 
     RestartFlux::run(restart: $restart);
 
-    expect((int) Cache::get($key))->toBe(1);
+    expect(Cache::get($key))->toBeString();
     Process::assertNothingRan();
-})->with([[true, 'flux:restart-requests'], [false, 'flux:start-requests']]);
+})->with([[true, 'flux:restart-request'], [false, 'flux:start-request']]);
 
 it('runs Flux for the URL of its Service', function () {
     InstanceSettings::forceCreate(['id' => 0, 'is_nodes_enabled' => true]);

@@ -8,6 +8,7 @@ use Illuminate\Contracts\Process\InvokedProcess;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Sleep;
+use Illuminate\Support\Str;
 
 /**
  * Runs Flux in its own pod. Other pods cannot signal it, so they leave a request in the cache.
@@ -25,7 +26,7 @@ class SuperviseFlux
     /** @param  self::RESTART|self::START  $request */
     public static function request(string $request): void
     {
-        Cache::increment(self::key($request));
+        Cache::forever(self::key($request), (string) Str::uuid());
     }
 
     /**
@@ -36,8 +37,8 @@ class SuperviseFlux
     public function handle(Closure $stopping): int
     {
         while (! $stopping()) {
-            $restarts = self::count(self::RESTART);
-            $starts = self::count(self::START);
+            $restart = self::last(self::RESTART);
+            $start = self::last(self::START);
             $process = Process::forever()->path(base_path())->start(
                 [PHP_BINARY, 'artisan', 'flux:run'],
                 fn (string $type, string $output) => fwrite($type === 'err' ? STDERR : STDOUT, $output),
@@ -45,7 +46,7 @@ class SuperviseFlux
             $asked = false;
             while ($process->running() && ! $asked) {
                 Sleep::for(1)->second();
-                if ($asked = $stopping() || self::count(self::RESTART) !== $restarts) {
+                if ($asked = $stopping() || self::isNew(self::RESTART, $restart)) {
                     $this->stop($process);
                 }
             }
@@ -56,18 +57,18 @@ class SuperviseFlux
             if ($exit !== RunFlux::EXIT_NOT_NEEDED) {
                 return $exit ?: 1;
             }
-            $this->waitUntilNeeded($restarts, $starts, $stopping);
+            $this->waitUntilNeeded($restart, $start, $stopping);
         }
 
         return 0;
     }
 
     /** @param  Closure(): bool  $stopping */
-    private function waitUntilNeeded(int $restarts, int $starts, Closure $stopping): void
+    private function waitUntilNeeded(?string $restart, ?string $start, Closure $stopping): void
     {
         for ($seconds = 1; ! $stopping(); $seconds++) {
             Sleep::for(1)->second();
-            if (self::count(self::RESTART) !== $restarts || self::count(self::START) !== $starts) {
+            if (self::isNew(self::RESTART, $restart) || self::isNew(self::START, $start)) {
                 return;
             }
             if ($seconds % self::CHECK_WHETHER_NEEDED_SECONDS === 0 && FluxRuntime::shouldRun()) {
@@ -87,13 +88,21 @@ class SuperviseFlux
         }
     }
 
-    private static function count(string $request): int
+    private static function last(string $request): ?string
     {
-        return (int) Cache::get(self::key($request), 0);
+        return Cache::get(self::key($request));
+    }
+
+    /** A cache that was cleared is not a request. */
+    private static function isNew(string $request, ?string $known): bool
+    {
+        $last = self::last($request);
+
+        return $last !== null && $last !== $known;
     }
 
     private static function key(string $request): string
     {
-        return "flux:{$request}-requests";
+        return "flux:{$request}-request";
     }
 }
