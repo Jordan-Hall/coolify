@@ -46,11 +46,13 @@ it('runs the suite on the recorded base and on the commit under test', function 
 
 it('fails when the comparison finds a regression', function () {
     $job = suiteWorkflow()['jobs']['compare'];
-    $step = last($job['steps']);
+    [$step, $parity] = array_slice($job['steps'], -2);
 
     expect($job['needs'])->toBe('suite')
         ->and($step['run'])->toBe('php scripts/compare-junit.php "$RUNNER_TEMP/reports/base.xml" "$RUNNER_TEMP/reports/head.xml"')
-        ->and($step)->not->toHaveKey('continue-on-error')
+        ->and($parity['run'])->toBe('php scripts/parity-release.php kubernetes/parity.json "$RUNNER_TEMP/reports/head.xml"')
+        ->and($step)->not->toHaveKeys(['continue-on-error', 'if'])
+        ->and($parity)->not->toHaveKeys(['continue-on-error', 'if'])
         ->and($job)->not->toHaveKeys(['continue-on-error', 'if']);
 });
 

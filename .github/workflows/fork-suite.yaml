@@ -100,3 +100,6 @@ jobs:
 
       - name: Compare the reports
         run: php scripts/compare-junit.php "$RUNNER_TEMP/reports/base.xml" "$RUNNER_TEMP/reports/head.xml"
+
+      - name: Check that the released functions are proven
+        run: php scripts/parity-release.php kubernetes/parity.json "$RUNNER_TEMP/reports/head.xml"
