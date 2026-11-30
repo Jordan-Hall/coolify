@@ -114,7 +114,7 @@ class RenewFluxCertificate
                 'verify_peer_name' => true,
                 'peer_name' => $identity,
             ]]);
-            $client = @stream_socket_client('ssl://127.0.0.1:'.FluxRuntime::listenPort(), $errorCode, $errorMessage, 5, STREAM_CLIENT_CONNECT, $context);
+            $client = @stream_socket_client('ssl://'.config('constants.flux.host').':'.FluxRuntime::listenPort(), $errorCode, $errorMessage, 5, STREAM_CLIENT_CONNECT, $context);
             if ($client === false) {
                 throw new RuntimeException("Flux TLS is not reachable: {$errorMessage}");
             }

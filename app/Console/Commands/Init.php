@@ -41,6 +41,10 @@ class Init extends Command
             Artisan::call('optimize:clear');
             Artisan::call('optimize');
         }
+        // On Kubernetes, the worker pod runs the rest. A web pod that restarts must not fail running jobs.
+        if (config('constants.kubernetes.role') === 'web') {
+            return;
+        }
 
         try {
             RootSetupWindow::openIfNoUserExists();

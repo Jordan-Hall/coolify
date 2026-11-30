@@ -73,6 +73,12 @@ return [
         'app_key' => env('PUSHER_APP_KEY'),
     ],
 
+    // Set by the Helm chart. Every other install runs in Docker.
+    'kubernetes' => [
+        'enabled' => env('COOLIFY_RUNTIME') === 'kubernetes',
+        'role' => env('COOLIFY_POD_ROLE'),
+    ],
+
     'migration' => [
         'is_migration_enabled' => env('MIGRATION_ENABLED', true),
     ],
@@ -160,6 +166,10 @@ return [
         'port' => (int) env('FLUX_PORT', 7443),
         // The gRPC port of Flux inside the Coolify container. The compose file publishes it, so it has no environment variable.
         'listen_port' => 7443,
+        // On Kubernetes, Flux has its own pod: these are its Service and the Service of the web pods.
+        'host' => env('FLUX_HOST', '127.0.0.1'),
+        'internal_listen_address' => env('FLUX_INTERNAL_LISTEN_ADDRESS', '127.0.0.1:7080'),
+        'events_url' => env('FLUX_EVENTS_URL', 'http://127.0.0.1:8080/api/v1/internal/sentinel/control/events'),
         'public_url' => env('FLUX_PUBLIC_URL'),
         'issuer' => env('FLUX_ISSUER', env('APP_ID')),
         // Without these variables, Coolify uses the values that it generated and stored in the instance settings.

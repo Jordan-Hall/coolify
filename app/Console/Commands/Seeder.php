@@ -12,13 +12,15 @@ class Seeder extends Command
 
     public function handle()
     {
-        if (config('constants.seeder.is_seeder_enabled')) {
+        if (config('constants.seeder.is_seeder_enabled') && ! config('constants.kubernetes.enabled')) {
             $this->info('Seeder is enabled on this server.');
             $this->call('db:seed', ['--class' => 'ProductionSeeder', '--force' => true]);
-            exit(0);
+
+            return self::SUCCESS;
         } else {
             $this->info('Seeder is disabled on this server.');
-            exit(0);
+
+            return self::SUCCESS;
         }
     }
 }

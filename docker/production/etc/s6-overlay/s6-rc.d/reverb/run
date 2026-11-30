@@ -1,5 +1,10 @@
 #!/bin/sh
 
+# On Kubernetes, this service has its own pod.
+if [ "$COOLIFY_POD_ROLE" = "web" ]; then
+    exec sleep infinity
+fi
+
 cd /var/www/html
 
 # Every WebSocket connection uses a file descriptor. Raise the soft open-file limit (often 1024)
