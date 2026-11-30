@@ -47,9 +47,16 @@ jobs:
             exit 1
           fi
 
+  suite:
+    name: Suite
+    needs: check
+    permissions:
+      contents: read
+    uses: $/.github/workflows/fork-suite.yaml
+
   build:
     name: Build
-    needs: check
+    needs: [check, suite]
     permissions:
       contents: read
     uses: $/.github/workflows/build.yaml

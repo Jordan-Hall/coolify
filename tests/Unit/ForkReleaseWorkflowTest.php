@@ -17,7 +17,7 @@ it('runs only by hand and never on the upstream repository', function () {
     expect(array_keys($workflow['on']))->toBe(['workflow_dispatch'])
         ->and($workflow['permissions'])->toBe([])
         ->and($workflow['jobs']['check']['if'])->toBe("\${{ github.repository != 'coollabsio/coolify' }}")
-        ->and($workflow['jobs']['build']['needs'])->toBe('check')
+        ->and($workflow['jobs']['build']['needs'])->toContain('check')
         ->and($workflow['jobs']['publish']['needs'])->toBe('build');
 });
 
