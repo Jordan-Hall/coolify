@@ -128,10 +128,22 @@ final class KubernetesAccess
     /** @return Collection<int, KubernetesNamespace> Every namespace where the user may put applications of the team, with its cluster. */
     public function destinations(User $user, int $teamId): Collection
     {
+        return $this->everyDestination($teamId)->filter(fn (KubernetesNamespace $namespace): bool => $this->mayPlace($user, $teamId, $namespace))->values();
+    }
+
+    /** @return Collection<int, KubernetesNamespace> The same for the whole team, as the user may look at them. */
+    public function teamDestinations(User $user, int $teamId): Collection
+    {
+        return $this->resolver->allowsTeamWide($user, AccessLevel::Read, $teamId) ? $this->everyDestination($teamId) : collect();
+    }
+
+    /** @return Collection<int, KubernetesNamespace> */
+    private function everyDestination(int $teamId): Collection
+    {
         return ! kubernetesEnabled() ? collect() : $this->clusters($teamId)->orderBy('name')->get()->flatMap(
             fn (KubernetesCluster $cluster): Collection => $cluster->namespaces()->current()->orderBy('name')->pluck('name')
                 ->map(fn (string $name): ?KubernetesNamespace => $this->deployable($teamId, $cluster, $name)?->setRelation('cluster', $cluster))->filter()->values()
-        )->filter(fn (KubernetesNamespace $namespace): bool => $this->mayPlace($user, $teamId, $namespace))->values();
+        )->values();
     }
 
     /** Like ServerPolicy::placeResource: write in the whole team, or on an application that is in the namespace already. */

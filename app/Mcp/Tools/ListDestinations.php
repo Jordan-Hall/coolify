@@ -7,7 +7,9 @@ use App\Mcp\Concerns\ResolvesTeam;
 use App\Models\Server;
 use App\Models\StandaloneDocker;
 use App\Models\SwarmDocker;
+use App\Support\KubernetesDestinations;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Arr;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Tool;
@@ -18,7 +20,7 @@ class ListDestinations extends Tool
 {
     protected string $name = 'list_destinations';
 
-    protected string $description = 'List Docker destinations for the authenticated team. Optional server_uuid filter.';
+    protected string $description = 'List Docker destinations, and namespaces of Kubernetes clusters (type kubernetes), for the authenticated team. Optional server_uuid filter.';
 
     use BuildsResponse;
     use ResolvesTeam;
@@ -57,9 +59,10 @@ class ListDestinations extends Tool
             $swarmQuery->where('server_id', $serverId);
         }
 
-        $destinations = $standaloneQuery->get()
+        $destinations = $standaloneQuery->get()->toBase()
             ->map(fn ($d) => $this->transform($d, 'standalone'))
             ->concat($swarmQuery->get()->map(fn ($d) => $this->transform($d, 'swarm')))
+            ->toBase()->concat($serverId === null ? KubernetesDestinations::rows($request->user(), $teamId)->map(fn (array $row): array => Arr::except($row, ['created_at', 'updated_at'])) : [])
             ->values();
 
         $args = $this->paginationArgs($request);

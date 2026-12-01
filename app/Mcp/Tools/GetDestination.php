@@ -6,6 +6,7 @@ use App\Mcp\Concerns\BuildsResponse;
 use App\Mcp\Concerns\ResolvesTeam;
 use App\Models\StandaloneDocker;
 use App\Models\SwarmDocker;
+use App\Support\KubernetesDestinations;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -17,7 +18,7 @@ class GetDestination extends Tool
 {
     protected string $name = 'get_destination';
 
-    protected string $description = 'Get a Docker destination by UUID for the authenticated team.';
+    protected string $description = 'Get a Docker destination, or a namespace of a Kubernetes cluster, by UUID for the authenticated team.';
 
     use BuildsResponse;
     use ResolvesTeam;
@@ -38,6 +39,10 @@ class GetDestination extends Tool
             return $this->mcpError($request, 'uuid argument is required.');
         }
 
+        $namespace = KubernetesDestinations::find($request->user(), $teamId, $uuid);
+        if ($namespace !== null) {
+            return $this->mcpSuccess($request, $this->respond($namespace), ['resource_uuid' => $uuid]);
+        }
         $destination = StandaloneDocker::with('server:id,uuid')
             ->whereHas('server', fn ($q) => $q->whereTeamId($teamId))
             ->whereUuid($uuid)

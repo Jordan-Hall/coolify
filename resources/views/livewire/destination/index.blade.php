@@ -7,7 +7,7 @@
         <div class="min-w-0">
             <h1 class="truncate text-[24px]! leading-7! font-semibold! tracking-tight!">Destinations</h1>
             <p class="mt-1 text-[13px] text-neutral-500 dark:text-fg-dim">
-                {{ $destinations->count() }} {{ Str::plural('network endpoint', $destinations->count()) }}
+                {{ $destinations->count() }} {{ Str::plural('network endpoint', $destinations->count()) }}@if ($namespaces->isNotEmpty()), {{ $namespaces->count() }} {{ Str::plural('namespace', $namespaces->count()) }}@endif
             </p>
         </div>
         @if ($servers->count() > 0)
@@ -28,7 +28,7 @@
         @endif
     </header>
 
-    @if ($destinations->isEmpty())
+    @if ($destinations->isEmpty() && $namespaces->isEmpty())
         <x-empty title="No destinations yet"
             description="Add a Docker network endpoint to choose where your resources are deployed."
             icon-name="destinations" />
@@ -38,7 +38,7 @@
                 'name' => $destination->name,
                 'server' => $destination->server->name,
                 'type' => $destination->getMorphClass() === 'App\\Models\\SwarmDocker' ? 'Docker Swarm' : 'Standalone Docker',
-            ])->values();
+            ])->concat($namespaces->map(fn ($namespace) => ['name' => $namespace->name, 'server' => $namespace->cluster->name, 'type' => 'Kubernetes']))->values();
         @endphp
         <div x-data="{
             search: '',
@@ -89,6 +89,21 @@
                     </div>
                 </a>
             @endforeach
+            @foreach ($namespaces as $namespace)
+                <a x-show="matches(@js([$namespace->name, $namespace->cluster->name, 'Kubernetes']))" {{ wireNavigate() }} href="{{ route('destination.kubernetes', ['namespace_uid' => $namespace->uid]) }}" class="group flex min-h-28 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:no-underline hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
+                    <div class="flex items-start gap-3">
+                        <div
+                            class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
+                            <x-reicon name="destinations" class="size-4" />
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="truncate text-[13px]! leading-4! font-semibold! text-black dark:text-fg">{{ $namespace->name }}</h2>
+                            <p class="mt-0.5 truncate text-[11px] text-neutral-500 dark:text-fg-faint">{{ $namespace->cluster->name }}</p>
+                        </div>
+                    </div>
+                    <div class="mt-auto flex items-center gap-2 pt-4"><x-status-badge label="Kubernetes" type="success" /></div>
+                </a>
+            @endforeach
         </div>
         <div x-show="viewMode === 'table'" class="overflow-x-auto rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]">
             <div class="grid min-w-[620px] grid-cols-[minmax(0,1fr)_minmax(10rem,.7fr)_10rem] border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[11px] font-medium text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-fg-faint">
@@ -101,6 +116,14 @@
                     <div class="truncate font-semibold text-black dark:text-fg">{{ $destination->name }}</div>
                     <div class="truncate text-neutral-500 dark:text-fg-dim">{{ $destination->server->name }}</div>
                     <div><x-status-badge :label="$isSwarm ? 'Docker Swarm' : 'Standalone Docker'" :type="$isSwarm ? 'warning' : 'success'" /></div>
+                </a>
+            @endforeach
+            @foreach ($namespaces as $namespace)
+                <a x-show="matches(@js([$namespace->name, $namespace->cluster->name, 'Kubernetes']))" {{ wireNavigate() }} href="{{ route('destination.kubernetes', ['namespace_uid' => $namespace->uid]) }}"
+                    class="grid min-h-14 min-w-[620px] grid-cols-[minmax(0,1fr)_minmax(10rem,.7fr)_10rem] items-center border-b border-neutral-200 px-4 py-2.5 text-[12px] transition-colors last:border-b-0 hover:bg-neutral-50 hover:no-underline dark:border-white/[0.07] dark:hover:bg-white/[0.025]">
+                    <div class="truncate font-semibold text-black dark:text-fg">{{ $namespace->name }}</div>
+                    <div class="truncate text-neutral-500 dark:text-fg-dim">{{ $namespace->cluster->name }}</div>
+                    <div><x-status-badge label="Kubernetes" type="success" /></div>
                 </a>
             @endforeach
         </div>

@@ -10,14 +10,16 @@ use OpenApi\Attributes as OA;
 
 #[OA\Schema(
     schema: 'Destination',
-    description: 'A Docker network destination attached to a server.',
+    description: 'A Docker network destination attached to a server, or a namespace of a Kubernetes cluster where applications of the team run.',
     type: 'object',
     properties: [
         new OA\Property(property: 'uuid', type: 'string'),
         new OA\Property(property: 'name', type: 'string'),
-        new OA\Property(property: 'network', type: 'string'),
-        new OA\Property(property: 'type', type: 'string', enum: ['standalone', 'swarm']),
-        new OA\Property(property: 'server_uuid', type: 'string'),
+        new OA\Property(property: 'network', type: 'string', nullable: true),
+        new OA\Property(property: 'type', type: 'string', enum: ['standalone', 'swarm', 'kubernetes']),
+        new OA\Property(property: 'server_uuid', type: 'string', nullable: true),
+        new OA\Property(property: 'cluster_uuid', type: 'string', description: 'Only for kubernetes.'),
+        new OA\Property(property: 'namespace', type: 'string', description: 'Only for kubernetes.'),
         new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
         new OA\Property(property: 'updated_at', type: 'string', format: 'date-time'),
     ],

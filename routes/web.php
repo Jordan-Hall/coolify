@@ -38,6 +38,7 @@ use App\Livewire\Dashboard;
 use App\Livewire\Dashboard\Canvas as DashboardCanvas;
 use App\Livewire\DeployCanvas;
 use App\Livewire\Destination\Index as DestinationIndex;
+use App\Livewire\Destination\Kubernetes as DestinationKubernetes;
 use App\Livewire\Destination\Resources as DestinationResources;
 use App\Livewire\Destination\Show as DestinationShow;
 use App\Livewire\Dev\LivewireRequestFailurePreview;
@@ -727,6 +728,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             }
         });
         Route::get('/destinations', DestinationIndex::class)->name('destination.index');
+        Route::get('/destination/kubernetes/{namespace_uid}', DestinationKubernetes::class)->name('destination.kubernetes');
         Route::get('/destination/{destination_uuid}', DestinationShow::class)->name('destination.show');
         Route::get('/destination/{destination_uuid}/danger', DestinationShow::class)->name('destination.danger');
         Route::get('/destination/{destination_uuid}/resources', DestinationResources::class)->name('destination.resources');
