@@ -814,6 +814,7 @@ dependencies = [
  "getrandom 0.3.4",
  "http",
  "http-body-util",
+ "hyper-util",
  "k8s-openapi",
  "kube",
  "rustls",

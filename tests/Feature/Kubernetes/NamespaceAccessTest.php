@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Kubernetes\ChangeNamespaceAccess;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesNamespace;
 use App\Models\KubernetesObject;
@@ -40,7 +41,7 @@ it('gives each role what it has for servers', function (string $role, ?array $ac
 ]);
 
 it('lets nobody write or open a terminal until an admin allows it in the namespace', function (array $settings, array $expected) {
-    $this->cluster->namespaces()->create(['name' => 'shop'] + $settings);
+    AccessWorld::namespace($this->cluster, 'shop', $settings);
     expect(abilities(AccessWorld::user($this->team), $this->team, AccessWorld::object($this->cluster)))->toBe($expected);
 })->with([
     'nothing' => [[], ['view', 'logs']],
@@ -125,7 +126,7 @@ it('gives another team what was granted to it, in that namespace only', function
 
 it('does not let a grant open what the namespace keeps closed', function () {
     $other = Team::factory()->create();
-    $this->cluster->namespaces()->create(['name' => 'shop'])->grants()->create(['team_id' => $other->id, 'abilities' => ['logs', 'write', 'terminal']]);
+    AccessWorld::namespace($this->cluster, 'shop')->grants()->create(['team_id' => $other->id, 'abilities' => ['logs', 'write', 'terminal']]);
     expect(abilities(AccessWorld::user($other), $other, AccessWorld::object($this->cluster)))->toBe(['view', 'logs']);
 });
 
@@ -159,4 +160,32 @@ it('forgets its settings with the cluster and its grants with the team', functio
     expect($namespace->grants()->count())->toBe(0);
     $this->cluster->delete();
     expect(KubernetesNamespace::count())->toBe(0);
+});
+
+it('gives nothing in a namespace that came after the one an admin decided about', function (string $case) {
+    $guest = Team::factory()->create();
+    AccessWorld::open($this->cluster)->grants()->create(['team_id' => $guest->id, 'abilities' => ['logs', 'write', 'terminal']]);
+    $pod = AccessWorld::object($this->cluster);
+    $user = AccessWorld::user($guest);
+    expect(abilities($user, $guest, $pod))->not->toBe([]);
+    $seen = $this->cluster->objects()->where('kind', 'Namespace');
+    match ($case) {
+        'another uid' => $seen->update(['uid' => 'later']),
+        'both for a moment' => AccessWorld::object($this->cluster, null, ['kind' => 'Namespace', 'plural' => 'namespaces', 'name' => 'shop']),
+        'gone' => $seen->update(['deleted_at' => now()]),
+        'never seen' => $this->cluster->namespaces()->update(['uid' => null]),
+    };
+    $access = app(KubernetesAccess::class);
+    expect(abilities($user, $guest, $pod))->toBe([])
+        ->and($access->clusters($guest->id)->count())->toBe(0)
+        ->and($access->sees($user, $guest->id, $this->cluster))->toBeFalse()
+        ->and(abilities(AccessWorld::user($this->team), $this->team, $pod))->toBe(['view', 'logs']);
+})->with(['another uid', 'both for a moment', 'gone', 'never seen']);
+
+it('forgets what was decided about the earlier namespace when an admin decides again', function () {
+    AccessWorld::open($this->cluster)->grants()->create(['team_id' => Team::factory()->create()->id, 'abilities' => ['write']]);
+    $this->cluster->objects()->where('kind', 'Namespace')->update(['uid' => 'later']);
+    ChangeNamespaceAccess::set($this->cluster, 'shop', 'terminal', true);
+    expect($this->cluster->namespaces()->sole())->uid->toBe('later')->is_writable->toBeFalse()->is_terminal_enabled->toBeTrue()
+        ->and($this->cluster->namespaces()->sole()->grants()->count())->toBe(0);
 });

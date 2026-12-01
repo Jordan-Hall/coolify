@@ -138,6 +138,10 @@ it('finds only a running container of exactly the pod that was shown', function 
     $this->mock(KubernetesGateway::class)->shouldReceive('read')->andReturn($live);
     expect($reason(fn () => $target->requireRunning()))->toBe(ErrorCode::Conflict);
 
+    // A namespace with the same name came after it.
+    $this->cluster->namespaces()->where('name', 'shop')->update(['uid' => 'earlier']);
+    expect($reason(fn () => $target->requireRunning()))->toBe(ErrorCode::Conflict)->and($reason(fn () => $target->tools()))->toBe(ErrorCode::Conflict);
+
     InstanceSettings::get()->update(['is_kubernetes_enabled' => false]);
     expect($reason(fn () => $find(TerminalTarget::identifier($this->pod, 'main'))))->toBe(ErrorCode::NotFound);
 });

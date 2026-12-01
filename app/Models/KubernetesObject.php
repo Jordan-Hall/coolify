@@ -44,7 +44,10 @@ class KubernetesObject extends Model
 
     public function events(): HasMany
     {
-        return $this->hasMany(KubernetesEvent::class, 'object_uid', 'uid')->where('kubernetes_cluster_id', $this->kubernetes_cluster_id);
+        return $this->hasMany(KubernetesEvent::class, 'object_uid', 'uid')->where('kubernetes_cluster_id', $this->kubernetes_cluster_id)
+            // Who may create events could name the uid of any object. The cluster checks only the namespace.
+            ->where('kind', $this->kind)->where('name', $this->name)
+            ->when($this->namespace !== null, fn (Builder $events) => $events->where('namespace', $this->namespace));
     }
 
     public function scopePods(Builder $query): void

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\InstanceSettings;
 use App\Models\KubernetesCluster;
 use App\Services\Kubernetes\Action;
 use App\Services\Kubernetes\Data\Container;
@@ -10,8 +11,11 @@ use App\Services\Kubernetes\KubelinkClient;
 use App\Services\Kubernetes\KubelinkRuntime;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+
+uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Http::preventStrayRequests();
@@ -128,3 +132,18 @@ it('gives the lines of a followed log one by one', function () {
 it('refuses a negative number of replicas', function () {
     Action::scale(-1);
 })->throws(InvalidArgumentException::class);
+
+it('tells where the name of a server may lead', function (string $server, bool $cloud, array $allowed, array $expected, bool $localhost = false) {
+    config(['constants.coolify.self_hosted' => ! $cloud]);
+    InstanceSettings::unguarded(fn () => InstanceSettings::query()->updateOrCreate(['id' => 0], ['webhook_allowed_internal_hosts' => $allowed, 'webhook_allow_localhost' => $localhost]));
+    Http::fake(['*' => Http::response(['error' => ['code' => 'unreachable', 'message' => 'x']], 502)]);
+    rescue(fn () => $this->client->probe(new Credential($server, token: 't')), report: false);
+    Http::assertSent(fn ($request) => array_diff_key($request->data(), ['server' => 1, 'token' => 1]) === $expected);
+})->with([
+    'a name' => ['https://k8s.example.com:6443', false, ['10.0.0.0/8'], ['network' => 'private', 'allow' => ['10.0.0.0/8']]],
+    'a name in the cloud' => ['https://k8s.example.com', true, [], ['network' => 'public', 'allow' => []]],
+    'this machine' => ['https://localhost', false, [], ['network' => 'private', 'allow' => ['127.0.0.0/8', '::1']], true],
+    'an address' => ['https://10.0.0.1:6443', false, [], []],
+    'an IPv6 address' => ['https://[fd00::1]:6443', true, [], []],
+    'a name that the operator allows' => ['https://K8s.example.com.', true, ['k8s.example.com'], []],
+]);

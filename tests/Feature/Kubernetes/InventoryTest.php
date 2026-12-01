@@ -207,6 +207,14 @@ it('stores events with the object that they are about', function () {
     expect($this->cluster->events()->count())->toBe(0);
 });
 
+it('shows no event that only names the uid of another object', function (array $about) {
+    $pod = $this->fake->pod('shop', 'web');
+    $this->fake->store('v1/Event/shop/web.1', ['apiVersion' => 'v1', 'kind' => 'Event', 'metadata' => ['name' => 'web.1', 'namespace' => 'shop', 'uid' => 'e1'],
+        'involvedObject' => $about + ['kind' => 'Pod', 'namespace' => 'shop', 'name' => 'web', 'uid' => $pod['metadata']['uid']], 'type' => 'Warning', 'reason' => 'BackOff', 'message' => 'x', 'count' => 1, 'lastTimestamp' => '2026-12-01T10:00:00Z']);
+    ($this->reconcile)();
+    expect(($this->find)($pod['metadata']['uid'])->events()->count())->toBe(0);
+})->with(['kind' => [['kind' => 'Node']], 'name' => [['name' => 'other']], 'namespace' => [['namespace' => 'other']]]);
+
 it('stores no value of the environment of a pod', function () {
     ($this->put)('v1', 'Pod', 'web', spec: ['containers' => [['name' => 'main', 'image' => 'web', 'env' => [['name' => 'KEY', 'value' => 'very-secret']], 'args' => ['--token=very-secret']]]]);
     ($this->reconcile)();

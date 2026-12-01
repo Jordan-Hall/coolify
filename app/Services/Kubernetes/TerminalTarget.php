@@ -6,6 +6,7 @@ use App\Models\KubernetesObject;
 use App\Models\User;
 use App\Services\Kubernetes\Access\Ability;
 use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\Access\NamespaceIdentity;
 use App\Services\Kubernetes\Data\Container;
 
 /** A container in which a person may run commands. Every terminal and every file request starts here. */
@@ -38,7 +39,7 @@ final readonly class TerminalTarget
             throw new KubernetesException($refusal->status() === 404 ? ErrorCode::NotFound : ErrorCode::Forbidden, $refusal->message());
         }
 
-        return new self($pod, new Container($pod->namespace, $pod->name, $pod->uid, $parts[2]));
+        return new self($pod, new Container($pod->namespace, $pod->name, $pod->uid, $parts[2], $teamId));
     }
 
     /**
@@ -48,6 +49,7 @@ final readonly class TerminalTarget
      */
     public function requireRunning(): void
     {
+        NamespaceIdentity::require($this->pod->cluster, $this->pod->namespace);
         $state = self::state(app(KubernetesGateway::class)->read($this->pod->cluster, $this->pod->ref()), $this->container);
         if (! array_key_exists('running', $state)) {
             throw new KubernetesException(ErrorCode::Refused, $state['waiting']['message'] ?? 'The container is not running.');
@@ -67,6 +69,7 @@ final readonly class TerminalTarget
      */
     public function tools(): ?Container
     {
+        NamespaceIdentity::require($this->pod->cluster, $this->pod->namespace);
         $live = app(KubernetesGateway::class)->read($this->pod->cluster, $this->pod->ref());
         self::state($live, $this->container);
         // Process 1 is then not the container's. With hostPID it would be the one of the server.
@@ -74,7 +77,7 @@ final readonly class TerminalTarget
             throw new KubernetesException(ErrorCode::Refused, 'The containers of this pod share their processes, so a debug container cannot tell whose files it sees. Use the terminal.');
         }
         foreach (array_reverse($live['spec']['ephemeralContainers'] ?? []) as $added) {
-            $container = new Container($this->container->namespace, $this->container->pod, $this->container->uid, $added['name']);
+            $container = new Container($this->container->namespace, $this->container->pod, $this->container->uid, $added['name'], $this->container->teamId);
             if (($added['targetContainerName'] ?? null) === $this->container->container
                 && $added['image'] === config('constants.kubelink.debug_image')
                 && array_key_exists('running', self::state($live, $container))) {

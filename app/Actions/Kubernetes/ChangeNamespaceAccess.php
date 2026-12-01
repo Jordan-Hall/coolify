@@ -36,7 +36,14 @@ class ChangeNamespaceAccess
     {
         $uid = $cluster->objects()->where('api_version', 'v1')->where('kind', 'Namespace')->where('name', $name)->value('uid');
 
-        return tap($cluster->namespaces()->firstOrNew(['name' => $name]), fn (KubernetesNamespace $row) => $row->fill(['uid' => $uid])->save());
+        $row = $cluster->namespaces()->firstOrNew(['name' => $name]);
+        if ($row->exists && $row->uid !== $uid) {
+            // It was decided about another namespace.
+            $row->delete();
+            $row = $cluster->namespaces()->make(['name' => $name]);
+        }
+
+        return tap($row->fill(['uid' => $uid]), fn (KubernetesNamespace $row) => $row->save());
     }
 
     private static function audit(KubernetesCluster $cluster, string $name, string $event, string $description, array $context): void

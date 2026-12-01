@@ -3,6 +3,9 @@
 use std::time::Duration;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
+use hyper_util::client::legacy::{Client as Http, connect::HttpConnector};
+use hyper_util::rt::TokioExecutor;
+use kube::client::{Body, ClientBuilder, ConfigExt};
 use kube::{Client, Config, config::AuthInfo};
 use rustls_pki_types::{CertificateDer, pem::PemObject};
 use secrecy::{ExposeSecret, SecretString};
@@ -10,6 +13,7 @@ use serde::Deserialize;
 use subtle::ConstantTimeEq;
 
 use crate::error::Error;
+use crate::network::{Network, Resolver, Rule};
 
 /// A list of allowed fields: a kubeconfig can name programs to run and files to read, and neither may reach kubelink.
 #[derive(Deserialize)]
@@ -30,6 +34,12 @@ pub struct Credential {
     pub client_certificate: Option<String>,
     #[serde(default)]
     pub client_key: Option<SecretString>,
+    /// Where the name of the server may lead.
+    #[serde(default)]
+    pub network: Network,
+    /// Addresses and ranges that are allowed beside it.
+    #[serde(default)]
+    pub allow: Vec<String>,
 }
 
 /// A credential never shows its secrets in a log.
@@ -53,6 +63,8 @@ impl Credential {
         self.server == other.server
             && self.ca == other.ca
             && self.server_name == other.server_name
+            && self.network == other.network
+            && self.allow == other.allow
             && self.client_certificate == other.client_certificate
             && secrets(self)
                 .iter()
@@ -120,12 +132,30 @@ impl Credential {
     }
 
     pub fn client(&self) -> Result<Client, Error> {
-        Client::try_from(self.config()?).map_err(|e| {
+        self.connect(&self.config()?).map_err(|e| {
             Error::invalid(format!(
                 "The credential cannot be used: {}",
                 Error::from(e).message
             ))
         })
+    }
+
+    /// Like the client that kube makes, except for the check of each address.
+    fn connect(&self, config: &Config) -> Result<Client, kube::Error> {
+        let mut tcp = HttpConnector::new_with_resolver(Resolver::new(Rule {
+            network: self.network,
+            allow: self.allow.clone(),
+        }));
+        tcp.enforce_http(false);
+        tcp.set_connect_timeout(config.connect_timeout);
+        let tls = config.rustls_https_connector_with_connector(tcp)?;
+        let http: Http<_, Body> = Http::builder(TokioExecutor::new()).build(tls);
+        let service = tower::ServiceBuilder::new()
+            .layer(config.base_uri_layer())
+            .option_layer(config.auth_layer()?)
+            .map_err(tower::BoxError::from)
+            .service(http);
+        Ok(ClientBuilder::new(service, config.default_namespace.clone()).build())
     }
 }
 
@@ -234,6 +264,23 @@ mod tests {
         assert!(config.proxy_url.is_none());
     }
 
+    #[tokio::test]
+    async fn connects_only_where_the_name_may_lead() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move { while listener.accept().await.is_ok() {} });
+        let error = async |network: &str| {
+            let server = format!("https://localhost:{port}");
+            let change = json!({"server": server, "network": network});
+            let client = credential(change).unwrap().client().unwrap();
+            format!("{:?}", client.apiserver_version().await.unwrap_err())
+        };
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        assert!(error("private").await.contains("not allowed"));
+        assert!(!error("any").await.contains("not allowed"));
+        assert!(credential(json!({"network": "other"})).is_err());
+    }
+
     #[test]
     fn does_not_show_secrets() {
         let shown = format!(
@@ -254,6 +301,8 @@ mod tests {
             json!({"client_key": ""}),
             json!({"client_certificate": "x"}),
             json!({"server_name": "x"}),
+            json!({"network": "public"}),
+            json!({"allow": ["10.0.0.0/8"]}),
             json!({"token": null}),
         ] {
             assert!(

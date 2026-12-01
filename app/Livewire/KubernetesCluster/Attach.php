@@ -27,6 +27,7 @@ class Attach extends Component
 
     public function discover(): void
     {
+        abort_unless(kubernetesEnabled(), 404);
         $this->authorize('create', KubernetesCluster::class);
         $this->probe();
     }

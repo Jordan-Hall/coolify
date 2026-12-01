@@ -7,6 +7,8 @@ use App\Models\KubernetesNamespace;
 use App\Models\KubernetesObject;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Kubernetes\Data\ObjectRef;
+use App\Services\Kubernetes\KubernetesGateway;
 use Illuminate\Support\Str;
 
 /** People, namespaces and objects for tests of who may do what. */
@@ -23,7 +25,17 @@ final class AccessWorld
     /** A namespace where everything that can be allowed is allowed. */
     public static function open(KubernetesCluster $cluster, string $name = 'shop'): KubernetesNamespace
     {
-        return $cluster->namespaces()->create(['name' => $name, 'is_writable' => true, 'is_terminal_enabled' => true]);
+        return self::namespace($cluster, $name, ['is_writable' => true, 'is_terminal_enabled' => true]);
+    }
+
+    /** One that the cluster has, with what an admin decided about it. */
+    public static function namespace(KubernetesCluster $cluster, string $name, array $settings = []): KubernetesNamespace
+    {
+        $known = fn () => $cluster->objects()->where(['api_version' => 'v1', 'kind' => 'Namespace', 'name' => $name])->value('uid');
+        $live = rescue(fn () => app(KubernetesGateway::class)->read($cluster, new ObjectRef('v1', 'Namespace', $name))['metadata']['uid'], report: false);
+        $uid = $known() ?? self::object($cluster, null, array_filter(['uid' => $live, 'root_uid' => $live]) + ['kind' => 'Namespace', 'plural' => 'namespaces', 'name' => $name])->uid;
+
+        return $cluster->namespaces()->create(['name' => $name, 'uid' => $uid] + $settings);
     }
 
     public static function object(KubernetesCluster $cluster, ?string $namespace = 'shop', array $attributes = []): KubernetesObject

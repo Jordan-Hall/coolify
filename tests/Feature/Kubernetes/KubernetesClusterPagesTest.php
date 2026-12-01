@@ -93,6 +93,14 @@ it('forgets what it found when the address or the login changes', function () {
     attachForm()->call('discover')->assertNotSet('found', null)->set('endpoint', 'https://other.test')->assertSet('found', null);
 });
 
+it('asks no cluster once Kubernetes is switched off', function () {
+    ($this->as)('owner');
+    $form = attachForm();
+    InstanceSettings::get()->update(['is_kubernetes_enabled' => false]);
+    $form->call('discover')->assertNotFound();
+    expect($form->get('found'))->toBeNull();
+});
+
 it('does not become a tool to scan a network', function () {
     $user = ($this->as)('owner');
     $form = attachForm();

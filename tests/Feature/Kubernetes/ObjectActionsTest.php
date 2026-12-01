@@ -131,6 +131,8 @@ it('refuses bad input before anything happens', function (string $type, array $o
     ['scale', []], ['scale', ['replicas' => -1]], ['scale', ['replicas' => 'many']], ['scale', ['replicas' => 100000]], ['scale', ['replicas' => [1]]],
     ['label', ['key' => 'not a label', 'value' => 'x']], ['label', ['key' => '', 'value' => 'x']], ['label', ['key' => 'a', 'value' => 'not a value!']],
     ['label', ['key' => str_repeat('a', 64), 'value' => 'x']], ['label', ['key' => 'kubernetes.io/metadata.name', 'value' => 'x']],
+    ['label', ['key' => 'argocd.argoproj.io/instance', 'value' => 'x']], ['label', ['key' => 'app.kubernetes.io/instance', 'value' => 'x']],
+    ['label', ['key' => 'kustomize.toolkit.fluxcd.io/name', 'value' => 'x']], ['label', ['key' => 'helm.toolkit.fluxcd.io/name', 'value' => 'x']], ['label', ['key' => 'olm.owner', 'value' => 'x']],
     ['label', ['key' => 'a', 'value' => ['x']]], ['cordon', []], ['evict', []], ['drain', []],
 ]);
 
@@ -248,6 +250,22 @@ describe('servers', function () {
         expect($operation->fresh()->status)->toBe('finished')->and(($this->pods)())->not->toContain('alone');
     });
 
+    it('stops as soon as it is no longer allowed', function (string $case) {
+        $operation = ($this->drain)();
+        $forbid = fn () => $case === 'off' ? InstanceSettings::get()->update(['is_kubernetes_enabled' => false])
+            : $this->cluster->team->members()->updateExistingPivot($this->user->id, ['role' => 'member']);
+        $gateway = Mockery::mock($this->gateway)->makePartial();
+        $gateway->shouldReceive('act')->once()->andReturnUsing(function (...$arguments) use ($forbid) {
+            $forbid();
+
+            return $this->gateway->act(...$arguments);
+        });
+        (new DrainKubernetesNodeJob($operation->fresh()))->handle($gateway);
+        expect($operation->fresh()->status)->toBe('running');
+        ($this->step)($operation);
+        expect($operation->fresh()->status)->toBe('failed')->and(($this->pods)())->toContain('web-1');
+    })->with(['off', 'demoted']);
+
     it('never says that it is done from an old list', function () {
         $operation = ($this->drain)();
         ($this->step)($operation);
@@ -324,4 +342,27 @@ it('explains why a change is refused to callers that are not a page', function (
     } catch (KubernetesException $exception) {
         expect($exception->reason)->toBe(ErrorCode::Forbidden)->and($exception->getMessage())->toContain('Access page');
     }
+});
+
+it('keeps only what the action uses', function (string $type, array $options, array $kept) {
+    ActOnObject::run($this->user, $this->cluster->team_id, ($this->object)($this->deployment), $type, $options + ['secret' => 'hunter2', 'force' => 'x']);
+    expect(KubernetesOperation::sole()->options)->toBe($kept)
+        ->and(AuditEvent::query()->get()->toJson())->not->toContain('hunter2');
+})->with([['restart', [], []], ['scale', ['replicas' => '2'], ['replicas' => 2]], ['label', ['key' => 'a', 'value' => 'b'], ['key' => 'a', 'value' => 'b']], ['delete', [], ['orphan' => false]]]);
+
+it('records a try that ended in a way nobody expected', function () {
+    $gateway = Mockery::mock($this->gateway)->makePartial();
+    $gateway->shouldReceive('act')->andThrow(new RuntimeException('broken'));
+    app()->instance(KubernetesGateway::class, $gateway);
+    expect(fn () => ActOnObject::run($this->user, $this->cluster->team_id, ($this->object)($this->deployment), 'restart'))->toThrow(RuntimeException::class)
+        ->and(KubernetesOperation::sole()->status)->toBe('failed')
+        ->and(AuditEvent::query()->where('event', 'kubernetes.object.restart')->sole()->level)->toBe('warning');
+});
+
+it('changes nothing in a namespace that came after the one Coolify knows', function () {
+    $this->fake->remove(new ObjectRef('v1', 'Namespace', 'shop'));
+    $this->fake->put(['apiVersion' => 'v1', 'kind' => 'Namespace', 'metadata' => ['name' => 'shop']]);
+    $operation = ActOnObject::run($this->user, $this->cluster->team_id, ($this->object)($this->deployment), 'restart');
+    expect($operation)->status->toBe('failed')->message->toContain('Another namespace')
+        ->and(collect($this->gateway->sent)->where(0, 'act'))->toBeEmpty();
 });

@@ -248,7 +248,7 @@ async fn log(
     Body(query): Body<LogQuery>,
 ) -> Answer<stream::LogPage> {
     let session = session(&app, &id)?;
-    let _place = app.places.take(&id)?;
+    let _place = app.places.take(&id, &query.container)?;
     Ok(Json(stream::log(&session, query).await?))
 }
 
@@ -258,7 +258,7 @@ async fn follow(
     Body(query): Body<LogQuery>,
 ) -> Result<Response, Error> {
     let session = session(&app, &id)?;
-    let place = app.places.take(&id)?;
+    let place = app.places.take(&id, &query.container)?;
     let lines = stream::follow(&session, query, place, app.limits).await?;
     let body = axum::body::Body::from_stream(lines);
     Ok(([("content-type", "application/x-ndjson")], body).into_response())
@@ -279,7 +279,7 @@ async fn ticket(
 /// A command that ends: its whole answer comes in one response.
 async fn run(State(app): Shared, Path(id): Path<String>, Body(request): Body<Run>) -> Answer<Ran> {
     let session = session(&app, &id)?;
-    let _place = app.places.take(&id)?;
+    let _place = app.places.take(&id, &request.container)?;
     Ok(Json(stream::run(&session, request).await?))
 }
 
@@ -289,7 +289,7 @@ async fn copy_out(
     Body(request): Body<Exec>,
 ) -> Result<Response, Error> {
     let session = session(&app, &id)?;
-    let place = app.places.take(&id)?;
+    let place = app.places.take(&id, &request.container)?;
     let data = stream::copy_out(&session, request, place, app.limits).await?;
     let body = axum::body::Body::from_stream(stream::framed(data));
     Ok(([("content-type", "application/octet-stream")], body).into_response())
@@ -303,7 +303,7 @@ async fn copy_in(State(app): Shared, Path(id): Path<String>, request: Request) -
         .and_then(|value| STANDARD.decode(value.as_bytes()).ok())
         .and_then(|json| serde_json::from_slice(&json).ok())
         .ok_or_else(|| Error::invalid("The request has a wrong, missing or unknown field."))?;
-    let _place = app.places.take(&id)?;
+    let _place = app.places.take(&id, &exec.container)?;
     let body = request.into_body().into_data_stream();
     Ok(Json(
         stream::copy_in(&session, exec, body, app.limits).await?,
@@ -317,7 +317,7 @@ async fn terminal(
 ) -> Result<Response, Error> {
     let (id, exec) = app.tickets.redeem(&name)?;
     let session = session(&app, &id)?;
-    let place = app.places.take(&id)?;
+    let place = app.places.take(&id, &exec.container)?;
     let process = stream::exec(&session, &exec).await?;
     let limits = app.limits;
     Ok(upgrade
@@ -329,6 +329,7 @@ async fn terminal(
 mod tests {
     use super::*;
     use crate::session::tests::Api;
+    use crate::stream::Container;
     use crate::watch::tests::until;
     use axum::body::Body as Raw;
     use axum::http::{Method, StatusCode};
@@ -551,7 +552,20 @@ mod tests {
             assert_eq!(status, StatusCode::CONFLICT);
             assert_eq!(answer["error"]["code"], "conflict");
         }
-        assert!(app.places.take("1").is_ok());
+        assert!(
+            app.places
+                .take(
+                    "1",
+                    &Container {
+                        namespace: "n".into(),
+                        pod: "p".into(),
+                        uid: "u".into(),
+                        container: "c".into(),
+                        holder: String::new()
+                    }
+                )
+                .is_ok()
+        );
     }
 
     #[tokio::test]

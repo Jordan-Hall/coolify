@@ -15,7 +15,7 @@ use kube::Api;
 use kube::api::{AttachParams, AttachedProcess, TerminalSize};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, TryAcquireError};
 use tokio::time::{Instant, interval, timeout, timeout_at};
 
 use crate::error::{Code, Error};
@@ -44,6 +44,8 @@ const STATUS_TIME: Duration = Duration::from_secs(5);
 pub struct Limits {
     pub streams: usize,
     pub per_cluster: usize,
+    /// Of one team, over all clusters.
+    pub per_holder: usize,
     /// The longest life of a followed log.
     pub follow: Duration,
     /// A terminal without any input or output ends.
@@ -58,6 +60,7 @@ impl Default for Limits {
         Self {
             streams: 256,
             per_cluster: 64,
+            per_holder: 32,
             follow: Duration::from_secs(3600),
             idle: Duration::from_secs(1800),
             ticket: Duration::from_secs(30),
@@ -66,17 +69,35 @@ impl Default for Limits {
     }
 }
 
-/// The places for open streams, over all clusters and for each of them.
+type Group = Mutex<HashMap<String, Arc<Semaphore>>>;
+
+/// The places for open streams, over all clusters, for each of them, and for each team.
 pub struct Places {
     limits: Limits,
     all: Arc<Semaphore>,
-    clusters: Mutex<HashMap<String, Arc<Semaphore>>>,
+    clusters: Group,
+    holders: Group,
 }
 
 /// The stream keeps it as long as it is open.
 pub struct Place {
     _all: OwnedSemaphorePermit,
     _cluster: OwnedSemaphorePermit,
+    _holder: Option<OwnedSemaphorePermit>,
+}
+
+fn busy(_: TryAcquireError) -> Error {
+    Error::new(Code::Busy, "Too many logs and terminals are open.")
+}
+
+fn one_of(group: &Group, name: &str, limit: usize) -> Result<OwnedSemaphorePermit, Error> {
+    let mut group = group.lock().unwrap_or_else(|e| e.into_inner());
+    // Only those with open streams stay.
+    group.retain(|_, places| places.available_permits() < limit);
+    let places = group
+        .entry(name.to_owned())
+        .or_insert_with(|| Arc::new(Semaphore::new(limit)));
+    places.clone().try_acquire_owned().map_err(busy)
 }
 
 impl Places {
@@ -85,21 +106,18 @@ impl Places {
             limits,
             all: Arc::new(Semaphore::new(limits.streams)),
             clusters: Mutex::default(),
+            holders: Mutex::default(),
         }
     }
 
-    pub fn take(&self, cluster: &str) -> Result<Place, Error> {
-        let busy = |_| Error::new(Code::Busy, "Too many logs and terminals are open.");
-        let mut clusters = self.clusters.lock().unwrap_or_else(|e| e.into_inner());
-        let limit = self.limits.per_cluster;
-        // Only clusters with open streams stay.
-        clusters.retain(|_, places| places.available_permits() < limit);
-        let places = clusters
-            .entry(cluster.to_owned())
-            .or_insert_with(|| Arc::new(Semaphore::new(limit)))
-            .clone();
+    /// For the team that the container was opened for, so that one cannot take the places of the others.
+    pub fn take(&self, cluster: &str, container: &Container) -> Result<Place, Error> {
+        let (limits, holder) = (self.limits, container.holder.as_str());
         Ok(Place {
-            _cluster: places.try_acquire_owned().map_err(busy)?,
+            _holder: (!holder.is_empty())
+                .then(|| one_of(&self.holders, holder, limits.per_holder))
+                .transpose()?,
+            _cluster: one_of(&self.clusters, cluster, limits.per_cluster)?,
             _all: self.all.clone().try_acquire_owned().map_err(busy)?,
         })
     }
@@ -112,6 +130,9 @@ pub struct Container {
     pub pod: String,
     pub uid: String,
     pub container: String,
+    /// The team for which it is opened.
+    #[serde(default)]
+    pub holder: String,
 }
 
 impl Container {
@@ -1034,18 +1055,18 @@ mod tests {
         };
         let places = Places::new(limits);
         let session = session(|_| TWO.into());
-        let place = places.take("1").unwrap();
+        let place = places.take("1", &command().container).unwrap();
         let lines = follow(&session, query(json!({})), place, limits)
             .await
             .unwrap();
-        assert!(places.take("1").is_err());
+        assert!(places.take("1", &command().container).is_err());
         let all: Vec<_> = lines.map(Result::unwrap).collect().await;
         assert_eq!(
             all[0],
             "{\"time\":\"2026-12-01T10:00:00.5Z\",\"text\":\"one two\"}\n"
         );
         assert_eq!(all.len(), 2);
-        assert!(places.take("1").is_ok());
+        assert!(places.take("1", &command().container).is_ok());
     }
 
     #[tokio::test]
@@ -1062,7 +1083,7 @@ mod tests {
             Json(json!({"metadata": {"uid": "u1"}})).into_response()
         };
         let session = Session::start(fake(Router::new().fallback(handle)), fast()).unwrap();
-        let place = Places::new(limits).take("1").unwrap();
+        let place = Places::new(limits).take("1", &command().container).unwrap();
         let lines = follow(&session, query(json!({})), place, limits)
             .await
             .unwrap();
@@ -1079,12 +1100,45 @@ mod tests {
             per_cluster: 2,
             ..Limits::default()
         });
-        let first = [places.take("a").unwrap(), places.take("a").unwrap()];
-        assert_eq!(places.take("a").err().unwrap().code, Code::Busy);
-        let _other = places.take("b").unwrap();
-        assert_eq!(places.take("b").err().unwrap().code, Code::Busy);
+        let first = [
+            places.take("a", &command().container).unwrap(),
+            places.take("a", &command().container).unwrap(),
+        ];
+        assert_eq!(
+            places.take("a", &command().container).err().unwrap().code,
+            Code::Busy
+        );
+        let _other = places.take("b", &command().container).unwrap();
+        assert_eq!(
+            places.take("b", &command().container).err().unwrap().code,
+            Code::Busy
+        );
         drop(first);
-        let _again = [places.take("a").unwrap(), places.take("a").unwrap()];
+        let _again = [
+            places.take("a", &command().container).unwrap(),
+            places.take("a", &command().container).unwrap(),
+        ];
+    }
+
+    #[test]
+    fn one_team_cannot_take_every_place() {
+        let places = Places::new(Limits {
+            per_holder: 1,
+            ..Limits::default()
+        });
+        let of = |holder: &str| Container {
+            holder: holder.into(),
+            ..command().container
+        };
+        let first = places.take("a", &of("1")).unwrap();
+        assert_eq!(places.take("b", &of("1")).err().unwrap().code, Code::Busy);
+        let _other = places.take("a", &of("2")).unwrap();
+        drop(first);
+        assert!(places.take("b", &of("1")).is_ok());
+        let _nobody = [
+            places.take("a", &of("")).unwrap(),
+            places.take("a", &of("")).unwrap(),
+        ];
     }
 
     fn command() -> Exec {

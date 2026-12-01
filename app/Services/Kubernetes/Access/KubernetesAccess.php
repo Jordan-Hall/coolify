@@ -29,7 +29,7 @@ final class KubernetesAccess
     {
         return KubernetesCluster::query()->where(fn (Builder $query) => $query
             ->where('team_id', $teamId)
-            ->orWhereHas('namespaces.grants', fn (Builder $grants) => $grants->where('team_id', $teamId)));
+            ->orWhereHas('namespaces', fn (Builder $namespaces) => $namespaces->current()->whereHas('grants', fn (Builder $grants) => $grants->where('team_id', $teamId))));
     }
 
     /** May the user see something of this cluster as a member of the team? */
@@ -43,7 +43,7 @@ final class KubernetesAccess
     public function namespaces(int $teamId, KubernetesCluster $cluster): ?array
     {
         return $cluster->team_id === $teamId ? null
-            : $cluster->namespaces()->whereHas('grants', fn (Builder $grants) => $grants->where('team_id', $teamId))->orderBy('name')->pluck('name')->all();
+            : $cluster->namespaces()->current()->whereHas('grants', fn (Builder $grants) => $grants->where('team_id', $teamId))->orderBy('name')->pluck('name')->all();
     }
 
     /**
@@ -92,7 +92,7 @@ final class KubernetesAccess
         if (! $this->userMay($user, $teamId, $ability)) {
             return Refusal::User;
         }
-        $namespace = $object->namespace === null ? null : $cluster->namespaces()->where('name', $object->namespace)->first();
+        $namespace = $object->namespace === null ? null : $cluster->namespaces()->current()->where('name', $object->namespace)->first();
         if ($namespaces !== null && $ability->grant() !== null && ! $this->granted($teamId, $namespace, $ability)) {
             return Refusal::Team;
         }

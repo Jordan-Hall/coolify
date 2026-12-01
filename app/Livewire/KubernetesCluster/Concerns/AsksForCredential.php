@@ -91,6 +91,7 @@ trait AsksForCredential
      */
     private function attempt(Closure $run): mixed
     {
+        abort_unless(kubernetesEnabled(), 404);
         $this->resetErrorBag();
         $key = 'kubernetes-probe:'.auth()->id();
         if (RateLimiter::tooManyAttempts($key, 10)) {

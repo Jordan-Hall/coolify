@@ -3,6 +3,7 @@
 namespace App\Services\Kubernetes;
 
 use App\Models\KubernetesCluster;
+use App\Rules\SafeWebhookUrl;
 use App\Services\Kubernetes\Data\Applied;
 use App\Services\Kubernetes\Data\CommandResult;
 use App\Services\Kubernetes\Data\Container;
@@ -40,12 +41,22 @@ class KubelinkClient implements KubernetesGateway
 
     public function probe(Credential $credential): Discovery
     {
-        return Discovery::fromArray($this->json($this->send('POST', '/v1/probe', $credential->toArray())));
+        return Discovery::fromArray($this->json($this->send('POST', '/v1/probe', self::permitted($credential))));
+    }
+
+    /** The name of a server can lead to another address later, so kubelink checks each address that it connects to. */
+    private static function permitted(Credential $credential): array
+    {
+        $host = rtrim(strtolower(trim((string) parse_url($credential->server, PHP_URL_HOST), '[]')), '.');
+        $allowed = SafeWebhookUrl::allowedInternalHosts();
+
+        return $credential->toArray() + (filter_var($host, FILTER_VALIDATE_IP) || in_array($host, $allowed, true) ? []
+            : ['network' => isCloud() ? 'public' : 'private', 'allow' => $allowed]);
     }
 
     public function connect(KubernetesCluster $cluster): void
     {
-        $this->send('PUT', "/v1/clusters/{$cluster->uuid}", $cluster->credential()->toArray());
+        $this->send('PUT', "/v1/clusters/{$cluster->uuid}", self::permitted($cluster->credential()));
     }
 
     public function disconnect(KubernetesCluster $cluster): void

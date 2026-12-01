@@ -50,8 +50,7 @@ class DrainKubernetesNodeJob implements ShouldBeEncrypted, ShouldQueue
 
             return;
         }
-        $refusal = $operation->user === null ? 'Who started this is no longer here.'
-            : app(KubernetesAccess::class)->refusal($operation->user, (int) $operation->team_id, $node, ActOnObject::ability('drain'))?->message();
+        $refusal = $this->refusal($node);
         if ($refusal !== null) {
             $this->end('failed', $refusal);
 
@@ -80,7 +79,7 @@ class DrainKubernetesNodeJob implements ShouldBeEncrypted, ShouldQueue
 
                 return;
             }
-            $message = $this->evict($gateway, $pods) ?? $pods->count().' pods still have to move.';
+            $message = $this->evict($gateway, $node, $pods) ?? $pods->count().' pods still have to move.';
         } catch (KubernetesException $exception) {
             $message = $exception->getMessage();
         }
@@ -101,13 +100,25 @@ class DrainKubernetesNodeJob implements ShouldBeEncrypted, ShouldQueue
                 || in_array($pod->status['phase'] ?? null, ['Succeeded', 'Failed'], true))->values();
     }
 
+    /** Why this may not go on. Each time it is asked again. */
+    private function refusal(KubernetesObject $node): ?string
+    {
+        $user = $this->operation->user()->first();
+
+        return match (true) {
+            ! kubernetesEnabled() => 'Kubernetes is switched off.',
+            $user === null => 'Who started this is no longer here.',
+            default => app(KubernetesAccess::class)->refusal($user, (int) $this->operation->team_id, $node, ActOnObject::ability('drain'))?->message(),
+        };
+    }
+
     /** Tries each pod, and says why the first that cannot move now does not. */
-    private function evict(KubernetesGateway $gateway, Collection $pods): ?string
+    private function evict(KubernetesGateway $gateway, KubernetesObject $node, Collection $pods): ?string
     {
         $blocked = null;
         foreach ($pods as $pod) {
-            // A stop in the meantime counts for the pods that are left.
-            if (! $this->operation->refresh()->isRunning()) {
+            // A stop in the meantime, or a permission that was taken back, counts for the pods that are left.
+            if (! $this->operation->refresh()->isRunning() || $this->refusal($node) !== null) {
                 break;
             }
             try {

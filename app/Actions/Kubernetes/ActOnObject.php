@@ -9,12 +9,14 @@ use App\Models\KubernetesOperation;
 use App\Models\User;
 use App\Services\Kubernetes\Access\Ability;
 use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\Access\NamespaceIdentity;
 use App\Services\Kubernetes\Action;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 /** The only way for a person to act on an object: from a page, the API and MCP. It asks for permission and keeps a record. */
 final class ActOnObject
@@ -74,6 +76,15 @@ final class ActOnObject
             $options = ['target' => $target, 'name' => 'debug-'.Str::lower(Str::random(8)), 'image' => (string) config('constants.kubelink.debug_image')];
         }
         $action = self::action($type, $options);
+        // Only what the action uses comes into the record.
+        $options = match ($type) {
+            'scale' => ['replicas' => (int) $options['replicas']],
+            'label' => ['key' => $options['key'], 'value' => $options['value'] ?? null],
+            'delete' => ['orphan' => (bool) ($options['orphan'] ?? false)],
+            'drain' => array_filter(['force' => ($options['force'] ?? false) === true]),
+            'debug' => $options,
+            default => [],
+        };
         $cluster = $object->cluster;
         $operation = DB::transaction(function () use ($cluster, $user, $teamId, $object, $type, $options): KubernetesOperation {
             // Two requests at the same time must not both start a drain.
@@ -88,12 +99,18 @@ final class ActOnObject
             ]);
         });
         try {
+            NamespaceIdentity::require($cluster, $object->namespace);
             app(KubernetesGateway::class)->act($cluster, $object->ref(), $object->uid, $action);
         } catch (KubernetesException $exception) {
             $operation->finish('failed', $exception->getMessage());
             self::audit($operation, 'warning');
 
             return $operation;
+        } catch (Throwable $exception) {
+            // Nobody knows whether the cluster did it, so the record says that it was tried.
+            $operation->finish('failed', 'Coolify could not go on with this. Look at the object before you try it again.');
+            self::audit($operation, 'warning');
+            throw $exception;
         }
         if ($type === 'drain') {
             DrainKubernetesNodeJob::dispatch($operation);
@@ -135,8 +152,8 @@ final class ActOnObject
             if ($value !== null && (! is_string($value) || ! preg_match('~^([A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?)?$~D', $value))) {
                 $invalid('A label has at most 63 letters, digits, dots, dashes and underscores.');
             }
-            // The cluster, or Coolify, decides with these what an object is.
-            if (preg_match('~^(kubernetes\.io/|coolify\.io/|pod-security\.kubernetes\.io/|app\.kubernetes\.io/managed-by$)~', $key)) {
+            // The cluster, Coolify or another tool decides with these what an object is, and may delete it.
+            if (preg_match('~^(kubernetes\.io/|coolify\.io/|pod-security\.kubernetes\.io/|app\.kubernetes\.io/(managed-by|instance)$|argocd\.argoproj\.io/|(kustomize|helm)\.toolkit\.fluxcd\.io/|olm\.)~', $key)) {
                 $invalid('This label cannot be changed.');
             }
 

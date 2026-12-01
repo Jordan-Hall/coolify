@@ -203,7 +203,7 @@ it('shows nothing of another namespace or team on any path', function () {
 });
 
 it('opens no terminal for a token, also not through a debug container', function () {
-    ($this->as)(['root'])->postJson(($this->url)($this->pod, '/actions/debug'), ['target' => 'main'])->assertUnprocessable();
+    ($this->as)(['root'])->postJson(($this->url)($this->pod, '/actions/debug'), ['target' => 'main'])->assertUnprocessable()->assertSee('The action is one of');
     expect(($this->acts)())->toBeEmpty();
 });
 

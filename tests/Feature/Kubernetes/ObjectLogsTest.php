@@ -9,10 +9,12 @@ use App\Models\Team;
 use App\Services\Kubernetes\Data\Credential;
 use App\Services\Kubernetes\Data\LogLine;
 use App\Services\Kubernetes\Data\ObjectLogs as Logs;
+use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
 use Tests\Support\Kubernetes\AccessWorld;
 use Tests\Support\Kubernetes\FakeKubernetesGateway;
@@ -194,4 +196,35 @@ it('tells a team without the namespace that nothing exists', function () {
     ($this->logs)($this->one)->assertNotFound();
     expect(fn () => ReadObjectLogs::run($user, $guest->id, $this->one))->toThrow(fn (KubernetesException $e) => expect($e->reason)->toBe(ErrorCode::NotFound));
     expect($this->gateway->sent)->toBe([]);
+});
+
+it('gives each pod its part of what can be read at once', function () {
+    foreach ([$this->one, $this->two] as $pod) {
+        $this->fake->lines["{$pod->uid}/main"] = ['first', ...array_fill(0, 8, str_repeat('x', 1024 * 1024))];
+    }
+    $logs = ReadObjectLogs::run($this->user, $this->cluster->team_id, $this->deployment, lines: 0);
+    expect($logs->truncated)->toBeTrue()
+        ->and(collect($logs->rows)->countBy('pod')->sortKeys()->all())->toBe(['web-1' => 5, 'web-2' => 5])
+        ->and(collect($this->gateway->sent)->where(0, 'logs')->pluck(3)->unique()->all())->toBe([25000])
+        ->and(collect($this->gateway->sent)->where(0, 'logs')->pluck('2.teamId')->unique()->all())->toBe([$this->cluster->team_id]);
+    $this->fake->lines["{$this->one->uid}/main"] = [str_repeat('x', ReadObjectLogs::MOST_BYTES + 1)];
+    expect(ReadObjectLogs::run($this->user, $this->cluster->team_id, $this->one)->rows)->toHaveCount(1);
+});
+
+it('limits how often one person reads', function () {
+    foreach (range(1, ReadObjectLogs::READS_PER_MINUTE) as $_) {
+        RateLimiter::hit("kubernetes-logs:{$this->user->id}");
+    }
+    expect(fn () => ReadObjectLogs::run($this->user, $this->cluster->team_id, $this->one))->toThrow(KubernetesException::class, 'Wait a minute')
+        ->and(collect($this->gateway->sent)->where(0, 'logs'))->toBeEmpty();
+});
+
+it('gives a guest no lines of a namespace that came after the granted one', function () {
+    $guest = Team::factory()->create();
+    $this->namespace->grants()->create(['team_id' => $guest->id, 'abilities' => ['logs']]);
+    $user = AccessWorld::user($guest);
+    expect(ReadObjectLogs::run($user, $guest->id, $this->one)->rows)->not->toBeEmpty();
+    $this->fake->remove(new ObjectRef('v1', 'Namespace', 'shop'));
+    $this->fake->put(['apiVersion' => 'v1', 'kind' => 'Namespace', 'metadata' => ['name' => 'shop']]);
+    expect(fn () => ReadObjectLogs::run($user, $guest->id, $this->one))->toThrow(KubernetesException::class, 'Another namespace');
 });

@@ -699,6 +699,18 @@ class SafeWebhookUrl implements ValidationRule
     }
 
     /**
+     * The internal hosts, addresses and ranges that the operator of the instance allows.
+     *
+     * @return array<int, string>
+     */
+    public static function allowedInternalHosts(): array
+    {
+        $rule = new self;
+
+        return [...$rule->allowlistEntries(), ...($rule->allowLocalhost() ? ['127.0.0.0/8', '::1'] : [])];
+    }
+
+    /**
      * @return array<int, string>
      */
     private function allowlistEntries(): array

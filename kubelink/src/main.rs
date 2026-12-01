@@ -5,6 +5,7 @@ mod cluster;
 mod credential;
 mod discovery;
 mod error;
+mod network;
 mod object;
 mod session;
 mod store;
