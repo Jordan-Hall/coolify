@@ -144,12 +144,22 @@ class ReadImageArchitectures
         } catch (RuntimeException) {
             $login = null;
         }
-        $reader = app(self::class);
-        [$reader->registry, $reader->repository, $reference] = self::parse(CreateClusterDockerImageWorkload::qualifiedImage(trim($image)));
-        $reader->login = $login;
-        $reader->authorization = null;
+
+        return app(self::class)->digest($image, $login);
+    }
+
+    /**
+     * The digest that the tag of a registry image points to now, or null when the registry does not tell.
+     *
+     * @param  array{username: string, password: string}|null  $login
+     */
+    public function digest(string $image, ?array $login = null): ?string
+    {
+        [$this->registry, $this->repository, $reference] = self::parse(CreateClusterDockerImageWorkload::qualifiedImage(trim($image)));
+        $this->login = $login;
+        $this->authorization = null;
         try {
-            $head = $reader->request('HEAD', "manifests/{$reference}", ['Accept' => self::ACCEPT]);
+            $head = $this->request('HEAD', "manifests/{$reference}", ['Accept' => self::ACCEPT]);
         } catch (Throwable) {
             return null;
         }

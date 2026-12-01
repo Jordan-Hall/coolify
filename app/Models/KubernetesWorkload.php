@@ -185,6 +185,7 @@ class KubernetesWorkload extends BaseModel
             readOnlyRoot: $this->read_only_root, labels: $this->custom_labels ?? [], published: $this->published_ports ?? [],
             pullConfig: $this->pullConfig(), drainSeconds: $this->drain_seconds, stopSeconds: $this->stop_seconds, restarts: $this->restarts,
             adopted: $this->adoption(),
+            fileOwners: $entries->filter(fn (string|array $entry): bool => isset($entry['uid']) || isset($entry['gid']))->keys()->sort()->values()->all(),
         );
     }
 
@@ -205,6 +206,14 @@ class KubernetesWorkload extends BaseModel
             $this->ingress_allowed_ips ?? [], $headers($this->ingress_request_headers), $headers($this->ingress_response_headers),
             $this->is_gzip_enabled, $this->is_stripprefix_enabled,
         );
+    }
+
+    /** @return array{username: string, password: string}|null */
+    public function registryLogin(string $image): ?array
+    {
+        $credential = $this->registryCredential;
+
+        return $credential === null || $credential->team_id !== $this->team_id || ! $credential->matchesImage($image) ? null : ['username' => $credential->username, 'password' => $credential->password];
     }
 
     /** The login of the registry, in the form that Kubernetes reads. */

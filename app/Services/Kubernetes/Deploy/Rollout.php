@@ -3,6 +3,7 @@
 namespace App\Services\Kubernetes\Deploy;
 
 use App\Actions\Kubernetes\ReconcileKubernetesInventory;
+use App\Actions\Node\ReadImageArchitectures;
 use App\Enums\KubernetesDeploymentStage as Stage;
 use App\Enums\KubernetesDeploymentStatus as Status;
 use App\Models\KubernetesCluster;
@@ -76,7 +77,7 @@ final class Rollout
         }
         try {
             return match ($this->deployment->stage) {
-                Stage::Build => $this->next(Stage::Checks),
+                Stage::Build => $this->pin(),
                 Stage::Checks => $this->check(),
                 Stage::Migrate => $this->migrate(),
                 Stage::Start, Stage::Switch, Stage::Drain => $this->roll(),
@@ -96,6 +97,19 @@ final class Rollout
             throw new KubernetesException(ErrorCode::Refused, kubernetesEnabled() ? "Applications of this team may not run in the namespace {$workload->namespace}." : 'Kubernetes is switched off.');
         }
         NamespaceIdentity::require($this->cluster, $workload->namespace);
+    }
+
+    /** What a tag points to now is what runs, also on a server that gets a pod later, and after a rollback. */
+    private function pin(): bool
+    {
+        $spec = $this->deployment->workloadSpec();
+        if (! $this->isLifecycle() && ! str_contains($spec->image, '@') && ($this->workload->adoption()?->has('image') ?? true)) {
+            $digest = app(ReadImageArchitectures::class)->digest($spec->image, $this->workload->registryLogin($spec->image));
+            $this->deployment->line($digest === null ? "The registry did not tell the digest of {$spec->image}. The cluster pulls it by its tag." : "{$spec->image} is $digest.");
+            $digest === null || $this->deployment->update(['spec' => ['image' => "{$spec->image}@$digest"] + $this->deployment->spec]);
+        }
+
+        return $this->next(Stage::Checks);
     }
 
     private function check(): bool

@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Kubernetes\DeployWorkload;
+use App\Actions\Node\ReadImageArchitectures;
 use App\Enums\KubernetesDeploymentStage as Stage;
 use App\Enums\KubernetesDeploymentStatus as Status;
 use App\Jobs\Kubernetes\DeployKubernetesWorkloadJob;
@@ -9,10 +10,12 @@ use App\Models\Environment;
 use App\Models\InstanceSettings;
 use App\Models\KubernetesWorkload;
 use App\Models\Project;
+use App\Models\RegistryCredential;
 use App\Models\Team;
 use App\Services\Kubernetes\KubernetesException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\Kubernetes\DeployWorld;
 
@@ -409,4 +412,52 @@ it('keeps the values of variables out of the log and the audit', function () {
 
     expect($deployment->status)->toBe(Status::Finished)->and($text)->toContain('it has (hidden) inside')->not->toContain('very-secret')
         ->and(AuditEvent::query()->get()->toJson())->not->toContain('very-secret');
+});
+
+it('runs what the tag points to at the deployment, also after a rollback', function () {
+    $world = $this->world;
+    $image = fn () => $world->get('Deployment', 'web')['spec']['template']['spec']['containers'][0]['image'];
+    [$old, $new] = ['sha256:'.str_repeat('a', 64), 'sha256:'.str_repeat('b', 64)];
+    $world->registry->digests = ['nginx:1' => $old];
+    $first = $world->finish(DeployWorkload::deploy($world->workload, $world->user));
+    expect([$image(), $first->image, $world->workload->isConfigurationChanged()])->toBe(["nginx:1@$old", 'nginx:1', false]);
+
+    $world->registry->digests = ['nginx:1' => $new];
+    $world->finish(DeployWorkload::restart($world->workload, $world->user));
+    expect($image())->toBe("nginx:1@$old");
+    $world->finish(DeployWorkload::deploy($world->workload, $world->user));
+    expect($image())->toBe("nginx:1@$new");
+    $world->finish(DeployWorkload::rollback($world->workload, $world->user, $first));
+    expect($image())->toBe("nginx:1@$old");
+});
+
+it('goes on with the tag when the registry does not answer', function () {
+    $world = $this->world;
+    $deployment = $world->finish(DeployWorkload::deploy($world->workload, $world->user));
+    expect($deployment->status->value)->toBe('finished');
+    expect($world->get('Deployment', 'web')['spec']['template']['spec']['containers'][0]['image'])->toBe('nginx:1');
+    expect(json_encode($deployment->log))->toContain('did not tell the digest');
+});
+
+it('reads the digest with a login of its own registry and team only', function () {
+    $world = $this->world;
+    $credential = RegistryCredential::query()->create(['team_id' => $world->team->id, 'name' => 'hub', 'registry' => 'ghcr.io', 'username' => 'me', 'password' => 'secret']);
+    $world->workload->update(['registry_credential_id' => $credential->id]);
+    expect($world->workload->fresh()->registryLogin('ghcr.io/me/app:1'))->toBe(['username' => 'me', 'password' => 'secret']);
+    expect($world->workload->fresh()->registryLogin('nginx:1'))->toBeNull();
+    $credential->forceFill(['team_id' => Team::factory()->create()->id])->save();
+    expect($world->workload->fresh()->registryLogin('ghcr.io/me/app:1'))->toBeNull();
+});
+
+it('asks the registry for the digest of a tag', function () {
+    $digest = 'sha256:'.str_repeat('c', 64);
+    Http::fake(['https://ghcr.io/v2/me/app/manifests/1' => fn () => Http::response('', 200, ['Docker-Content-Digest' => $digest]), '*' => fn () => Http::response('', 404)]);
+    expect(new ReadImageArchitectures()->digest('ghcr.io/me/app:1'))->toBe($digest);
+    expect(new ReadImageArchitectures()->digest('ghcr.io/me/other:1'))->toBeNull();
+});
+
+it('does not deploy a secret file with an owner', function () {
+    $world = $this->world;
+    $world->workload->environment_variables()->create(['key' => 'cert', 'value' => 'x', 'is_preview' => false, 'is_runtime' => true, 'is_file_secret' => true, 'secret_file_uid' => 1000]);
+    expect(fn () => DeployWorkload::deploy($world->workload->fresh(), $world->user))->toThrow(KubernetesException::class, 'remove the owner of: cert');
 });

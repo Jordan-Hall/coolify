@@ -3,6 +3,7 @@
 namespace Tests\Support\Kubernetes;
 
 use App\Actions\Kubernetes\ReconcileKubernetesInventory;
+use App\Actions\Node\ReadImageArchitectures;
 use App\Jobs\Kubernetes\DeployKubernetesWorkloadJob;
 use App\Models\Environment;
 use App\Models\InstanceSettings;
@@ -22,6 +23,9 @@ final class DeployWorld
 {
     public FakeKubernetesGateway $gateway;
 
+    /** Has no digest before a test sets `digests`. */
+    public ReadImageArchitectures $registry;
+
     public FakeCluster $fake;
 
     public KubernetesCluster $cluster;
@@ -39,6 +43,16 @@ final class DeployWorld
         InstanceSettings::query()->find(0) ?? InstanceSettings::forceCreate(['id' => 0, 'is_kubernetes_enabled' => true]);
         Queue::fake([DeployKubernetesWorkloadJob::class]);
         app()->instance(KubernetesGateway::class, $this->gateway = new FakeKubernetesGateway);
+        app()->instance(ReadImageArchitectures::class, $this->registry = new class extends ReadImageArchitectures
+        {
+            /** @var array<string, string> */
+            public array $digests = [];
+
+            public function digest(string $image, ?array $login = null): ?string
+            {
+                return $this->digests[$image] ?? null;
+            }
+        });
         $this->fake = $this->gateway->add();
         foreach ([['networking.k8s.io/v1', 'ingresses', 'Ingress'], ['networking.k8s.io/v1', 'networkpolicies', 'NetworkPolicy'], ['autoscaling/v2', 'horizontalpodautoscalers', 'HorizontalPodAutoscaler'], ['policy/v1', 'poddisruptionbudgets', 'PodDisruptionBudget'], ['traefik.io/v1alpha1', 'middlewares', 'Middleware']] as [$version, $plural, $kind]) {
             $this->fake->kind($version, $plural, $kind);

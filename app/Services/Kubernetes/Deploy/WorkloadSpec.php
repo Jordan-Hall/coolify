@@ -60,6 +60,7 @@ final readonly class WorkloadSpec
         public int $restarts = 0,
         public array $fileModes = [],
         public ?Adopted $adopted = null,
+        public array $fileOwners = [],
     ) {}
 
     public function toArray(): array
@@ -130,6 +131,7 @@ final readonly class WorkloadSpec
             'The restricted profile does not allow the user root.' => ! $isRestricted || $this->runAsUser !== 0,
             'An adopted application has only the settings that Coolify took over.' => $this->adopted === null || $this->hasOnlyAdopted($this->adopted),
             'A variable that was adopted cannot be removed here. Give it another value.' => $this->adopted === null || ! $this->adopted->has('env') || array_diff($this->adopted->variables, array_map(strval(...), array_keys($this->environment))) === [],
+            'Kubernetes cannot give a secret file an owner. Use the group of the volumes, and remove the owner of: '.implode(', ', $this->fileOwners).'.' => $this->fileOwners === [],
             'A capability reaches out of the pod.' => array_diff($this->capabilities, PodSecurity::CAPABILITIES) === [],
         ];
 

@@ -38,7 +38,7 @@ final class DeployWorkload
             $workload->update(['desired_state' => 'running']);
         }
 
-        return self::queue($workload, $user, 'rollback', $workload->spec($to->image), ['commit' => $to->commit, 'rollback_of_id' => $to->id]);
+        return self::queue($workload, $user, 'rollback', $workload->spec($to->spec['image']), ['commit' => $to->commit, 'rollback_of_id' => $to->id]);
     }
 
     public static function restart(KubernetesWorkload $workload, ?User $user): KubernetesDeployment
