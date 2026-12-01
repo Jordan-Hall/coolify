@@ -153,6 +153,10 @@ class FakeCluster
         }
         $new['metadata']['uid'] ??= (string) Str::uuid();
         $new['metadata']['creationTimestamp'] ??= now()->toIso8601ZuluString();
+        // As in a real cluster, a change of what is wanted is a new generation.
+        if (($new['spec'] ?? null) != ($live['spec'] ?? null)) {
+            $new['metadata']['generation'] = ($live['metadata']['generation'] ?? 0) + 1;
+        }
         if ($dry) {
             return $new;
         }

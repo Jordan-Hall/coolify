@@ -16,7 +16,7 @@
             <x-forms.button type="button" wire:click="checkServers">Check the login</x-forms.button>
         </x-application.settings-section>
         <x-application.settings-section title="Namespaces" flush
-            helper="Without a permission here, Coolify only looks. Whoever can change a namespace can also read its Secrets. Namespaces of the cluster itself cannot be changed.">
+            helper="Without a permission here, Coolify only looks. Whoever can change a namespace can also read its Secrets. Applications also need Changes. Namespaces of the cluster itself cannot be changed.">
             <div class="divide-y divide-neutral-200 dark:divide-white/[0.08]">
                 @foreach ($namespaces as $item)
                     @php($name = $item['name'])
@@ -27,7 +27,7 @@
                             @if ($item['protected'])
                                 <x-status-badge status="Protected" type="neutral" />
                             @else
-                                @foreach (['write' => ['Changes', (bool) $row?->is_writable], 'terminal' => ['Terminals', (bool) $row?->is_terminal_enabled]] as $ability => [$label, $allowed])
+                                @foreach (['write' => ['Changes', (bool) $row?->is_writable], 'terminal' => ['Terminals', (bool) $row?->is_terminal_enabled], 'deploy' => ['Applications', (bool) $row?->is_deployable]] as $ability => [$label, $allowed])
                                     <x-status-badge :status="$label.($allowed ? ' allowed' : ' off')" :type="$allowed ? 'success' : 'neutral'" />
                                     <x-forms.button type="button" wire:click="set({{ Js::from($name) }}, '{{ $ability }}', {{ $allowed ? 'false' : 'true' }})">{{ $allowed ? 'Turn off' : 'Allow' }}</x-forms.button>
                                 @endforeach

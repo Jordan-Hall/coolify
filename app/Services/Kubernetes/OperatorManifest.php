@@ -41,6 +41,10 @@ final class OperatorManifest
             'helm' => [
                 $rule([''], ['secrets'], ['get', 'list', 'watch', ...self::WRITE]),
             ],
+            // The variables of an application are Secrets.
+            'deploy' => [
+                $rule([''], ['secrets'], ['get', 'create', 'patch', 'delete']),
+            ],
             'servers' => [
                 $rule([''], ['nodes'], ['patch', 'update']),
                 $rule([''], ['pods/eviction'], ['create']),
@@ -88,6 +92,7 @@ final class OperatorManifest
                 ['verb' => 'patch', 'resource' => 'pods', 'subresource' => 'ephemeralcontainers', 'namespace' => $namespace],
             ],
             'helm' => array_map(fn (string $verb): array => ['verb' => $verb, 'resource' => 'secrets', 'namespace' => $namespace], ['get', 'list', 'create', 'update', 'delete']),
+            'deploy' => array_map(fn (string $verb): array => ['verb' => $verb, 'resource' => 'secrets', 'namespace' => $namespace], ['get', 'create', 'patch', 'delete']),
             'servers' => [
                 ['verb' => 'patch', 'resource' => 'nodes'],
                 ['verb' => 'create', 'resource' => 'pods', 'subresource' => 'eviction'],

@@ -48,6 +48,7 @@ class ScheduledTask extends BaseModel
         'application_id',
         'service_id',
         'node_workload_id',
+        'kubernetes_workload_id',
     ];
 
     /**
@@ -241,9 +242,9 @@ class ScheduledTask extends BaseModel
         return $arguments;
     }
 
-    public function resource(): Application|Service|NodeWorkload|null
+    public function resource(): Application|Service|NodeWorkload|KubernetesWorkload|null
     {
-        return $this->application ?? $this->service ?? $this->nodeWorkload;
+        return $this->application ?? $this->service ?? $this->nodeWorkload ?? $this->kubernetesWorkload;
     }
 
     public function url(): ?string
@@ -254,6 +255,9 @@ class ScheduledTask extends BaseModel
         }
         if ($resource instanceof NodeWorkload) {
             return base_url().'/project/'.data_get($resource, 'project.uuid').'/environment/'.data_get($resource, 'environment.uuid')."/cluster-application/{$resource->uuid}/scheduled-tasks?task_uuid={$this->uuid}";
+        }
+        if ($resource instanceof KubernetesWorkload) {
+            return $resource->link() === null ? null : $resource->link()."/scheduled-tasks?task_uuid={$this->uuid}";
         }
         $type = $resource instanceof Application ? 'application' : 'service';
 
@@ -273,6 +277,11 @@ class ScheduledTask extends BaseModel
     public function nodeWorkload(): BelongsTo
     {
         return $this->belongsTo(NodeWorkload::class);
+    }
+
+    public function kubernetesWorkload(): BelongsTo
+    {
+        return $this->belongsTo(KubernetesWorkload::class);
     }
 
     public function latest_log(): HasOne

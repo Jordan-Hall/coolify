@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Actions\Kubernetes;
+
+use App\Enums\KubernetesDeploymentStatus as Status;
+use App\Jobs\Kubernetes\DeployKubernetesWorkloadJob;
+use App\Models\KubernetesDeployment;
+use App\Models\KubernetesWorkload;
+use App\Models\User;
+use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\Deploy\Rollout;
+use App\Services\Kubernetes\Deploy\WorkloadSpec;
+use App\Services\Kubernetes\ErrorCode;
+use App\Services\Kubernetes\KubernetesException;
+use Illuminate\Support\Facades\DB;
+
+/** The only way to change what runs of a workload. Who calls it has checked the policy of the workload. */
+final class DeployWorkload
+{
+    /** Deploys the settings as they are now. */
+    public static function deploy(KubernetesWorkload $workload, ?User $user, string $trigger = 'manual', ?string $image = null, ?string $commit = null, bool $force = false): KubernetesDeployment
+    {
+        if ($workload->desired_state !== 'running') {
+            $workload->update(['desired_state' => 'running']);
+        }
+
+        return self::queue($workload, $user, $trigger, $workload->spec($image), ['commit' => $commit, 'is_forced' => $force]);
+    }
+
+    /** The image of an earlier deployment, with the settings as they are now. */
+    public static function rollback(KubernetesWorkload $workload, ?User $user, KubernetesDeployment $to): KubernetesDeployment
+    {
+        $kept = $workload->deployments()->where('status', Status::Finished)->latest('id')->limit(Rollout::KEPT)->get();
+        if (! $kept->contains($to)) {
+            throw new KubernetesException(ErrorCode::Refused, 'This deployment cannot be rolled back to.');
+        }
+        if ($workload->desired_state !== 'running') {
+            $workload->update(['desired_state' => 'running']);
+        }
+
+        return self::queue($workload, $user, 'rollback', $workload->spec($to->image), ['commit' => $to->commit, 'rollback_of_id' => $to->id]);
+    }
+
+    public static function restart(KubernetesWorkload $workload, ?User $user): KubernetesDeployment
+    {
+        $workload->increment('restarts');
+
+        return self::again($workload, $user, 'restart', 'running');
+    }
+
+    public static function start(KubernetesWorkload $workload, ?User $user): KubernetesDeployment
+    {
+        return self::again($workload, $user, 'start', 'running');
+    }
+
+    public static function stop(KubernetesWorkload $workload, ?User $user): KubernetesDeployment
+    {
+        return self::again($workload, $user, 'stop', 'stopped');
+    }
+
+    /** Stops a deployment. What ran before it goes on. */
+    public static function cancel(KubernetesDeployment $deployment): void
+    {
+        DB::transaction(function () use ($deployment): void {
+            $now = KubernetesDeployment::query()->lockForUpdate()->findOrFail($deployment->id);
+            match (true) {
+                ! $now->status->isActive() => throw new KubernetesException(ErrorCode::Refused, 'The deployment has ended.'),
+                $now->active_workload_id === null => $now->update(['status' => Status::Cancelled, 'message' => 'The deployment was stopped.', 'finished_at' => now()]),
+                default => $now->update(['is_cancel_requested' => true]),
+            };
+        });
+    }
+
+    /** What was deployed last, with as many pods as it should have. Settings that were saved since wait for a deployment. */
+    private static function again(KubernetesWorkload $workload, ?User $user, string $trigger, string $state): KubernetesDeployment
+    {
+        $last = $workload->deployed() ?? throw new KubernetesException(ErrorCode::Refused, 'Deploy the application first.');
+        $workload->update(['desired_state' => $state]);
+        $isStopped = $state === 'stopped';
+        $spec = WorkloadSpec::fromArray(['replicas' => $isStopped ? 0 : $workload->replicas, 'maxReplicas' => $isStopped ? null : $workload->max_replicas, 'restarts' => $workload->restarts] + $last->spec);
+
+        return self::queue($workload, $user, $trigger, $spec, ['commit' => $last->commit]);
+    }
+
+    /** @param array<string, mixed> $more */
+    private static function queue(KubernetesWorkload $workload, ?User $user, string $trigger, WorkloadSpec $spec, array $more): KubernetesDeployment
+    {
+        if (! kubernetesEnabled()) {
+            throw new KubernetesException(ErrorCode::Refused, 'Kubernetes is switched off.');
+        }
+        $namespace = app(KubernetesAccess::class)->deployable($workload->team_id, $workload->cluster, $workload->namespace);
+        if ($namespace === null || $namespace->uid !== $workload->namespace_uid) {
+            throw new KubernetesException(ErrorCode::Refused, "Applications of this team may not run in the namespace {$workload->namespace}.");
+        }
+        $problems = $spec->problems();
+        if ($problems !== []) {
+            throw new KubernetesException(ErrorCode::Invalid, implode(' ', $problems));
+        }
+        $deployment = DB::transaction(function () use ($workload, $user, $trigger, $spec, $more): KubernetesDeployment {
+            $now = KubernetesWorkload::withoutGlobalScopes()->lockForUpdate()->findOrFail($workload->id);
+            if ($now->deleting_at !== null) {
+                throw new KubernetesException(ErrorCode::Refused, 'The application is being deleted.');
+            }
+            // One waits at most, and it is the newest.
+            $workload->deployments()->where('status', Status::Queued)->whereNull('active_workload_id')
+                ->update(['status' => Status::Cancelled, 'message' => 'A newer deployment took its place.', 'finished_at' => now()]);
+
+            return $workload->deployments()->create($more + [
+                'user_id' => $user?->id, 'trigger' => $trigger, 'image' => $spec->image, 'spec' => $spec->toArray(), 'spec_hash' => $spec->hash(),
+            ]);
+        });
+        auditLog('kubernetes.deployment.queued', [
+            'resource' => 'kubernetes_workload', 'team_id' => $workload->team_id, 'workload_uuid' => $workload->uuid, 'deployment_uuid' => $deployment->uuid, 'trigger' => $trigger,
+            'audit_description' => "Deployment of {$workload->name} ($trigger)",
+        ]);
+        self::startNext($workload);
+
+        return $deployment->refresh();
+    }
+
+    /** Starts what waits, when nothing runs. */
+    public static function startNext(KubernetesWorkload $workload): void
+    {
+        $deployment = DB::transaction(function () use ($workload): ?KubernetesDeployment {
+            KubernetesWorkload::withoutGlobalScopes()->lockForUpdate()->find($workload->id);
+            $next = $workload->deployments()->active()->exists() ? null : $workload->deployments()->where('status', Status::Queued)->latest('id')->first();
+            $next?->update(['active_workload_id' => $workload->id, 'heartbeat_at' => now()]);
+
+            return $next;
+        });
+        if ($deployment !== null) {
+            DeployKubernetesWorkloadJob::dispatch($deployment);
+        }
+    }
+}

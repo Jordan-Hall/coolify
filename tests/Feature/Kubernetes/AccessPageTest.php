@@ -62,7 +62,20 @@ it('does not allow what the login of Coolify cannot do, and shows what to apply'
     AccessWorld::open($this->cluster);
     $this->gateway->down = true;
     ($this->page)()->call('set', 'shop', $ability, false)->assertDispatched('success')->assertSet('manifest', null);
-})->with([['write', 'deployments'], ['terminal', 'pods']]);
+})->with([['write', 'deployments'], ['terminal', 'pods'], ['deploy', 'secrets']]);
+
+it('allows applications in a namespace apart from changes and terminals', function () {
+    ($this->page)()->assertSee('Applications')->call('set', 'shop', 'deploy', true)->assertDispatched('success');
+    expect(($this->row)()->only('is_deployable', 'is_writable', 'is_terminal_enabled'))->toBe(['is_deployable' => true, 'is_writable' => false, 'is_terminal_enabled' => false]);
+    ($this->page)()->call('set', 'shop', 'deploy', false);
+    expect(($this->row)()->is_deployable)->toBeFalse();
+});
+
+it('gives applications their Secrets in the namespace, and cannot list those of others', function () {
+    [$role, $binding] = OperatorManifest::objects('deploy', 'shop');
+    expect($role['rules'])->toBe([['apiGroups' => [''], 'resources' => ['secrets'], 'verbs' => ['get', 'create', 'patch', 'delete']]])
+        ->and($binding['kind'])->toBe('RoleBinding')->and($binding['metadata']['namespace'])->toBe('shop');
+});
 
 it('says when the cluster does not answer, and changes nothing', function () {
     $this->gateway->down = true;

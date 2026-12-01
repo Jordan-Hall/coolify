@@ -5,6 +5,7 @@ namespace App\Traits;
 use App\Livewire\GlobalSearch;
 use App\Models\Application;
 use App\Models\Environment;
+use App\Models\KubernetesWorkload;
 use App\Models\Node;
 use App\Models\NodeStack;
 use App\Models\NodeWorkload;
@@ -72,6 +73,8 @@ trait ClearsGlobalSearchCache
                 array_push($searchableFields, 'ip', 'node_cluster_id');
             } elseif ($this instanceof NodeWorkload) {
                 array_push($searchableFields, 'docker_registry_image_name', 'git_repository', 'source_type', 'database_type', 'environment_id');
+            } elseif ($this instanceof KubernetesWorkload) {
+                array_push($searchableFields, 'image', 'namespace', 'environment_id');
             } elseif ($this instanceof NodeStack) {
                 array_push($searchableFields, 'template', 'git_repository', 'environment_id', 'node_cluster_id');
             } elseif ($this instanceof Service) {

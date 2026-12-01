@@ -13,8 +13,12 @@ class ChangeNamespaceAccess
     /** @param 'write'|'terminal' $ability */
     public static function set(KubernetesCluster $cluster, string $name, string $ability, bool $allowed): void
     {
-        self::row($cluster, $name)->fill([$ability === 'write' ? 'is_writable' : 'is_terminal_enabled' => $allowed])->save();
-        $what = $ability === 'write' ? 'Changes' : 'Terminals';
+        [$column, $what] = match ($ability) {
+            'write' => ['is_writable', 'Changes'],
+            'terminal' => ['is_terminal_enabled', 'Terminals'],
+            'deploy' => ['is_deployable', 'Applications'],
+        };
+        self::row($cluster, $name)->fill([$column => $allowed])->save();
         self::audit($cluster, $name, 'access_changed', "$what ".($allowed ? 'allowed' : 'no longer allowed')." in namespace $name of {$cluster->name}", ['ability' => $ability, 'allowed' => $allowed]);
     }
 

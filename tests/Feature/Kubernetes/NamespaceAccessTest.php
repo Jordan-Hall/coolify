@@ -31,11 +31,11 @@ it('gives each role what it has for servers', function (string $role, ?array $ac
     AccessWorld::open($this->cluster);
     expect(abilities(AccessWorld::user($this->team, $role, $access), $this->team, AccessWorld::object($this->cluster)))->toBe($expected);
 })->with([
-    'owner' => ['owner', null, ['view', 'logs', 'operate', 'change', 'delete', 'terminal']],
-    'admin' => ['admin', null, ['view', 'logs', 'operate', 'change', 'delete', 'terminal']],
+    'owner' => ['owner', null, ['view', 'logs', 'operate', 'change', 'delete', 'terminal', 'deploy']],
+    'admin' => ['admin', null, ['view', 'logs', 'operate', 'change', 'delete', 'terminal', 'deploy']],
     'member' => ['member', null, ['view', 'logs']],
-    'member who deploys' => ['member', [['scope' => 'team', 'levels' => ['deploy']]], ['view', 'logs', 'operate']],
-    'member who writes' => ['member', [['scope' => 'team', 'levels' => ['write']]], ['view', 'logs', 'operate', 'change']],
+    'member who deploys' => ['member', [['scope' => 'team', 'levels' => ['deploy']]], ['view', 'logs', 'operate', 'deploy']],
+    'member who writes' => ['member', [['scope' => 'team', 'levels' => ['write']]], ['view', 'logs', 'operate', 'change', 'deploy']],
     'member who deletes' => ['member', [['scope' => 'team', 'levels' => ['delete']]], ['view', 'logs', 'delete']],
     'member of one project' => ['member', [['scope' => 'project', 'uuid' => 'x', 'levels' => ['write']]], []],
 ]);
@@ -47,6 +47,8 @@ it('lets nobody write or open a terminal until an admin allows it in the namespa
     'nothing' => [[], ['view', 'logs']],
     'write' => [['is_writable' => true], ['view', 'logs', 'operate', 'change', 'delete']],
     'terminal' => [['is_terminal_enabled' => true], ['view', 'logs', 'terminal']],
+    'applications without changes' => [['is_deployable' => true], ['view', 'logs']],
+    'applications' => [['is_writable' => true, 'is_deployable' => true], ['view', 'logs', 'operate', 'change', 'delete', 'deploy']],
 ]);
 
 it('only looks in a namespace that nobody decided about', function () {
@@ -121,7 +123,8 @@ it('gives another team what was granted to it, in that namespace only', function
     'logs' => [['logs'], ['view', 'logs']],
     'write' => [['write'], ['view', 'operate', 'change', 'delete']],
     'terminal' => [['terminal'], ['view', 'terminal']],
-    'all' => [['logs', 'write', 'terminal'], ['view', 'logs', 'operate', 'change', 'delete', 'terminal']],
+    'deploy' => [['deploy'], ['view', 'deploy']],
+    'all but applications' => [['logs', 'write', 'terminal'], ['view', 'logs', 'operate', 'change', 'delete', 'terminal']],
 ]);
 
 it('does not let a grant open what the namespace keeps closed', function () {
@@ -139,7 +142,7 @@ it('limits a token to what it was made for', function (array $levels, array $exp
     expect(abilities($owner, $this->team, AccessWorld::object($this->cluster)))->toBe($expected);
 })->with([
     'read' => [['read'], ['view', 'logs']],
-    'deploy' => [['deploy'], ['view', 'logs', 'operate']],
+    'deploy' => [['deploy'], ['view', 'logs', 'operate', 'deploy']],
 ]);
 
 it('asks for two-factor authentication before a terminal when the team wants it', function () {

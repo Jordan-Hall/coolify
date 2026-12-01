@@ -107,8 +107,20 @@ final class KubernetesAccess
         return match (true) {
             $object->namespace === null, $object->ownership === Ownership::Protected, self::isProtected($cluster, $object->namespace) => Refusal::Protected,
             $ability === Ability::Terminal => $namespace?->is_terminal_enabled ? null : Refusal::TerminalOff,
+            $ability === Ability::Deploy => $this->deployable($teamId, $cluster, $object->namespace) === null ? Refusal::ReadOnly : null,
             default => $namespace?->is_writable ? null : Refusal::ReadOnly,
         };
+    }
+
+    /**
+     * The namespace, when applications of the team may run there. A deployment of a webhook has no person, so it asks
+     * only about the team. Who may deploy which application, its policy decides.
+     */
+    public function deployable(int $teamId, KubernetesCluster $cluster, string $name): ?KubernetesNamespace
+    {
+        $namespace = self::isProtected($cluster, $name) ? null : $cluster->namespaces()->current()->where(['name' => $name, 'is_writable' => true, 'is_deployable' => true])->first();
+
+        return $namespace !== null && ($cluster->team_id === $teamId || $this->granted($teamId, $namespace, Ability::Deploy)) ? $namespace : null;
     }
 
     /** Namespaces where nobody writes or opens a terminal through Coolify, also not an owner. */

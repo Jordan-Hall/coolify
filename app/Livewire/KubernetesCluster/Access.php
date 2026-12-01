@@ -35,7 +35,7 @@ class Access extends Component
 
     public function set(string $namespace, string $ability, bool $allowed): void
     {
-        abort_unless(in_array($ability, ['write', 'terminal'], true), 404);
+        abort_unless(in_array($ability, ['write', 'terminal', 'deploy'], true), 404);
         $this->existing($namespace);
         $this->manifest = null;
         // To take something back always works, also when the cluster does not answer.

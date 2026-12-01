@@ -15,12 +15,14 @@ enum Ability: string
     case Delete = 'delete';
     /** Also files and debug containers: they reach everything that the container reaches. */
     case Terminal = 'terminal';
+    /** Applications of Coolify. It also writes Secrets. */
+    case Deploy = 'deploy';
 
     public function level(): AccessLevel
     {
         return match ($this) {
             self::View, self::Logs => AccessLevel::Read,
-            self::Operate => AccessLevel::Deploy,
+            self::Operate, self::Deploy => AccessLevel::Deploy,
             self::Change, self::Terminal => AccessLevel::Write,
             self::Delete => AccessLevel::Delete,
         };
@@ -34,6 +36,7 @@ enum Ability: string
             self::Logs => 'logs',
             self::Operate, self::Change, self::Delete => 'write',
             self::Terminal => 'terminal',
+            self::Deploy => 'deploy',
         };
     }
 }

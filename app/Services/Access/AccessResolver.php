@@ -6,6 +6,7 @@ use App\Enums\AccessLevel;
 use App\Enums\AccessScope;
 use App\Models\Application;
 use App\Models\Environment;
+use App\Models\KubernetesWorkload;
 use App\Models\Node;
 use App\Models\NodeStack;
 use App\Models\NodeWorkload;
@@ -67,6 +68,7 @@ class AccessResolver
     public const CLUSTER_RESOURCE_MODELS = [
         NodeWorkload::class,
         NodeStack::class,
+        KubernetesWorkload::class,
     ];
 
     /**
@@ -398,6 +400,7 @@ class AccessResolver
                 'name' => match (true) {
                     $resource instanceof NodeStack => $resource->name.' (Cluster stack)',
                     $resource instanceof NodeWorkload => $resource->name.($resource->isDatabase() ? ' (Cluster database)' : ' (Cluster application)'),
+                    $resource instanceof KubernetesWorkload => $resource->name.' (Kubernetes application)',
                     default => (string) $resource->getAttribute('name'),
                 },
                 'environment_id' => (int) $resource->getAttribute('environment_id'),

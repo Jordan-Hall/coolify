@@ -25,7 +25,7 @@ final class AccessWorld
     /** A namespace where everything that can be allowed is allowed. */
     public static function open(KubernetesCluster $cluster, string $name = 'shop'): KubernetesNamespace
     {
-        return self::namespace($cluster, $name, ['is_writable' => true, 'is_terminal_enabled' => true]);
+        return self::namespace($cluster, $name, ['is_writable' => true, 'is_terminal_enabled' => true, 'is_deployable' => true]);
     }
 
     /** One that the cluster has, with what an admin decided about it. */

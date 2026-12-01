@@ -11,13 +11,13 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 /** What an admin decided about a namespace. A namespace without a row can only be looked at, by the team of its cluster. */
 class KubernetesNamespace extends Model
 {
-    protected $fillable = ['name', 'uid', 'is_writable', 'is_terminal_enabled'];
+    protected $fillable = ['name', 'uid', 'is_writable', 'is_terminal_enabled', 'is_deployable'];
 
-    protected $attributes = ['is_writable' => false, 'is_terminal_enabled' => false];
+    protected $attributes = ['is_writable' => false, 'is_terminal_enabled' => false, 'is_deployable' => false];
 
     protected function casts(): array
     {
-        return ['is_writable' => 'boolean', 'is_terminal_enabled' => 'boolean'];
+        return ['is_writable' => 'boolean', 'is_terminal_enabled' => 'boolean', 'is_deployable' => 'boolean'];
     }
 
     /**

@@ -8,11 +8,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * A namespace that another team sees, too.
  *
- * @property list<string> $abilities Of logs, write and terminal. Without them the team only looks.
+ * @property list<string> $abilities Of logs, write, terminal and deploy. Without them the team only looks.
  */
 class KubernetesNamespaceGrant extends Model
 {
-    public const array ABILITIES = ['logs', 'write', 'terminal'];
+    public const array ABILITIES = ['logs', 'write', 'terminal', 'deploy'];
 
     protected $fillable = ['team_id', 'abilities'];
 
