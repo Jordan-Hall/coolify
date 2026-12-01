@@ -186,6 +186,69 @@ it('closes the ports of a version that did not stay when the version before cann
         ->and($world->get('Service', 'web-public'))->toBeNull()->and(($this->port)())->toBe([80])->and(($this->policyPorts)())->not->toContain(9090);
 });
 
+it('closes the ports also when its Job cannot be removed, and says what could not be closed', function (string $kind) {
+    $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)], 'pre_deployment_command' => 'migrate']);
+    $world->workload->update(['pre_deployment_command' => null]);
+    $world->finish(($this->deploy)());
+    $world->workload->update(['published_ports' => [31000 => 80]]);
+    $world->until($deployment = ($this->deploy)(), 'start');
+    $world->step($deployment);
+    $world->fake->put(['apiVersion' => 'batch/v1', 'kind' => 'Job', 'metadata' => ['name' => "web-pre-{$deployment->id}", 'namespace' => 'shop', 'labels' => $world->get('Deployment', 'web')['metadata']['labels']]]);
+    $world->gateway->refuseAct = fn (ObjectRef $ref): ?KubernetesException => $ref->kind === $kind ? new KubernetesException(ErrorCode::Forbidden, "No $kind.") : null;
+    $world->fake->merge(['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'metadata' => ['name' => 'web', 'namespace' => 'shop'],
+        'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
+    DeployWorkload::cancel($deployment->refresh());
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Cancelled);
+    $kind === 'Service'
+        ? expect($deployment->message)->toContain('Who reaches its pods could not be put back: No Service.')
+        : expect($world->get('Service', 'web-public'))->toBeNull();
+})->with(['Job', 'Service']);
+
+it('tries again when the ports cannot be closed yet', function () {
+    $world = ($this->make)();
+    $world->finish(($this->deploy)());
+    $world->workload->update(['published_ports' => [31000 => 80]]);
+    $world->until($deployment = ($this->deploy)(), 'start');
+    $world->step($deployment);
+    $world->fake->merge(['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'metadata' => ['name' => 'web', 'namespace' => 'shop'],
+        'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
+    $world->gateway->refuseAct = fn (ObjectRef $ref): ?KubernetesException => $ref->kind === 'Service' ? new KubernetesException(ErrorCode::Unreachable, 'Away.') : null;
+    DeployWorkload::cancel($deployment->refresh());
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Running);
+    $world->gateway->refuseAct = null;
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($world->get('Service', 'web-public'))->toBeNull();
+});
+
+it('keeps what the pods of a version that could not be taken back start with, and gives them the password of before', function (bool $isRefused) {
+    $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)], 'is_http_basic_auth_enabled' => true, 'http_basic_auth_username' => 'sam', 'http_basic_auth_password' => 'open sesame']);
+    $world->finish(($this->deploy)());
+    $world->workload->update(['is_http_basic_auth_enabled' => false]);
+    $world->workload->environment_variables()->create(['key' => 'NEW', 'value' => 'one', 'is_runtime' => true, 'is_preview' => false]);
+    $before = $world->names('Secret');
+    $world->until($deployment = ($this->deploy)(), 'start');
+    $world->step($deployment);
+    $new = array_values(array_diff($world->names('Secret'), $before));
+    $middleware = array_values(array_filter($world->names('Middleware'), fn (string $name): bool => str_contains($name, 'auth')));
+    $world->fake->merge(['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'metadata' => ['name' => 'web', 'namespace' => 'shop'],
+        'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
+    if ($isRefused) {
+        foreach ($middleware as $name) {
+            $world->fake->put(['apiVersion' => 'traefik.io/v1alpha1', 'kind' => 'Middleware', 'metadata' => ['name' => $name, 'namespace' => 'shop'], 'spec' => ['basicAuth' => ['secret' => 'other']]]);
+        }
+    }
+    DeployWorkload::cancel($deployment->refresh());
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($new)->not->toBe([])->and($middleware)->not->toBe($isRefused ? [] : null);
+    foreach ($new as $name) {
+        expect($world->get('Secret', $name))->not->toBeNull();
+    }
+    $ingresses = array_map(fn (string $name): string => json_encode($world->get('Ingress', $name)), $world->names('Ingress'));
+    $isRefused ? expect($ingresses)->toBe([]) : expect(implode($ingresses))->toContain('auth');
+})->with(['it can be put back' => false, 'it is refused' => true]);
+
 it('closes the ports of a cancelled first deployment when its domain cannot be removed', function () {
     $world = ($this->make)(['published_ports' => [31000 => 80], 'domain_routes' => [($this->route)('shop.example.com')]]);
     $world->until($deployment = ($this->deploy)(), 'start');

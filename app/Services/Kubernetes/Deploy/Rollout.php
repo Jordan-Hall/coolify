@@ -31,6 +31,12 @@ final class Rollout
     /** How many deployments a rollback can reach, with their Secrets. */
     public const int KEPT = 10;
 
+    /** What leads to an application from outside. */
+    private const array ENTRIES = ['Ingress', 'IngressRoute', 'HTTPRoute'];
+
+    /** What pods start with or are kept by. */
+    private const array POD_NEEDS = ['Secret', 'ConfigMap', 'ServiceAccount', 'PodDisruptionBudget', 'HorizontalPodAutoscaler'];
+
     private const int MOST_HOURS = 3;
 
     /** As the progressDeadlineSeconds of a Deployment. */
@@ -373,9 +379,9 @@ final class Rollout
         }
         // Nothing has changed before this.
         if ($before !== null && ! $this->deployment->stage->isBefore($this->workload->isAdopted() ? Stage::Start : Stage::Migrate)) {
+            $renderer = new WorkloadRenderer($before->workloadSpec());
             try {
                 $this->removeJob('pre');
-                $renderer = new WorkloadRenderer($before->workloadSpec());
                 $isMixed = ! $this->workload->isAdopted() && ! $this->deployment->stage->isBefore(Stage::Start);
                 $this->apply([...$isMixed ? self::overlap($renderer->surroundings(), $renderer, $this->renderer) : $renderer->surroundings(), $renderer->deployment(), ...$renderer->traffic()], $before->workloadSpec());
                 if ($isMixed && ! $this->isSettled() && $this->deployment->progressed_at?->diffInSeconds(now()) < self::SECONDS_STUCK) {
@@ -390,10 +396,11 @@ final class Rollout
                     return true;
                 }
                 $message .= ' The version before it could not be put back: '.$exception->getMessage();
-                $this->workload->isAdopted() || $this->attempt([
-                    ...array_map(fn (array $manifest): \Closure => fn () => $this->apply([$manifest], $before->workloadSpec()), self::doors($renderer)),
-                    fn () => $this->prune($before),
-                ]);
+                $failed = $this->workload->isAdopted() ? [] : $this->closeDoors($before, $renderer);
+                if (array_any($failed, $this->isTemporary(...)) && ! $this->isLate()) {
+                    return true;
+                }
+                $failed === [] || $message .= ' Who reaches its pods could not be put back: '.$failed[0]->getMessage();
             }
         }
 
@@ -421,6 +428,32 @@ final class Rollout
             ...array_map(fn (array $manifest): \Closure => fn () => $this->remove(ObjectRef::of($manifest)), $this->renderer->traffic()),
         ]);
         $failed === [] || throw (array_find($failed, $this->isTemporary(...)) ?? $failed[0]);
+    }
+
+    /**
+     * Who reaches the pods is what the version before says, whichever pods run.
+     *
+     * @return list<KubernetesException>
+     */
+    private function closeDoors(KubernetesDeployment $before, WorkloadRenderer $renderer): array
+    {
+        $apply = fn (array $manifest): \Closure => fn () => $this->apply([$manifest], $before->workloadSpec());
+        $failed = $this->attempt(array_map($apply, self::doors($renderer)));
+        $asked = $this->renderer->entry();
+        $isUnguarded = false;
+        foreach ($renderer->entry() as $manifest) {
+            $refused = $this->attempt([$apply($manifest)]);
+            $failed = [...$failed, ...$refused];
+            // A rule that both versions have is no weaker now.
+            $isUnguarded = $isUnguarded || ($refused !== [] && ! in_array($manifest, $asked, false));
+        }
+        if ($isUnguarded) {
+            // Better no domain than one without its password.
+            $entries = array_filter([...$asked, ...$renderer->entry()], fn (array $manifest): bool => in_array($manifest['kind'], self::ENTRIES, true));
+            $failed = [...$failed, ...$this->attempt(array_map(fn (array $manifest): \Closure => fn () => $this->remove(ObjectRef::of($manifest)), array_values($entries)))];
+        }
+
+        return [...$failed, ...$this->attempt([fn () => $this->prune($before, isRunning: true)])];
     }
 
     /** @param array<string, mixed> $manifest */
@@ -532,7 +565,8 @@ final class Rollout
     }
 
     /** Removes what earlier versions had and this one has not. What others made is never in it. */
-    private function prune(KubernetesDeployment $stays): void
+    /** @param bool $isRunning Does what the later version made still run? Then it keeps what its pods start with. */
+    private function prune(KubernetesDeployment $stays, bool $isRunning = false): void
     {
         if ($this->workload->isAdopted()) {
             return;
@@ -550,7 +584,7 @@ final class Rollout
         $gone = [];
         foreach ($versions as $version) {
             foreach (new WorkloadRenderer($version->workloadSpec())->all() as $manifest) {
-                if (! isset($kept[$key($manifest)]) && ! in_array($manifest['kind'], [...self::DATA, 'Deployment'], true)) {
+                if (! isset($kept[$key($manifest)]) && ! in_array($manifest['kind'], [...self::DATA, 'Deployment', ...$isRunning ? self::POD_NEEDS : []], true)) {
                     $gone[$key($manifest)] = ObjectRef::of($manifest);
                 }
             }
