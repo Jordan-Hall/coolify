@@ -36,6 +36,7 @@ use App\Models\KubernetesEvent;
 use App\Models\KubernetesNamespace;
 use App\Models\KubernetesNamespaceGrant;
 use App\Models\KubernetesObject;
+use App\Models\KubernetesOperation;
 use App\Models\KubernetesResource;
 use App\Models\LocalFileVolume;
 use App\Models\LocalPersistentVolume;
@@ -428,6 +429,7 @@ final class ServerTransferCoverage
         KubernetesNamespace::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         KubernetesNamespaceGrant::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         KubernetesObject::class => 'Kubernetes data. Server transfer moves Docker servers only.',
+        KubernetesOperation::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         KubernetesResource::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         Node::class => 'v5 cluster data. Server transfer moves Docker servers only.',
         NodeCluster::class => 'v5 cluster data. Server transfer moves Docker servers only.',

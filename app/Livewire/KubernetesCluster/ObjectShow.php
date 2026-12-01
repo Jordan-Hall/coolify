@@ -2,7 +2,10 @@
 
 namespace App\Livewire\KubernetesCluster;
 
+use App\Actions\Kubernetes\ActOnObject;
 use App\Livewire\KubernetesCluster\Concerns\FindsCluster;
+use App\Models\KubernetesObject;
+use App\Services\Kubernetes\KubernetesException;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -15,6 +18,10 @@ class ObjectShow extends Component
     #[Locked]
     public string $uid;
 
+    public string $labelKey = '';
+
+    public string $labelValue = '';
+
     protected function clusterAbility(): string
     {
         return 'see';
@@ -24,6 +31,61 @@ class ObjectShow extends Component
     {
         $this->findCluster($cluster_uuid);
         $this->uid = $object_uid;
+    }
+
+    public function act(string $type, array $options = []): void
+    {
+        // Delete asks for the password first, and a debug container has its own way.
+        abort_if($type === 'delete' || ! in_array($type, ['restart', 'scale', 'pause', 'resume', 'evict', 'label', 'cordon', 'uncordon', 'drain'], true), 404);
+        $this->perform($type, $options);
+    }
+
+    public function setLabel(): void
+    {
+        if ($this->perform('label', ['key' => trim($this->labelKey), 'value' => trim($this->labelValue)]) === null) {
+            $this->reset('labelKey', 'labelValue');
+        }
+    }
+
+    /** @param list<string> $selected */
+    public function deleteObject(mixed $password = null, array $selected = []): bool|string
+    {
+        if (! verifyPasswordConfirmation($password, $this)) {
+            return 'The provided password is incorrect.';
+        }
+
+        return $this->perform('delete', ['orphan' => in_array('orphan', $selected, true)]) ?? true;
+    }
+
+    public function cancel(string $operation): void
+    {
+        $object = $this->object();
+        $found = $this->cluster->operations()->where('object_uid', $object->uid)->where('uuid', $operation)->firstOr(fn () => abort(404));
+        try {
+            ActOnObject::cancel(auth()->user(), currentTeam()->id, $object, $found);
+            $this->dispatch('success', 'Stopped. Pods that moved stay where they are.');
+        } catch (KubernetesException $exception) {
+            $this->dispatch('error', $exception->getMessage());
+        }
+    }
+
+    /** @return ?string What went wrong. */
+    private function perform(string $type, array $options): ?string
+    {
+        try {
+            $operation = ActOnObject::run(auth()->user(), currentTeam()->id, $this->object(), $type, $options);
+            $error = $operation->status === 'failed' ? (string) $operation->message : null;
+        } catch (KubernetesException $exception) {
+            $error = $exception->getMessage();
+        }
+        $error === null ? $this->dispatch('success', $type === 'drain' ? 'The server is being drained.' : 'Done.') : $this->dispatch('error', $error);
+
+        return $error;
+    }
+
+    private function object(): KubernetesObject
+    {
+        return $this->visibleObjects()->where('uid', $this->uid)->firstOr(fn () => abort(404));
     }
 
     public function render(): View
@@ -36,6 +98,8 @@ class ObjectShow extends Component
             'owners' => $object->owners($this->access()->namespaces(currentTeam()->id, $this->cluster)),
             'children' => $this->visibleObjects()->where('owner_uid', $this->uid)->orderBy('kind')->orderBy('name')->limit(100)->get(),
             'events' => $object->events()->orderByDesc('last_at')->limit(50)->get(),
+            'actions' => $object->trashed() ? [] : array_values(array_filter(ActOnObject::available($object), fn (string $type): bool => $this->access()->allows(auth()->user(), currentTeam()->id, $object, ActOnObject::ability($type)))),
+            'operations' => $this->cluster->operations()->with('user')->where('object_uid', $object->uid)->latest('id')->limit(10)->get(),
             'stale' => $this->staleness($object->api_version, $object->plural),
         ]);
     }

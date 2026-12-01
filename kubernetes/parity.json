@@ -265,6 +265,11 @@
             "for": "pods",
             "phase": "3",
             "text": "An admin of a cluster decides per namespace about changes, terminals and other teams"
+        },
+        "cluster-actions-on-any-object": {
+            "for": "pods",
+            "phase": "3",
+            "text": "Restart, scale, pause, evict, label, delete, cordon and drain, with a record of each"
         }
     },
     "items": {
@@ -1098,6 +1103,10 @@
         "Screen KubernetesCluster/Attach::discover": "attach-a-cluster-that-runs",
         "Screen KubernetesCluster/Index": "attach-a-cluster-that-runs",
         "Screen KubernetesCluster/ObjectShow": "pods-owners-and-stacks-become-first-class-resour",
+        "Screen KubernetesCluster/ObjectShow::act": "cluster-actions-on-any-object",
+        "Screen KubernetesCluster/ObjectShow::cancel": "cluster-actions-on-any-object",
+        "Screen KubernetesCluster/ObjectShow::deleteObject": "cluster-actions-on-any-object",
+        "Screen KubernetesCluster/ObjectShow::setLabel": "cluster-actions-on-any-object",
         "Screen KubernetesCluster/Pods": "pods-owners-and-stacks-become-first-class-resour",
         "Screen KubernetesCluster/Pods::getPage": "pods-owners-and-stacks-become-first-class-resour",
         "Screen KubernetesCluster/Pods::gotoPage": "pods-owners-and-stacks-become-first-class-resour",
@@ -2950,6 +2959,18 @@
         ],
         "Screen KubernetesCluster/ObjectShow": [
             "Tests.Feature.Kubernetes.InventoryPagesTest::it shows a pod: how it is, its containers, its owner and what happened"
+        ],
+        "Screen KubernetesCluster/ObjectShow::act": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it restarts, scales, pauses and resumes from the page, with a record of each"
+        ],
+        "Screen KubernetesCluster/ObjectShow::cancel": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` \u2192 it stops when it is cancelled, and after an hour"
+        ],
+        "Screen KubernetesCluster/ObjectShow::deleteObject": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it deletes after the password, with or without what it owns"
+        ],
+        "Screen KubernetesCluster/ObjectShow::setLabel": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it sets and removes labels"
         ],
         "Screen KubernetesCluster/Pods": [
             "Tests.Feature.Kubernetes.InventoryPagesTest::it lists every pod with who decides about it"

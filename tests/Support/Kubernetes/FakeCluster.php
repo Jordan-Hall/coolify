@@ -182,11 +182,11 @@ class FakeCluster
     }
 
     /** A running pod with a container, and what the container wrote. */
-    public function pod(string $namespace, string $name, array $lines = [], array $metadata = [], string $container = 'main'): array
+    public function pod(string $namespace, string $name, array $lines = [], array $metadata = [], string $container = 'main', array $spec = []): array
     {
         $this->put([
             'apiVersion' => 'v1', 'kind' => 'Pod', 'metadata' => ['name' => $name, 'namespace' => $namespace] + $metadata,
-            'spec' => ['nodeName' => 'node-1', 'containers' => [['name' => $container, 'image' => 'busybox']]],
+            'spec' => $spec + ['nodeName' => 'node-1', 'containers' => [['name' => $container, 'image' => 'busybox']]],
         ]);
         $pod = $this->change(new ObjectRef('v1', 'Pod', $name, $namespace), fn (array $pod): array => $pod + ['status' => [
             'phase' => 'Running', 'conditions' => [['type' => 'Ready', 'status' => 'True']],

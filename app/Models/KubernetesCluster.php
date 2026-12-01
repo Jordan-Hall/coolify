@@ -79,6 +79,11 @@ class KubernetesCluster extends BaseModel
         return $this->hasMany(KubernetesNamespace::class);
     }
 
+    public function operations(): HasMany
+    {
+        return $this->hasMany(KubernetesOperation::class);
+    }
+
     public function events(): HasMany
     {
         return $this->hasMany(KubernetesEvent::class);

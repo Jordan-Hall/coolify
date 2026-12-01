@@ -33,6 +33,51 @@
         @if (filled($status['message'] ?? null) && in_array($object->health->badge(), ['error', 'warning'], true))
             <x-callout type="warning" :title="$object->statusLabel()">{{ $status['message'] }}</x-callout>
         @endif
+        @if ($actions !== [])
+            <x-application.settings-section title="Actions">
+                @if ($object->ownership === App\Services\Kubernetes\Ownership::Delegated)
+                    <x-callout type="warning" title="Temporary change">{{ $object->ownerLabel() }} can undo what you change here. A lasting change is made there.</x-callout>
+                @endif
+                <div class="flex flex-wrap items-center gap-2">
+                    @foreach (['restart' => 'Restart', 'pause' => 'Pause', 'resume' => 'Resume', 'evict' => 'Evict', 'cordon' => 'Take no new pods', 'uncordon' => 'Take new pods', 'drain' => 'Drain'] as $type => $label)
+                        @if (in_array($type, $actions, true)
+                            && ! ($type === 'cordon' && ($status['cordoned'] ?? false)) && ! ($type === 'uncordon' && ! ($status['cordoned'] ?? false)))
+                            <x-forms.button type="button" wire:click="act('{{ $type }}')"
+                                :wire:confirm="match ($type) { 'drain' => 'Move every pod from this server? Data that is kept only in a pod is lost.', 'evict' => 'Stop this pod? Its owner starts another one.', 'restart' => null, default => null }">{{ $label }}</x-forms.button>
+                        @endif
+                    @endforeach
+                    @if (in_array('scale', $actions, true))
+                        <form class="flex items-center gap-2" x-data="{ replicas: {{ (int) ($status['wanted'] ?? 1) }} }" x-on:submit.prevent="$wire.act('scale', { replicas })">
+                            <input class="input w-24" type="number" min="0" max="{{ App\Actions\Kubernetes\ActOnObject::MOST_REPLICAS }}" x-model.number="replicas" aria-label="Replicas">
+                            <x-forms.button type="submit">Scale</x-forms.button>
+                        </form>
+                    @endif
+                    @if (in_array('delete', $actions, true))
+                        <x-modal-confirmation title="Delete {{ $object->kind }}?" isErrorButton buttonTitle="Delete" submitAction="deleteObject"
+                            :checkboxes="$children->isNotEmpty() ? [['id' => 'orphan', 'label' => 'Keep what it owns', 'default_warning' => 'What it owns is also deleted.']] : []"
+                            :actions="['This is deleted from the cluster.']" confirmationText="{{ $object->name }}"
+                            confirmationLabel="Please confirm by entering the name below" shortConfirmationLabel="Name" />
+                    @endif
+                </div>
+            </x-application.settings-section>
+        @endif
+        @if ($operations->isNotEmpty())
+            <x-application.settings-section title="Recent actions" flush>
+                <div class="divide-y divide-neutral-200 dark:divide-white/[0.08]">
+                    @foreach ($operations as $operation)
+                        <div class="flex flex-wrap items-center gap-3 px-4 py-2 text-[13px]" wire:key="operation-{{ $operation->uuid }}">
+                            <x-status-badge :status="ucfirst($operation->status)" :type="App\Models\KubernetesOperation::BADGES[$operation->status]" />
+                            <span class="font-medium text-black dark:text-fg">{{ ucfirst($operation->action) }}</span>
+                            <span class="min-w-0 flex-1 break-words">{{ $operation->message }}</span>
+                            <span class="text-[12px] text-neutral-500 dark:text-fg-dim">{{ $operation->user?->name }} {{ $operation->created_at->diffForHumans() }}</span>
+                            @if ($operation->isRunning() && in_array($operation->action, $actions, true))
+                                <x-forms.button type="button" wire:click="cancel('{{ $operation->uuid }}')">Stop draining</x-forms.button>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </x-application.settings-section>
+        @endif
         <x-application.settings-section title="Overview">
             <dl class="grid gap-4 text-[13px] sm:grid-cols-2 lg:grid-cols-4">
                 @foreach (array_filter([
@@ -72,6 +117,26 @@
                         </div>
                     @endforeach
                 </div>
+            </x-application.settings-section>
+        @endif
+        @if (! $object->trashed() && (in_array('label', $actions, true) || ($object->labels ?? []) !== []))
+            <x-application.settings-section title="Labels">
+                <div class="flex flex-wrap gap-2 text-[12px]">
+                    @foreach ($object->labels ?? [] as $key => $value)
+                        <span class="inline-flex items-center gap-1 rounded border border-neutral-200 px-2 py-0.5 dark:border-white/[0.08]" wire:key="label-{{ $key }}">{{ $key }}{{ $value === '' ? '' : "=$value" }}
+                            @if (in_array('label', $actions, true))
+                                <button type="button" aria-label="Remove {{ $key }}" wire:click="act('label', { key: {{ Js::from($key) }}, value: null })">&times;</button>
+                            @endif
+                        </span>
+                    @endforeach
+                </div>
+                @if (in_array('label', $actions, true))
+                    <form class="flex flex-wrap items-end gap-2" wire:submit="setLabel">
+                        <x-forms.input id="labelKey" label="Name" required />
+                        <x-forms.input id="labelValue" label="Value" />
+                        <x-forms.button type="submit">Set label</x-forms.button>
+                    </form>
+                @endif
             </x-application.settings-section>
         @endif
         @if ($owners !== [])
