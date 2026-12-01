@@ -2,10 +2,12 @@
 
 namespace App\Livewire\Project;
 
+use App\Actions\Kubernetes\CloneWorkload;
 use App\Actions\Shared\CloneVolumeDataWithSourceStopped;
 use App\Enums\AccessLevel;
 use App\Jobs\VolumeCloneJob;
 use App\Models\Environment;
+use App\Models\KubernetesWorkload;
 use App\Models\Project;
 use App\Models\Server;
 use App\Models\StandaloneDocker;
@@ -14,6 +16,7 @@ use App\Services\Access\AccessResolver;
 use App\Support\ValidationPatterns;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -82,6 +85,19 @@ class CloneMe extends Component
         return view('livewire.project.clone-me');
     }
 
+    /** @return Collection<int, KubernetesWorkload> The applications in Kubernetes. A copy goes to the namespace of the first one. */
+    public function workloads(): Collection
+    {
+        return ! kubernetesEnabled() || $this->environment === null ? collect()
+            : KubernetesWorkload::query()->where(['team_id' => $this->project->team_id, 'environment_id' => $this->environment->id])->whereNull('adopted')->whereNull('deleting_at')->orderBy('name')->get();
+    }
+
+    /** Only what runs in Docker goes to a server. */
+    private function needsDestination(): bool
+    {
+        return $this->workloads()->isEmpty() || $this->environment->applications->isNotEmpty() || $this->environment->databases()->isNotEmpty() || $this->environment->services->isNotEmpty();
+    }
+
     public function selectServer($server_id, $destination_uuid)
     {
         if ($server_id == $this->selectedServer && $destination_uuid === $this->selectedDestination) {
@@ -101,7 +117,7 @@ class CloneMe extends Component
         try {
             $this->authorize('update', $this->project);
             $this->validate([
-                'selectedDestination' => 'required',
+                'selectedDestination' => $this->needsDestination() ? 'required' : 'nullable',
                 'newName' => ValidationPatterns::nameRules(),
             ]);
             $teamId = $this->project->team_id;
@@ -116,18 +132,21 @@ class CloneMe extends Component
                     $this->authorize(CloneVolumeDataWithSourceStopped::sourceAbility($source), $source);
                 }
             }
-            $selectedDestination = $this->findProjectTeamDestination($this->selectedDestination);
-            if (! $selectedDestination) {
-                throw new \Exception('Destination not found.');
+            $selectedDestination = null;
+            if ($this->needsDestination()) {
+                $selectedDestination = $this->findProjectTeamDestination($this->selectedDestination);
+                if (! $selectedDestination) {
+                    throw new \Exception('Destination not found.');
+                }
+                $this->authorize('placeResource', $selectedDestination->server);
             }
-            $this->authorize('placeResource', $selectedDestination->server);
             auditLog('ui.project.clone_started', [
                 'team_id' => $this->project->team_id,
                 'project_uuid' => $this->project->uuid,
                 'project_name' => $this->project->name,
                 'clone_type' => $type,
                 'new_name' => $this->newName,
-                'destination_uuid' => $selectedDestination->uuid,
+                'destination_uuid' => $selectedDestination?->uuid,
             ]);
             [$project, $environment] = DB::transaction(fn () => $this->cloneInto($type, $teamId, $selectedDestination));
         } catch (\Exception $e) {
@@ -145,7 +164,7 @@ class CloneMe extends Component
     /**
      * @return array{0: Project, 1: Environment}
      */
-    private function cloneInto(string $type, int $teamId, StandaloneDocker|SwarmDocker $selectedDestination): array
+    private function cloneInto(string $type, int $teamId, StandaloneDocker|SwarmDocker|null $selectedDestination): array
     {
         if ($type === 'project') {
             $foundProject = Project::query()->where('team_id', $teamId)->where('name', $this->newName)->first();
@@ -174,6 +193,9 @@ class CloneMe extends Component
                 'name' => $this->newName,
                 'uuid' => new_public_id(),
             ]);
+        }
+        foreach ($this->workloads() as $workload) {
+            CloneWorkload::run(auth()->user(), $workload, $environment, $workload->cluster, $workload->namespace, $workload->name, $this->cloneVolumeData);
         }
         $applications = $this->environment->applications;
         $databases = $this->environment->databases();

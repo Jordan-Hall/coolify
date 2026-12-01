@@ -119,6 +119,49 @@ final readonly class WorkloadRenderer
         ]]);
     }
 
+    /** Fills a new volume from the claim of another application. That one may be in use: it is only read. */
+    public function copyJob(string $name, Volume $volume, string $source, int $timeout): array
+    {
+        $isRestricted = $this->spec->profile === PodProfile::Restricted;
+        // Every file of the volume, also hidden ones, but not what the file system has for itself.
+        $command = 'cd /from && for f in * .[!.]* ..?*; do { [ -e "$f" ] || [ -L "$f" ]; } && [ "$f" != lost+found ] || continue; cp -a "./$f" /to/ || exit 1; done; sync';
+
+        return $this->object('batch/v1', 'Job', $name, ['spec' => [
+            'backoffLimit' => 0,
+            'activeDeadlineSeconds' => $timeout,
+            'ttlSecondsAfterFinished' => 86400,
+            'template' => [
+                'metadata' => ['labels' => [...$this->labels(), self::ROLE => 'job']],
+                'spec' => self::known([
+                    'automountServiceAccountToken' => false,
+                    'enableServiceLinks' => false,
+                    'restartPolicy' => 'Never',
+                    'securityContext' => self::known([
+                        'runAsNonRoot' => $isRestricted ? true : null,
+                        'runAsUser' => $isRestricted ? $this->spec->runAsUser : 0,
+                        'fsGroup' => $this->spec->fsGroup,
+                        'fsGroupChangePolicy' => $this->spec->fsGroup === null ? null : 'OnRootMismatch',
+                        'seccompProfile' => ['type' => 'RuntimeDefault'],
+                    ]),
+                    'nodeSelector' => $this->spec->nodeSelector ?: null,
+                    'tolerations' => $this->spec->gpus > 0 ? [['key' => $this->spec->gpuResource, 'operator' => 'Exists', 'effect' => 'NoSchedule']] : null,
+                    'containers' => [[
+                        'name' => 'copy',
+                        'image' => (string) config('constants.kubelink.debug_image'),
+                        'command' => ['/bin/sh', '-c', $command],
+                        'resources' => ['requests' => ['cpu' => '50m', 'memory' => '64Mi'], 'limits' => ['memory' => '512Mi']],
+                        'volumeMounts' => [['name' => 'from', 'mountPath' => '/from', 'readOnly' => true], ['name' => 'to', 'mountPath' => '/to']],
+                        'securityContext' => ['allowPrivilegeEscalation' => false, 'readOnlyRootFilesystem' => true] + ($isRestricted ? ['capabilities' => ['drop' => ['ALL']]] : []),
+                    ]],
+                    'volumes' => [
+                        ['name' => 'from', 'persistentVolumeClaim' => ['claimName' => $source]],
+                        ['name' => 'to', 'persistentVolumeClaim' => ['claimName' => $this->claimName($volume)]],
+                    ],
+                ]),
+            ],
+        ]]);
+    }
+
     /** @return list<string> The Secrets that the pods of this spec read. */
     public function secretNames(): array
     {

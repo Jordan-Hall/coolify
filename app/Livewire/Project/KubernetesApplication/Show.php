@@ -29,7 +29,7 @@ class Show extends Component
         'storage' => 'Persistent Storage', 'advanced' => 'Advanced', 'healthcheck' => 'Healthcheck', 'expert' => 'Expert',
         'logs' => 'Runtime Logs', 'deployments' => 'Deployment Logs', 'terminal' => 'Terminal', 'files' => 'Files',
         'scaling' => 'Scaling', 'servers' => 'Servers', 'scheduled-tasks' => 'Scheduled Tasks', 'webhooks' => 'Webhooks',
-        'maintenance' => 'Maintenance Mode', 'resource-limits' => 'Resource Limits', 'tags' => 'Tags', 'danger' => 'Danger Zone',
+        'maintenance' => 'Maintenance Mode', 'resource-limits' => 'Resource Limits', 'resource-operations' => 'Resource Operations', 'tags' => 'Tags', 'danger' => 'Danger Zone',
     ];
 
     /** The cards of settings of a section. */

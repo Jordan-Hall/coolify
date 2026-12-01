@@ -121,6 +121,8 @@ return new class extends Migration
             $table->boolean('is_shared')->default(false);
             $table->boolean('is_read_only')->default(false);
             $table->string('claim')->nullable();
+            // The claim that the first deployment fills it from. Empty again when that is done.
+            $table->json('copy_of')->nullable();
             $table->timestamp('detached_at')->nullable();
             $table->timestamps();
             $table->unique(['kubernetes_workload_id', 'name']);

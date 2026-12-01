@@ -142,6 +142,9 @@
                             @endcan
                         @endif
                         @break
+                    @case('resource-operations')
+                        <livewire:project.kubernetes-application.operations :workload="$workload" wire:key="kubernetes-application-operations-{{ $workload->uuid }}" />
+                        @break
                     @case('tags')
                         <livewire:project.shared.tags :resource="$workload" wire:key="kubernetes-application-tags-{{ $workload->uuid }}" />
                         @break

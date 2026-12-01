@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\Kubernetes\CloneWorkload;
 use App\Actions\Kubernetes\CreateWorkload;
 use App\Actions\Kubernetes\DeleteWorkload;
 use App\Actions\Kubernetes\DeployWorkload;
@@ -21,6 +22,7 @@ use App\Models\KubernetesWorkload;
 use App\Models\Project;
 use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\Data\LogLine;
+use App\Support\ValidationPatterns;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -501,6 +503,49 @@ class KubernetesApplicationsController extends Controller
             ...$settings,
             'created_at' => $workload->created_at, 'updated_at' => $workload->updated_at,
         ];
+    }
+
+    #[OA\Post(
+        summary: 'Clone an application',
+        description: 'Makes a copy with the same settings, variables, files, storage, tags and tasks. It has no domain and no published port, and is not deployed.',
+        path: '/kubernetes/applications/{uuid}/clone',
+        operationId: 'clone-kubernetes-application',
+        security: [['bearerAuth' => []]],
+        tags: ['Kubernetes'],
+        parameters: [
+            new OA\Parameter(name: 'uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(type: 'object', required: ['name'], properties: [
+            new OA\Property(property: 'name', type: 'string'),
+            new OA\Property(property: 'environment_uuid', type: 'string', description: 'Without it, the same environment.'),
+            new OA\Property(property: 'destination_uuid', type: 'string', description: 'A namespace, as the destinations have it. Without it, the same one.'),
+            new OA\Property(property: 'clone_volume_data', type: 'boolean', description: 'The first deployment copies the data of the volumes. Only to the same namespace.'),
+        ])),
+        responses: [
+            new OA\Response(response: 201, description: 'It was cloned.', content: new OA\JsonContent(type: 'object', properties: [new OA\Property(property: 'uuid', type: 'string')])),
+            new OA\Response(response: 401, ref: '#/components/responses/401'),
+            new OA\Response(response: 404, ref: '#/components/responses/404'),
+            new OA\Response(response: 422, ref: '#/components/responses/422'),
+        ]
+    )]
+    public function clone(Request $request, string $uuid): JsonResponse
+    {
+        $workload = $this->workload($uuid, 'view');
+
+        return $this->answer(function () use ($request, $workload): JsonResponse {
+            $data = $this->input($request, ['name' => ['required', ...ValidationPatterns::nameRules()], 'environment_uuid' => 'string', 'destination_uuid' => 'string', 'clone_volume_data' => 'boolean']);
+            $environment = isset($data['environment_uuid']) ? Environment::ownedByCurrentTeamAPI($workload->team_id)->whereUuid($data['environment_uuid'])->first() : $workload->environment;
+            if ($environment === null) {
+                return response()->json(['message' => 'Target environment not found or not owned by your team.'], 404);
+            }
+            $namespace = app(KubernetesAccess::class)->destinations($request->user(), $workload->team_id)->firstWhere('uid', $data['destination_uuid'] ?? $workload->namespace_uid);
+            if ($namespace === null) {
+                return response()->json(['message' => 'Destination not found.'], 404);
+            }
+            $clone = CloneWorkload::run($request->user(), $workload, $environment, $namespace->cluster, $namespace->name, $data['name'], $data['clone_volume_data'] ?? false);
+
+            return response()->json(['uuid' => $clone->uuid], 201);
+        });
     }
 
     #[OA\Post(

@@ -15,7 +15,7 @@ class KubernetesVolume extends BaseModel
 
     protected function casts(): array
     {
-        return ['is_shared' => 'boolean', 'is_read_only' => 'boolean', 'detached_at' => 'datetime'];
+        return ['is_shared' => 'boolean', 'is_read_only' => 'boolean', 'copy_of' => 'array', 'detached_at' => 'datetime'];
     }
 
     public function workload(): BelongsTo

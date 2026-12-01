@@ -671,6 +671,7 @@ Route::group([
     Route::post('/applications/{uuid}/maintenance', [KubernetesApplicationsController::class, 'maintenance'])->middleware(['api.ability:write', 'api.ability:deploy']);
     Route::post('/applications/{uuid}/resize', [KubernetesApplicationsController::class, 'resize'])->middleware(['api.ability:write', 'api.ability:deploy']);
     Route::get('/applications/{uuid}/logs', [KubernetesApplicationsController::class, 'logs'])->middleware(['api.ability:read:sensitive']);
+    Route::post('/applications/{uuid}/clone', [KubernetesApplicationsController::class, 'clone'])->middleware(['api.ability:write']);
     Route::post('/applications/{uuid}/move', [KubernetesApplicationsController::class, 'move'])->middleware(['api.ability:write']);
     Route::get('/applications/{uuid}/tags', [KubernetesApplicationsController::class, 'tags'])->middleware(['api.ability:read']);
     Route::post('/applications/{uuid}/tags', [KubernetesApplicationsController::class, 'addTag'])->middleware(['api.ability:write']);

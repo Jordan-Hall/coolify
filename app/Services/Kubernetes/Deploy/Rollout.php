@@ -8,6 +8,7 @@ use App\Enums\KubernetesDeploymentStage as Stage;
 use App\Enums\KubernetesDeploymentStatus as Status;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesDeployment;
+use App\Models\KubernetesVolume;
 use App\Models\KubernetesWorkload;
 use App\Services\Access\AccessResolver;
 use App\Services\Kubernetes\Access\KubernetesAccess;
@@ -20,6 +21,7 @@ use App\Services\Kubernetes\Data\Outcome;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
+use Illuminate\Support\Collection;
 
 /**
  * Brings a deployment to its end, one step at a time. A step that runs twice does the same as one, so a worker that
@@ -155,9 +157,56 @@ final class Rollout
     private function migrate(): bool
     {
         $this->apply($this->renderer->surroundings());
+        if (! $this->copy()) {
+            return true;
+        }
         $command = $this->workload->pre_deployment_command;
 
         return $this->isLifecycle() || blank($command) || $this->command('pre', $command) ? $this->next(Stage::Start) : true;
+    }
+
+    /** Fills the volumes of a clone, once. The pods start when they have their data. @return bool Is it done? */
+    private function copy(): bool
+    {
+        $isDone = true;
+        foreach ($this->copies() as $volume) {
+            ['claim' => $name, 'uid' => $uid] = $volume->copy_of;
+            $source = $this->read(new ObjectRef('v1', 'PersistentVolumeClaim', $name, $this->workload->namespace));
+            if (($source['metadata']['uid'] ?? null) !== $uid) {
+                throw new KubernetesException(ErrorCode::Refused, "The volume that {$volume->name} is a copy of is not there any more. Remove {$volume->name} and add a new one.");
+            }
+            $spec = array_find($this->deployment->workloadSpec()->volumes, fn (Volume $one): bool => $one->name === $volume->name);
+            $job = $this->renderer->copyJob($this->jobName("copy{$volume->id}"), $spec, $name, self::MOST_HOURS * 3600);
+            if ($this->once($job, "The copy of the volume {$volume->name}")) {
+                $volume->forceFill(['copy_of' => null])->save();
+                $this->remove(ObjectRef::of($job));
+                $this->deployment->line("The volume {$volume->name} has its data.");
+            } else {
+                $isDone = false;
+            }
+        }
+
+        return $isDone;
+    }
+
+    /** @return Collection<int, KubernetesVolume> */
+    private function copies(): Collection
+    {
+        $names = array_map(fn (Volume $volume): string => $volume->name, $this->deployment->workloadSpec()->volumes);
+
+        return $this->workload->volumes()->attached()->whereNotNull('copy_of')->whereIn('name', $names)->orderBy('id')->get();
+    }
+
+    private function removeCopyJobs(): void
+    {
+        foreach ($this->copies() as $volume) {
+            $this->removeJob("copy{$volume->id}");
+        }
+    }
+
+    private function jobName(string $which): string
+    {
+        return substr($this->workload->object_name, 0, 40)."-$which-".substr(hash('sha256', $this->deployment->uuid), 0, 10);
     }
 
     private function roll(): bool
@@ -237,12 +286,17 @@ final class Rollout
     /** Runs a command once: the cluster has one Job of this name. @return bool Is it done? */
     private function command(string $which, string $command): bool
     {
-        $name = substr($this->workload->object_name, 0, 40)."-$which-".substr(hash('sha256', $this->deployment->uuid), 0, 10);
-        $manifest = $this->renderer->job($name, $command, $this->workload->deployment_command_timeout);
+        return $this->once($this->renderer->job($this->jobName($which), $command, $this->workload->deployment_command_timeout), "The $which-deployment command");
+    }
+
+    /** @return bool Is the Job done? */
+    private function once(array $manifest, string $what): bool
+    {
+        $name = $manifest['metadata']['name'];
         $job = $this->read(ObjectRef::of($manifest));
         if ($job === null) {
             $this->apply([$manifest]);
-            $this->deployment->line("The $which-deployment command runs.");
+            $this->deployment->line("$what runs.");
 
             return false;
         }
@@ -257,7 +311,7 @@ final class Rollout
             $this->deployment->line($line);
         }
         if ($ended['type'] === 'Failed') {
-            throw new KubernetesException(ErrorCode::Refused, "The $which-deployment command failed. ".($ended['message'] ?? ''));
+            throw new KubernetesException(ErrorCode::Refused, "$what failed. ".($ended['message'] ?? ''));
         }
 
         return true;
@@ -294,6 +348,13 @@ final class Rollout
     {
         $this->deployment->update(['ending' => $status, 'ending_message' => $message]);
         $before = $this->before();
+        try {
+            $this->removeCopyJobs();
+        } catch (KubernetesException $exception) {
+            if ($this->isTemporary($exception) && ! $this->isLate()) {
+                return true;
+            }
+        }
         // Nothing has changed before this.
         if ($before !== null && ! $this->deployment->stage->isBefore($this->workload->isAdopted() ? Stage::Start : Stage::Migrate)) {
             try {
@@ -369,8 +430,7 @@ final class Rollout
 
     private function removeJob(string $which): void
     {
-        $name = substr($this->workload->object_name, 0, 40)."-$which-".substr(hash('sha256', $this->deployment->uuid), 0, 10);
-        $this->remove(new ObjectRef('batch/v1', 'Job', $name, $this->workload->namespace));
+        $this->remove(new ObjectRef('batch/v1', 'Job', $this->jobName($which), $this->workload->namespace));
     }
 
     private function remove(ObjectRef $ref): void

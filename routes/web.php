@@ -489,6 +489,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/webhooks', KubernetesApplicationShow::class)->name('webhooks');
             Route::get('/maintenance', KubernetesApplicationShow::class)->name('maintenance');
             Route::get('/resource-limits', KubernetesApplicationShow::class)->name('resource-limits');
+            Route::get('/resource-operations', KubernetesApplicationShow::class)->name('resource-operations');
             Route::get('/tags', KubernetesApplicationShow::class)->name('tags');
             Route::get('/danger', KubernetesApplicationShow::class)->name('danger');
             Route::get('/deployments/{deployment_uuid}', KubernetesApplicationShow::class)->name('deployment.show');

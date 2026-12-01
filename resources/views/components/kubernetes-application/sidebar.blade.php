@@ -31,6 +31,7 @@
         'Operations' => [
             ['key' => 'maintenance', 'label' => 'Maintenance Mode', 'icon' => 'bandage', 'visible' => $isOurs],
             ['key' => 'resource-limits', 'label' => 'Resource Limits', 'icon' => 'cpu'],
+            ['key' => 'resource-operations', 'label' => 'Resource Operations', 'icon' => 'server-update'],
             ['key' => 'tags', 'label' => 'Tags', 'icon' => 'tags'],
         ],
         'Danger Zone' => [
