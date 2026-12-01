@@ -214,7 +214,7 @@ it('configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records
     ])->assertOk()->assertJsonPath('collector', 'alloy');
     $collectorDs = $this->world->fake->get(new ObjectRef('apps/v1', 'DaemonSet', LogCollectorService::COLLECTOR_NAME, LogCollectorService::NAMESPACE));
     expect($collectorDs['spec']['template']['spec']['containers'][0]['image'])->toBe(LogCollectorService::ALLOY_IMAGE);
-    expect($collectorDs['spec']['template']['spec']['containers'][0]['args'])->toBe(['run', '/etc/collector/config.alloy']);
+    expect($collectorDs['spec']['template']['spec']['containers'][0]['args'])->toBe(['run', '--storage.path=/var/lib/alloy', '/etc/collector/config.alloy']);
     expect(array_column($collectorDs['spec']['template']['spec']['containers'][0]['volumeMounts'], 'mountPath'))->toContain('/var/log/pods');
 
     LogCollectorService::configure($this->world->cluster, ['enabled' => false, 'collector' => 'alloy']);

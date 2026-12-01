@@ -57,6 +57,14 @@ final class DeleteDatabase
             ManageBackup::delete($user, $backup);
         }
 
+        foreach ($database->scheduled_tasks as $task) {
+            ManageScheduledTask::delete($user, $task, $database);
+        }
+
+        foreach ($database->external_secrets as $secret) {
+            ManageExternalSecret::delete($user, $secret, $database);
+        }
+
         auditLog('kubernetes.database.deleted', [
             'resource' => 'kubernetes_database',
             'team_id' => $database->team_id,

@@ -1,7 +1,10 @@
 <?php
 
+use App\Actions\Kubernetes\CreateDatabase;
+use App\Actions\Kubernetes\DeployDatabase;
 use App\Actions\Kubernetes\DeployWorkload;
 use App\Actions\Kubernetes\ManageExternalSecret;
+use App\Actions\Kubernetes\ReconcileKubernetesInventory;
 use App\Mcp\Tools\ManageKubernetesDatabase;
 use App\Mcp\Tools\ManageKubernetesObservability;
 use App\Mcp\Tools\ManageKubernetesProvisioning;
@@ -9,15 +12,25 @@ use App\Mcp\Tools\RestActionTool;
 use App\Models\CloudProviderToken;
 use App\Models\InstanceSettings;
 use App\Models\KubernetesExternalSecret;
+use App\Models\KubernetesServer;
+use App\Models\PrivateKey;
 use App\Models\Team;
 use App\Services\Kubernetes\Access\Ability;
 use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\Data\ObjectRef;
+use App\Services\Kubernetes\Database\DatabaseEngine;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\Observability\GithubRunnerService;
+use App\Services\Kubernetes\Observability\LogCollectorService;
 use App\Services\Kubernetes\Observability\SecurityScanService;
+use App\Services\Kubernetes\Provisioning\CloudServerProvisioner;
+use App\Services\Kubernetes\Provisioning\ClusterLayerService;
 use App\Services\Kubernetes\Provisioning\ClusterServerService;
+use App\Services\Kubernetes\Provisioning\CoolifySshRunner;
 use App\Services\Kubernetes\Provisioning\DefaultCloudServerProvisioner;
+use App\Services\Kubernetes\Provisioning\K3sBootstrapService;
 use App\Services\Kubernetes\Provisioning\ServerSecurityPatchService;
+use App\Services\Kubernetes\Provisioning\ServerSshRunner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -154,4 +167,209 @@ it('blocks protected namespaces for runners and requireNamespace, refuses unimpl
     $stopDeploy = $this->world->step($stopDeploy);
     expect($stopDeploy->status->value)->not->toBe('failed');
     expect($stopDeploy->stage->value)->not->toBe('checks');
+});
+
+it('blocks SSH option injection, enforces host key pins, and preserves operator-cordoned nodes (B1-B3)', function () {
+    foreach (['-oProxyCommand=id', 'root -oProxyCommand=id', 'UPPER', 'bad@user'] as $badUser) {
+        expect(fn () => ClusterServerService::attach($this->world->cluster, [
+            'name' => 'bad',
+            'ip' => '198.51.100.40',
+            'user' => $badUser,
+        ]))->toThrow(KubernetesException::class, 'SSH user');
+    }
+
+    expect(fn () => ClusterServerService::attach($this->world->cluster, [
+        'name' => 'dash-host',
+        'ip' => '-oProxyCommand=id',
+        'user' => 'root',
+    ]))->toThrow(KubernetesException::class, 'IP address or hostname');
+
+    $key = PrivateKey::factory()->create(['team_id' => $this->world->team->id]);
+    $server = ClusterServerService::attach($this->world->cluster, [
+        'name' => 'pinned-node',
+        'ip' => '198.51.100.41',
+        'user' => 'root',
+        'node_name' => 'node-1',
+        'host_key_check_mode' => 'strict',
+        'private_key_uuid' => $key->uuid,
+    ]);
+
+    expect(fn () => (new CoolifySshRunner)->patchPackages($server, ['openssl']))
+        ->toThrow(KubernetesException::class, 'trusted SSH host key');
+
+    $server->update(['host_key_check_mode' => 'accept-new', 'ssh_host_key_fingerprint' => 'SHA256:pin1']);
+    app()->instance(ServerSshRunner::class, new class implements ServerSshRunner
+    {
+        public function probe(KubernetesServer $server): array
+        {
+            return ['ssh_host_key_fingerprint' => 'SHA256:different', 'os_info' => ['os' => 'Ubuntu', 'kernel' => '6.8', 'k3s_ready' => true]];
+        }
+
+        public function patchPackages(KubernetesServer $server, array $packages = []): array
+        {
+            return ['patched_packages' => $packages, 'pending_updates' => 0, 'output' => 'ok'];
+        }
+    });
+    expect(fn () => ClusterServerService::validate($server->fresh()))
+        ->toThrow(KubernetesException::class, 'mismatch');
+
+    $this->world->fake->change(new ObjectRef('v1', 'Node', 'node-1'), fn (array $n): array => [
+        ...$n,
+        'spec' => [...($n['spec'] ?? []), 'unschedulable' => true],
+    ]);
+    ServerSecurityPatchService::patchOneDrainedServer($server->fresh(), ['openssl']);
+    expect(data_get($this->world->fake->get(new ObjectRef('v1', 'Node', 'node-1')), 'spec.unschedulable', false))->toBeTrue();
+});
+
+it('re-evaluates stale scans against current policy, prevents scan pod label forgery, isolates MySQL/ClickHouse imports, and fixes B6-B10', function () {
+    $digest = 'sha256:'.str_repeat('c', 64);
+    SecurityScanService::updatePolicy($this->world->cluster, ['enabled' => true, 'block_deploy' => false, 'max_critical' => 0]);
+    $scan = SecurityScanService::scanWorkload($this->world->workload, $digest);
+    $grypeJob = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $scan->grype_job_name, 'shop'));
+    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $scan->grype_job_name, 'shop'), fn (array $j): array => [
+        ...$j,
+        'status' => ['succeeded' => 1, 'conditions' => [['type' => 'Complete', 'status' => 'True']]],
+    ]);
+
+    $forgedPod = $this->world->fake->put([
+        'apiVersion' => 'v1',
+        'kind' => 'Pod',
+        'metadata' => [
+            'name' => 'forged-scanner',
+            'namespace' => 'shop',
+            'labels' => ['coolify.io/scan-job' => $scan->grype_job_name],
+        ],
+        'spec' => ['containers' => [['name' => 'grype', 'image' => 'busybox']]],
+    ]);
+    $this->world->fake->lines["{$forgedPod['metadata']['uid']}/grype"] = [json_encode(['matches' => []])];
+    ReconcileKubernetesInventory::run($this->world->cluster);
+    expect(SecurityScanService::reconcileScan($scan->fresh())->status)->toBe('failed');
+
+    $scan2 = SecurityScanService::scanWorkload($this->world->workload, $digest);
+    $grypeJob2 = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $scan2->grype_job_name, 'shop'));
+    $syftJob2 = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $scan2->syft_job_name, 'shop'));
+    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $scan2->grype_job_name, 'shop'), fn (array $j): array => [
+        ...$j,
+        'status' => ['succeeded' => 1, 'conditions' => [['type' => 'Complete', 'status' => 'True']]],
+    ]);
+    $realPod = $this->world->fake->put([
+        'apiVersion' => 'v1',
+        'kind' => 'Pod',
+        'metadata' => [
+            'name' => "{$scan2->grype_job_name}-pod",
+            'namespace' => 'shop',
+            'ownerReferences' => [['apiVersion' => 'batch/v1', 'kind' => 'Job', 'name' => $scan2->grype_job_name, 'uid' => $grypeJob2['metadata']['uid']]],
+        ],
+        'spec' => ['containers' => [['name' => 'grype', 'image' => SecurityScanService::GRYPE_IMAGE]]],
+    ]);
+    $this->world->fake->lines["{$realPod['metadata']['uid']}/grype"] = [
+        json_encode(['matches' => [['vulnerability' => ['id' => 'CVE-2026-5555', 'severity' => 'Critical'], 'artifact' => ['name' => 'zlib', 'version' => '1.0']]]]),
+    ];
+    ReconcileKubernetesInventory::run($this->world->cluster);
+    $reconciled = SecurityScanService::reconcileScan($scan2->fresh());
+    expect($reconciled->status)->toBe('passed');
+    expect($reconciled->sbom)->toBeNull();
+
+    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $scan2->syft_job_name, 'shop'), fn (array $j): array => [
+        ...$j,
+        'status' => ['succeeded' => 1, 'conditions' => [['type' => 'Complete', 'status' => 'True']]],
+    ]);
+    $syftPod = $this->world->fake->put([
+        'apiVersion' => 'v1',
+        'kind' => 'Pod',
+        'metadata' => [
+            'name' => "{$scan2->syft_job_name}-pod",
+            'namespace' => 'shop',
+            'ownerReferences' => [['apiVersion' => 'batch/v1', 'kind' => 'Job', 'name' => $scan2->syft_job_name, 'uid' => $syftJob2['metadata']['uid']]],
+        ],
+        'spec' => ['containers' => [['name' => 'syft', 'image' => SecurityScanService::SYFT_IMAGE]]],
+    ]);
+    $this->world->fake->lines["{$syftPod['metadata']['uid']}/syft"] = [json_encode(['spdxVersion' => 'SPDX-2.3', 'packages' => []])];
+    ReconcileKubernetesInventory::run($this->world->cluster);
+    expect(SecurityScanService::reconcileScan($scan2->fresh())->sbom['spdxVersion'])->toBe('SPDX-2.3');
+
+    SecurityScanService::updatePolicy($this->world->cluster, ['enabled' => true, 'block_deploy' => true, 'max_critical' => 0]);
+    expect(fn () => SecurityScanService::enforceDeployGate($this->world->workload, $digest, 1))
+        ->toThrow(KubernetesException::class, 'security gate');
+
+    $mysqlCmd = DatabaseEngine::Mysql->restoreCommand('db.shop.svc', 'new_db', false);
+    expect($mysqlCmd)->toContain('GRANT ALL PRIVILEGES ON \`new_db\`.*')->toContain('DROP USER IF EXISTS')->toContain('-u "$imp_user"');
+
+    $chCmd = DatabaseEngine::Clickhouse->restoreCommand('ch.shop.svc', 'new_ch', false);
+    expect($chCmd)->toContain('CREATE USER IF NOT EXISTS')->toContain('GRANT ALL ON new_ch.*');
+
+    expect(fn () => GithubRunnerService::launch($this->world->cluster, [
+        'repository' => 'acme/app',
+        'runner_token' => 'tok',
+        'namespace' => 'shop',
+    ]))->toThrow(KubernetesException::class, 'dedicated coolify-runners');
+
+    $runner = GithubRunnerService::launch($this->world->cluster, [
+        'repository' => 'acme/app',
+        'runner_token' => 'tok',
+        'image' => 'evil/image:latest',
+    ]);
+    $runnerJob = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $runner->job_name, GithubRunnerService::DEFAULT_NAMESPACE));
+    expect($runnerJob['spec']['template']['spec']['containers'][0]['image'])->toBe(GithubRunnerService::DEFAULT_IMAGE);
+    expect($runnerJob['spec']['template']['spec']['containers'][0]['resources']['requests']['cpu'])->not->toBeEmpty();
+
+    LogCollectorService::configure($this->world->cluster, [
+        'enabled' => true,
+        'collector' => 'fluent-bit',
+        'destination' => 'axiom',
+        'dataset' => 'k8s-prod',
+        'endpoint' => 'https://api.axiom.co',
+        'api_key' => 'ax-secret',
+    ]);
+    $fbCm = $this->world->fake->get(new ObjectRef('v1', 'ConfigMap', LogCollectorService::COLLECTOR_NAME.'-config', LogCollectorService::NAMESPACE));
+    expect($fbCm['data']['fluent-bit.conf'])
+        ->toContain('Host api.axiom.co')
+        ->toContain('Port 443')
+        ->toContain('URI /v1/datasets/k8s-prod/ingest')
+        ->toContain('TLS On')
+        ->toContain('Header Authorization Bearer ${LOG_DRAIN_API_KEY}');
+
+    $db = CreateDatabase::run($this->world->user, $this->world->environment, $this->world->cluster, 'shop', 'postgresql', ['name' => 'logs-pg']);
+    $dbPod = $this->world->fake->put([
+        'apiVersion' => 'v1',
+        'kind' => 'Pod',
+        'metadata' => ['name' => $db->object_name.'-0', 'namespace' => 'shop'],
+        'spec' => ['containers' => [['name' => 'postgresql', 'image' => $db->image]]],
+    ]);
+    $this->world->fake->lines["{$dbPod['metadata']['uid']}/postgresql"] = ['database system is ready'];
+    expect(DeployDatabase::logs($db, $this->world->user))->toBe(['database system is ready']);
+
+    ClusterLayerService::configureLayer($this->world->cluster, 'firewall', [
+        'namespace' => 'shop',
+        'rules' => [['cidr' => '10.0.0.0/8', 'protocol' => 'TCP', 'port' => 443]],
+    ], true);
+    ClusterLayerService::configureLayer($this->world->cluster, 'firewall', [], false);
+    expect(fn () => $this->world->fake->get(new ObjectRef('networking.k8s.io/v1', 'NetworkPolicy', 'coolify-cluster-firewall', 'shop')))
+        ->toThrow(KubernetesException::class);
+
+    $token = CloudProviderToken::forceCreate([
+        'uuid' => (string) Str::uuid(),
+        'team_id' => $this->world->team->id,
+        'name' => 'hetzner-ipv6',
+        'provider' => 'hetzner',
+        'token' => 'secret',
+    ]);
+    app()->instance(CloudServerProvisioner::class, new class implements CloudServerProvisioner
+    {
+        public function createServer(CloudProviderToken $token, array $params): array
+        {
+            return ['id' => '7001', 'ip' => '2001:db8::10'];
+        }
+
+        public function deleteServer(CloudProviderToken $token, string $providerServerId): void {}
+    });
+    $k3s = K3sBootstrapService::provisionK3sCluster($this->world->team, [
+        'name' => 'ipv6-k3s',
+        'cloud_provider_token_uuid' => $token->uuid,
+        'control_plane_count' => 1,
+        'worker_count' => 0,
+        'endpoint_host' => '2001:db8::10',
+    ]);
+    expect($k3s['cluster']->endpoint)->toBe('https://[2001:db8::10]:6443');
+    expect($k3s['cloud_init'])->toContain('--tls-san');
 });

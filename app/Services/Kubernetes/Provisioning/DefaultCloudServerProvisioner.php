@@ -6,6 +6,7 @@ use App\Models\CloudProviderToken;
 use App\Services\HetznerService;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 final class DefaultCloudServerProvisioner implements CloudServerProvisioner
@@ -40,6 +41,9 @@ final class DefaultCloudServerProvisioner implements CloudServerProvisioner
         $id = (string) ($created['id'] ?? '');
         $ip = (string) (data_get($created, 'public_net.ipv4.ip') ?: data_get($created, 'public_net.ipv6.ip') ?: '');
         if ($id === '' || $ip === '') {
+            if ($id !== '') {
+                $this->deleteServer($token, $id);
+            }
             throw new KubernetesException(ErrorCode::Unreachable, 'Cloud provider did not return a server ID and IP address.');
         }
 
@@ -54,7 +58,11 @@ final class DefaultCloudServerProvisioner implements CloudServerProvisioner
 
         try {
             (new HetznerService((string) $token->token))->deleteServer((int) $providerServerId);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('Failed to roll back provisioned Hetzner server.', [
+                'provider_server_id' => $providerServerId,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 }

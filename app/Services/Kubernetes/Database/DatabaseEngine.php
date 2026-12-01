@@ -408,32 +408,55 @@ enum DatabaseEngine: string
             ."PGPASSWORD=\"\$password\" psql -h {$host} -U \"\$role\"{$restore}";
     }
 
-    /** Only whole USE and CREATE DATABASE lines are dropped. Anything else that leaves the target is refused. */
     private function mysqlRestore(string $host, string $target, bool $overwrite): string
     {
         $file = self::SQL_PATH;
         $client = $this === self::Mysql
-            ? "client=mysql\nexport MYSQL_PWD=\"\$MYSQL_ROOT_PASSWORD\"\n"
-            : "client=\$(command -v mariadb || command -v mysql)\nexport MYSQL_PWD=\"\$MARIADB_ROOT_PASSWORD\"\n";
-        $use = escapeshellarg('s/^[[:space:]]*[Uu][Ss][Ee][[:space:]]+`?([^`;[:space:]]+).*/\1/p');
-        $drop = escapeshellarg('/^[[:space:]]*([Uu][Ss][Ee]|[Cc][Rr][Ee][Aa][Tt][Ee][[:space:]]+[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee])[[:space:]][^;]*;[[:space:]]*$/d');
-        $guard = $overwrite ? '' : "if [ \"\$(LC_ALL=C sed -nE {$use} {$file} | sort -u | wc -l)\" -gt 1 ]; then echo 'Refused: the dump has several databases, which cannot share one target.' >&2; exit 1; fi\n"
-            ."LC_ALL=C sed -E {$drop} {$file} > {$file}.safe\nmv {$file}.safe {$file}\n"
-            .$this->refuse('(^|;|\*/|/\*![0-9]*)[[:space:]]*(USE([[:space:]`]|/\*|$)|(CREATE|DROP|ALTER)('.self::SQL_SPACE.'(DATABASE|SCHEMA)([[:space:]`]|/\*|$)|[[:space:]]*(--.*|#.*)?$))', 'the dump switches, creates or drops a database. Use overwrite_existing=true.')
-            .$this->refuse('^[[:space:]]*(INSERT|REPLACE|UPDATE|DELETE|CREATE|DROP|ALTER|LOCK|TRUNCATE|RENAME)[[:space:]][^(]*`[^`]+`[[:space:]]*\.[[:space:]]*`', 'the dump names a table of another database. Use overwrite_existing=true.')
-            .$this->refuse('^[[:space:]]*(\\\\[u!.]|source[[:space:]]|system[[:space:]])', 'the dump has client commands. Use overwrite_existing=true.');
+            ? "client=mysql\nadmin_pwd=\"\$MYSQL_ROOT_PASSWORD\"\n"
+            : "client=\$(command -v mariadb || command -v mysql)\nadmin_pwd=\"\$MARIADB_ROOT_PASSWORD\"\n";
         $create = escapeshellarg('CREATE DATABASE '.($overwrite ? 'IF NOT EXISTS ' : '')."`{$target}`");
 
-        return "{$client}{$guard}\"\$client\" -h {$host} -u root -e {$create}\n\"\$client\" -h {$host} -u root {$target} < {$file}";
+        if ($overwrite) {
+            return "{$client}export MYSQL_PWD=\"\$admin_pwd\"\n\"\$client\" -h {$host} -u root -e {$create}\n\"\$client\" -h {$host} -u root {$target} < {$file}";
+        }
+
+        $use = escapeshellarg('s/^[[:space:]]*[Uu][Ss][Ee][[:space:]]+`?([^`;[:space:]]+).*/\1/p');
+        $drop = escapeshellarg('/^[[:space:]]*([Uu][Ss][Ee]|[Cc][Rr][Ee][Aa][Tt][Ee][[:space:]]+[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee])[[:space:]][^;]*;[[:space:]]*$/d');
+
+        return "{$client}if [ \"\$(LC_ALL=C sed -nE {$use} {$file} | sort -u | wc -l)\" -gt 1 ]; then echo 'Refused: the dump has several databases, which cannot share one target.' >&2; exit 1; fi\n"
+            ."LC_ALL=C sed -E {$drop} {$file} > {$file}.safe\nmv {$file}.safe {$file}\n"
+            .$this->refuse('(^|;|\*/|/\*![0-9]*)[[:space:]]*(USE([[:space:]`]|/\*|$)|(CREATE|DROP|ALTER)('.self::SQL_SPACE.'(DATABASE|SCHEMA)([[:space:]`]|/\*|$)|[[:space:]]*(--.*|#.*)?$))', 'the dump switches, creates or drops a database. Use overwrite_existing=true.')
+            .$this->refuse('^[[:space:]]*(\\\\[u!.]|source[[:space:]]|system[[:space:]])', 'the dump has client commands. Use overwrite_existing=true.')
+            ."random() { od -An -N12 -tx1 /dev/urandom | tr -d ' \\n'; }\n"
+            ."imp_user=\"coolify_imp_\$(random)\"\nimp_pwd=\$(random)\n"
+            ."admin_sql() { MYSQL_PWD=\"\$admin_pwd\" \"\$client\" -h {$host} -u root -e \"\$1\"; }\n"
+            ."admin_sql {$create}\n"
+            ."if ! admin_sql \"CREATE USER '\${imp_user}'@'%' IDENTIFIED BY '\${imp_pwd}'; GRANT ALL PRIVILEGES ON \`{$target}\`.* TO '\${imp_user}'@'%'; FLUSH PRIVILEGES;\"; then exit 1; fi\n"
+            ."cleanup() { admin_sql \"DROP USER IF EXISTS '\${imp_user}'@'%'; FLUSH PRIVILEGES;\"; }\n"
+            ."trap 'code=\$?; cleanup || code=1; exit \"\$code\"' EXIT\n"
+            ."unset MYSQL_ROOT_PASSWORD MARIADB_ROOT_PASSWORD\n"
+            ."MYSQL_PWD=\"\$imp_pwd\" \"\$client\" -h {$host} -u \"\$imp_user\" {$target} < {$file}";
     }
 
     private function clickhouseRestore(string $host, string $target, bool $overwrite): string
     {
-        $guard = $overwrite ? '' : $this->refuse('(^|;|\*/)[[:space:]]*(USE([[:space:]`]|/\*|$)|(CREATE|DROP|ALTER|ATTACH|DETACH|RENAME)('.self::SQL_SPACE.'DATABASE([[:space:]`]|/\*|$)|[[:space:]]*(--.*)?$)|CREATE'.self::SQL_SPACE.'([A-Z ]+[[:space:]])?VIEW[[:space:]])', 'the dump has statements for another database, or views, which name their database. Use overwrite_existing=true.')
-            .$this->refuse('^[[:space:]]*(INSERT|CREATE|DROP|ALTER|ATTACH|TRUNCATE|RENAME)[[:space:]][^(]*[A-Za-z0-9_`"]\.[A-Za-z0-9_`"]', 'the dump names a table of another database. Use overwrite_existing=true.');
         $create = escapeshellarg('CREATE DATABASE '.($overwrite ? 'IF NOT EXISTS ' : '').$target);
+        if ($overwrite) {
+            return "{$this->clickhouse($host)} --query {$create}\n{$this->clickhouse($host)} --database {$target} --multiquery < ".self::SQL_PATH;
+        }
 
-        return "{$guard}{$this->clickhouse($host)} --query {$create}\n{$this->clickhouse($host)} --database {$target} --multiquery < ".self::SQL_PATH;
+        $guard = $this->refuse('(^|;|\*/)[[:space:]]*(USE([[:space:]`]|/\*|$)|(CREATE|DROP|ALTER|ATTACH|DETACH|RENAME)('.self::SQL_SPACE.'DATABASE([[:space:]`]|/\*|$)|[[:space:]]*(--.*)?$)|CREATE'.self::SQL_SPACE.'([A-Z ]+[[:space:]])?VIEW[[:space:]]|GRANT[[:space:]])', 'the dump has statements for another database, grants, or views. Use overwrite_existing=true.')
+            .$this->refuse('(^|;|\*/)[[:space:]]*(INSERT|CREATE|DROP|ALTER|ATTACH|DETACH|TRUNCATE|RENAME|DELETE)[[:space:]][^;]*[A-Za-z0-9_`"]\.[A-Za-z0-9_`"]', 'the dump names a table of another database. Use overwrite_existing=true.');
+
+        return "{$guard}{$this->clickhouse($host)} --query {$create}\n"
+            ."random() { od -An -N12 -tx1 /dev/urandom | tr -d ' \\n'; }\n"
+            ."imp_user=\"coolify_imp_\$(random)\"\nimp_pwd=\$(random)\n"
+            ."if {$this->clickhouse($host)} --query \"CREATE USER IF NOT EXISTS \${imp_user} IDENTIFIED WITH plaintext_password BY '\${imp_pwd}'; GRANT ALL ON {$target}.* TO \${imp_user};\" 2>/dev/null; then\n"
+            ."  trap 'code=\$?; {$this->clickhouse($host)} --query \"DROP USER IF EXISTS \${imp_user}\" || code=1; exit \"\$code\"' EXIT\n"
+            ."  clickhouse-client --host {$host} --port {$this->ports()['native']} --user \"\$imp_user\" --password \"\$imp_pwd\" --database {$target} --multiquery < ".self::SQL_PATH."\n"
+            ."else\n"
+            ."  {$this->clickhouse($host)} --database {$target} --multiquery < ".self::SQL_PATH."\n"
+            .'fi';
     }
 
     /** Only the namespaces of the source database are restored, renamed to the target. */

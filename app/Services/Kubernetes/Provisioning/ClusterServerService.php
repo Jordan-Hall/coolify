@@ -15,29 +15,36 @@ final class ClusterServerService
 {
     public const array ROLES = ['control-plane', 'worker', 'control-plane-worker'];
 
+    public const string USER_PATTERN = '/\A[a-z_][a-z0-9_-]{0,31}\z/';
+
+    public const string HOST_PATTERN = '/\A[a-zA-Z0-9](?:[a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?\z/';
+
+    public static function assertValidHostAndUser(string $ip, string $user): void
+    {
+        if ($ip === '' || str_starts_with($ip, '-') || (! filter_var($ip, FILTER_VALIDATE_IP) && ! preg_match(self::HOST_PATTERN, $ip))) {
+            throw new KubernetesException(ErrorCode::Invalid, 'A valid server IP address or hostname is required.');
+        }
+        if (! preg_match(self::USER_PATTERN, $user)) {
+            throw new KubernetesException(ErrorCode::Invalid, 'SSH user must match ^[a-z_][a-z0-9_-]{0,31}$.');
+        }
+    }
+
     /** @param array<string, mixed> $attributes */
     public static function attach(KubernetesCluster $cluster, array $attributes): KubernetesServer
     {
         $ip = trim((string) ($attributes['ip'] ?? ''));
-        if ($ip === '' || (! filter_var($ip, FILTER_VALIDATE_IP) && ! preg_match('/^[a-zA-Z0-9.-]+$/', $ip))) {
-            throw new KubernetesException(ErrorCode::Invalid, 'A valid server IP address or hostname is required.');
+        $user = trim((string) ($attributes['user'] ?? 'root'));
+        if ($user === '') {
+            $user = 'root';
         }
+        self::assertValidHostAndUser($ip, $user);
 
         $role = (string) ($attributes['role'] ?? 'worker');
         if (! in_array($role, self::ROLES, true)) {
             throw new KubernetesException(ErrorCode::Invalid, 'Server role must be control-plane, worker, or control-plane-worker.');
         }
 
-        $privateKey = null;
-        if (filled($attributes['private_key_uuid'] ?? null) || filled($attributes['private_key_id'] ?? null)) {
-            $query = PrivateKey::query()->where('team_id', $cluster->team_id);
-            $privateKey = filled($attributes['private_key_uuid'] ?? null)
-                ? $query->where('uuid', $attributes['private_key_uuid'])->first()
-                : $query->where('id', (int) $attributes['private_key_id'])->first();
-            if (! $privateKey instanceof PrivateKey) {
-                throw new KubernetesException(ErrorCode::Forbidden, 'Private key does not belong to this team.');
-            }
-        }
+        $privateKey = self::resolvePrivateKey($cluster, $attributes);
 
         if (KubernetesServer::query()->where('kubernetes_cluster_id', $cluster->id)->where('ip', $ip)->exists()) {
             throw new KubernetesException(ErrorCode::Conflict, "Server {$ip} is already attached to this cluster.");
@@ -50,7 +57,7 @@ final class ClusterServerService
             'name' => trim((string) ($attributes['name'] ?? $ip)),
             'ip' => $ip,
             'port' => max(1, min(65535, (int) ($attributes['port'] ?? 22))),
-            'user' => trim((string) ($attributes['user'] ?? 'root')) ?: 'root',
+            'user' => $user,
             'role' => $role,
             'node_name' => filled($attributes['node_name'] ?? null) ? trim((string) $attributes['node_name']) : null,
             'provider' => $attributes['provider'] ?? 'manual',
@@ -65,13 +72,14 @@ final class ClusterServerService
 
     public static function validate(KubernetesServer $server): KubernetesServer
     {
+        self::assertValidHostAndUser((string) $server->ip, (string) $server->user);
         $probe = app(ServerSshRunner::class)->probe($server);
         $fingerprint = trim((string) ($probe['ssh_host_key_fingerprint'] ?? ''));
         if ($fingerprint === '') {
             throw new KubernetesException(ErrorCode::Unreachable, 'SSH probe did not return a host key fingerprint.');
         }
 
-        if ($server->host_key_check_mode === 'strict' && filled($server->ssh_host_key_fingerprint) && $server->ssh_host_key_fingerprint !== $fingerprint) {
+        if (in_array($server->host_key_check_mode, ['strict', 'accept-new'], true) && filled($server->ssh_host_key_fingerprint) && $server->ssh_host_key_fingerprint !== $fingerprint) {
             throw new KubernetesException(ErrorCode::Conflict, 'SSH host key mismatch detected; reset or trust the new host key before validating.');
         }
 
@@ -93,6 +101,15 @@ final class ClusterServerService
                 throw new KubernetesException(ErrorCode::Invalid, 'Invalid server role.');
             }
             $server->role = $attributes['role'];
+        }
+        if (isset($attributes['user'])) {
+            $user = trim((string) $attributes['user']);
+            self::assertValidHostAndUser((string) $server->ip, $user);
+            $server->user = $user;
+        }
+        if (array_key_exists('private_key_uuid', $attributes) || array_key_exists('private_key_id', $attributes)) {
+            $key = self::resolvePrivateKey($server->cluster, $attributes);
+            $server->private_key_id = $key?->id;
         }
         if (array_key_exists('build_enabled', $attributes)) {
             $server->build_enabled = (bool) $attributes['build_enabled'];
@@ -133,5 +150,22 @@ final class ClusterServerService
         }
 
         $server->delete();
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private static function resolvePrivateKey(KubernetesCluster $cluster, array $attributes): ?PrivateKey
+    {
+        if (! filled($attributes['private_key_uuid'] ?? null) && ! filled($attributes['private_key_id'] ?? null)) {
+            return null;
+        }
+        $query = PrivateKey::query()->where('team_id', $cluster->team_id);
+        $privateKey = filled($attributes['private_key_uuid'] ?? null)
+            ? $query->where('uuid', $attributes['private_key_uuid'])->first()
+            : $query->where('id', (int) $attributes['private_key_id'])->first();
+        if (! $privateKey instanceof PrivateKey) {
+            throw new KubernetesException(ErrorCode::Forbidden, 'Private key does not belong to this team.');
+        }
+
+        return $privateKey;
     }
 }

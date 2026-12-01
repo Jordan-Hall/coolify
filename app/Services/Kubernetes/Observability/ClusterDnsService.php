@@ -40,6 +40,7 @@ final class ClusterDnsService
         }
 
         $provider = app(CloudflareDnsProvider::class);
+        $cleanup = app(ManagedDnsRecordCleanup::class);
         $records = [];
 
         foreach ($hosts as $hostname) {
@@ -55,8 +56,20 @@ final class ClusterDnsService
                 );
             }
 
+            $stale = ManagedDnsRecord::query()
+                ->where('team_id', $workload->team_id)
+                ->where('name', $hostname)
+                ->where('content', '!=', $target)
+                ->whereHas('references', fn ($query) => $query
+                    ->where('resource_type', $workload->getMorphClass())
+                    ->where('resource_id', $workload->getKey()))
+                ->get();
+            foreach ($stale as $oldRecord) {
+                $cleanup->release($oldRecord, [[$workload->getMorphClass(), $workload->getKey()]], true);
+            }
+
             try {
-                $provider->createRecord($zone, $hostname, $target, $workload, proxied: false, roundRobin: true);
+                $provider->createRecord($zone, $hostname, $target, $workload, proxied: false, roundRobin: false);
             } catch (Throwable $e) {
                 throw new KubernetesException(ErrorCode::Unreachable, "DNS provider sync failed for {$hostname}: {$e->getMessage()}");
             }

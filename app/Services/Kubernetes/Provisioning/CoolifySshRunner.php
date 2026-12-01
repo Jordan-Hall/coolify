@@ -13,8 +13,9 @@ final class CoolifySshRunner implements ServerSshRunner
 {
     public function probe(KubernetesServer $server): array
     {
+        ClusterServerService::assertValidHostAndUser((string) $server->ip, (string) $server->user);
         $privateKey = $this->requirePrivateKey($server);
-        $hostKey = $this->scanHostKey($server);
+        $hostKey = $this->resolveTrustedHostKey($server, requireExistingPin: false);
 
         $script = <<<'SH'
 set -eu
@@ -42,6 +43,7 @@ SH;
 
     public function patchPackages(KubernetesServer $server, array $packages = []): array
     {
+        ClusterServerService::assertValidHostAndUser((string) $server->ip, (string) $server->user);
         $privateKey = $this->requirePrivateKey($server);
         foreach ($packages as $pkg) {
             if (! preg_match('/^[a-zA-Z0-9][a-zA-Z0-9.+_-]{0,127}$/', $pkg)) {
@@ -49,10 +51,7 @@ SH;
             }
         }
 
-        $hostKey = $this->scanHostKey($server);
-        if ($server->host_key_check_mode === 'strict' && filled($server->ssh_host_key_fingerprint) && $server->ssh_host_key_fingerprint !== $hostKey['fingerprint']) {
-            throw new KubernetesException(ErrorCode::Conflict, 'SSH host key mismatch detected before patching.');
-        }
+        $hostKey = $this->resolveTrustedHostKey($server, requireExistingPin: $server->host_key_check_mode === 'strict');
 
         $pkgArgs = implode(' ', array_map('escapeshellarg', $packages));
         $sudo = $server->user === 'root' ? '' : 'sudo -n ';
@@ -100,14 +99,48 @@ SH;
     }
 
     /** @return array{fingerprint: string, line: string} */
-    private function scanHostKey(KubernetesServer $server): array
+    private function resolveTrustedHostKey(KubernetesServer $server, bool $requireExistingPin): array
+    {
+        $pinned = trim((string) ($server->ssh_host_key_fingerprint ?? ''));
+        if ($requireExistingPin && $pinned === '') {
+            throw new KubernetesException(ErrorCode::Refused, 'Server has no trusted SSH host key fingerprint; validate or trust its host key before patching.');
+        }
+
+        $scanned = $this->scanHostKeys($server);
+
+        if ($server->host_key_check_mode !== 'disabled' && $pinned !== '') {
+            foreach ($scanned as $key) {
+                if ($key['fingerprint'] === $pinned) {
+                    return $key;
+                }
+            }
+
+            throw new KubernetesException(ErrorCode::Conflict, 'SSH host key mismatch detected; reset or trust the new host key before connecting.');
+        }
+
+        foreach (['ssh-ed25519', 'ecdsa-sha2-nistp256', 'ssh-rsa'] as $preferred) {
+            foreach ($scanned as $key) {
+                if ($key['type'] === $preferred) {
+                    return $key;
+                }
+            }
+        }
+
+        return $scanned[0];
+    }
+
+    /** @return list<array{type: string, fingerprint: string, line: string}> */
+    private function scanHostKeys(KubernetesServer $server): array
     {
         $scan = Process::timeout(15)->run([
             'ssh-keyscan',
+            '-t',
+            'ed25519,ecdsa,rsa',
             '-p',
             (string) $server->port,
             '-T',
             '10',
+            '--',
             (string) $server->ip,
         ]);
 
@@ -120,13 +153,21 @@ SH;
             throw new KubernetesException(ErrorCode::Unreachable, "Unable to retrieve SSH host key from {$server->ip}:{$server->port}.");
         }
 
-        $keyLine = $lines[0];
-        $fpProc = Process::timeout(10)->input($keyLine."\n")->run(['ssh-keygen', '-lf', '-']);
-        if (! $fpProc->successful() || ! preg_match('/(SHA256:[A-Za-z0-9+\/=]+)/', $fpProc->output(), $match)) {
+        $keys = [];
+        foreach ($lines as $keyLine) {
+            $parts = preg_split('/\s+/', $keyLine);
+            $keyType = (string) ($parts[1] ?? '');
+            $fpProc = Process::timeout(10)->input($keyLine."\n")->run(['ssh-keygen', '-lf', '-']);
+            if ($fpProc->successful() && preg_match('/(SHA256:[A-Za-z0-9+\/=]+)/', $fpProc->output(), $match)) {
+                $keys[] = ['type' => $keyType, 'fingerprint' => $match[1], 'line' => $keyLine];
+            }
+        }
+
+        if ($keys === []) {
             throw new KubernetesException(ErrorCode::Unreachable, "Unable to compute SSH host key fingerprint for {$server->ip}:{$server->port}.");
         }
 
-        return ['fingerprint' => $match[1], 'line' => $keyLine];
+        return $keys;
     }
 
     private function runSsh(KubernetesServer $server, PrivateKey $privateKey, string $knownHostLine, string $script, int $timeout): string
@@ -154,8 +195,8 @@ SH;
                     '-o', 'ConnectTimeout=15',
                     '-o', "StrictHostKeyChecking={$strict}",
                     '-o', "UserKnownHostsFile={$hostsPath}",
-                    "{$server->user}@{$server->ip}",
                     '--',
+                    "{$server->user}@{$server->ip}",
                     'sh', '-s',
                 ]);
 

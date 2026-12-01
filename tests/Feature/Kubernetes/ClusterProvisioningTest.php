@@ -127,7 +127,7 @@ it('offers Kubernetes onboarding choices and provisions a K3s cluster via CloudS
     expect($provisioned['servers'][0]['ip'])->toBe('203.0.113.11');
     expect($provisioned['cloud_init'])->toContain('--cluster-init');
     expect($provisioned['cloud_init'])->toContain('cilium install');
-    expect($provisioned['cloud_init'])->toContain('ufw allow 6443/tcp');
+    expect($provisioned['cloud_init'])->toContain(base64_encode('ufw allow 6443/tcp'));
     expect($provisioned['cloud_init'])->not->toContain('${K3S_JOIN_TOKEN}');
     expect($provisioned['additional_control_plane_cloud_init'])->not->toContain('--cluster-init');
     expect($provisioned['additional_control_plane_cloud_init'])->toContain('--server');

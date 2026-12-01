@@ -37,6 +37,9 @@ final class GithubRunnerService
         if (KubernetesAccess::isProtected($cluster, $namespace)) {
             throw new KubernetesException(ErrorCode::Forbidden, "Cannot launch GitHub runners in protected namespace '{$namespace}'.");
         }
+        if ($namespace !== self::DEFAULT_NAMESPACE && ! str_starts_with($namespace, self::DEFAULT_NAMESPACE.'-')) {
+            throw new KubernetesException(ErrorCode::Refused, 'GitHub runners must use the dedicated coolify-runners namespace or a coolify-runners-* namespace.');
+        }
 
         $labels = is_array($attributes['labels'] ?? null) ? array_values(array_map('strval', $attributes['labels'])) : ['self-hosted', 'kubernetes', 'ephemeral'];
         $jobName = 'coolify-runner-'.Str::lower(Str::random(10));
@@ -101,9 +104,13 @@ final class GithubRunnerService
                             ],
                             'containers' => [[
                                 'name' => 'runner',
-                                'image' => (string) ($attributes['image'] ?? self::DEFAULT_IMAGE),
+                                'image' => self::DEFAULT_IMAGE,
                                 'command' => ['/bin/sh', '-ec'],
                                 'args' => ['./config.sh --url "$REPO_URL" --token "$RUNNER_TOKEN" --labels "$LABELS" --name "$RUNNER_NAME" --ephemeral --unattended --replace && exec ./run.sh'],
+                                'resources' => [
+                                    'requests' => ['cpu' => '250m', 'memory' => '512Mi'],
+                                    'limits' => ['cpu' => '2', 'memory' => '4Gi'],
+                                ],
                                 'env' => [
                                     ['name' => 'EPHEMERAL', 'value' => 'true'],
                                     ['name' => 'RUNNER_NAME', 'value' => $jobName],

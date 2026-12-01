@@ -25,7 +25,7 @@ final class ExternalSecretRenderer
         }
 
         $targetSecret = match (true) {
-            $target instanceof KubernetesDatabase => (new DatabaseRenderer($target))->secretName(),
+            $target instanceof KubernetesDatabase => $target->object_name.'-external-secrets',
             $target instanceof KubernetesWorkload => $target->object_name.'-external-secrets',
             $target instanceof KubernetesStack => 'coolify-stack-'.substr(str_replace('-', '', $target->uuid), 0, 10).'-external-secrets',
         };

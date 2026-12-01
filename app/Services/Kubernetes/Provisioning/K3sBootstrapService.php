@@ -6,10 +6,12 @@ use App\Models\CloudInitScript;
 use App\Models\CloudProviderToken;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesServer;
+use App\Models\PrivateKey;
 use App\Models\Team;
 use App\Services\Kubernetes\Data\Credential;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -57,6 +59,17 @@ final class K3sBootstrapService
             }
         }
 
+        $privateKey = null;
+        if (filled($spec['private_key_uuid'] ?? null) || filled($spec['private_key_id'] ?? null)) {
+            $pkQuery = PrivateKey::query()->where('team_id', $team->id);
+            $privateKey = filled($spec['private_key_uuid'] ?? null)
+                ? $pkQuery->where('uuid', $spec['private_key_uuid'])->first()
+                : $pkQuery->where('id', (int) $spec['private_key_id'])->first();
+            if (! $privateKey instanceof PrivateKey) {
+                throw new KubernetesException(ErrorCode::Forbidden, 'Private key does not belong to this team.');
+            }
+        }
+
         $clusterName = trim((string) ($spec['name'] ?? 'k3s-cluster'));
         if ($clusterName === '' || strlen($clusterName) > 63 || ! preg_match('/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/', $clusterName)) {
             throw new KubernetesException(ErrorCode::Invalid, 'Cluster name must be 1-63 safe alphanumeric characters.');
@@ -72,6 +85,11 @@ final class K3sBootstrapService
             throw new KubernetesException(ErrorCode::Invalid, 'CNI must be flannel, cilium, or calico.');
         }
 
+        $customEndpointHost = filled($spec['endpoint_host'] ?? null) ? trim((string) $spec['endpoint_host']) : null;
+        if ($customEndpointHost !== null && (str_starts_with($customEndpointHost, '-') || (! filter_var($customEndpointHost, FILTER_VALIDATE_IP) && ! preg_match('/^[a-zA-Z0-9.-]{1,253}$/', $customEndpointHost)))) {
+            throw new KubernetesException(ErrorCode::Invalid, 'Invalid endpoint host.');
+        }
+
         $controlPlanes = max(1, min(5, (int) ($spec['control_plane_count'] ?? 1)));
         $workers = max(0, min(20, (int) ($spec['worker_count'] ?? 2)));
         $region = trim((string) ($spec['region'] ?? 'fsn1')) ?: 'fsn1';
@@ -80,7 +98,7 @@ final class K3sBootstrapService
         $sshKeys = is_array($spec['ssh_keys'] ?? null) ? array_values($spec['ssh_keys']) : [];
 
         $joinToken = Str::random(40);
-        $firstCpCloudInit = self::firstControlPlaneCloudInit($k3sVersion, $joinToken, $cni, $customInit);
+        $firstCpCloudInit = self::firstControlPlaneCloudInit($k3sVersion, $joinToken, $cni, $customEndpointHost, $customInit);
 
         $provisioner = app(CloudServerProvisioner::class);
         $provisioned = [];
@@ -96,13 +114,11 @@ final class K3sBootstrapService
             ]);
             $provisioned[] = ['role' => $workers === 0 ? 'control-plane-worker' : 'control-plane', 'name' => "{$clusterName}-cp-1", 'id' => $firstCp['id'], 'ip' => $firstCp['ip']];
 
-            $endpointHost = filled($spec['endpoint_host'] ?? null) ? trim((string) $spec['endpoint_host']) : $firstCp['ip'];
-            if (! filter_var($endpointHost, FILTER_VALIDATE_IP) && ! preg_match('/^[a-zA-Z0-9.-]{1,253}$/', $endpointHost)) {
-                throw new KubernetesException(ErrorCode::Invalid, 'Invalid endpoint host.');
-            }
-            $endpoint = "https://{$endpointHost}:6443";
+            $endpointHost = $customEndpointHost ?? $firstCp['ip'];
+            $formattedHost = filter_var($endpointHost, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? "[{$endpointHost}]" : $endpointHost;
+            $endpoint = "https://{$formattedHost}:6443";
 
-            $additionalCpCloudInit = self::additionalControlPlaneCloudInit($k3sVersion, $endpoint, $joinToken, $cni, $customInit);
+            $additionalCpCloudInit = self::additionalControlPlaneCloudInit($k3sVersion, $endpoint, $joinToken, $cni, $customEndpointHost, $customInit);
             $workerCloudInit = self::workerCloudInit($k3sVersion, $endpoint, $joinToken);
 
             for ($i = 2; $i <= $controlPlanes; $i++) {
@@ -128,6 +144,48 @@ final class K3sBootstrapService
                 ]);
                 $provisioned[] = ['role' => 'worker', 'name' => "{$clusterName}-worker-{$i}", 'id' => $worker['id'], 'ip' => $worker['ip']];
             }
+
+            [$cluster, $servers] = DB::transaction(function () use ($team, $clusterName, $endpoint, $k3sVersion, $token, $customInit, $cni, $region, $serverType, $osImage, $provisioned, $privateKey): array {
+                $cluster = KubernetesCluster::make([
+                    'uuid' => (string) Str::uuid(),
+                    'team_id' => $team->id,
+                    'name' => $clusterName,
+                    'endpoint' => $endpoint,
+                    'version' => $k3sVersion,
+                    'platform' => 'k3s',
+                    'is_connected' => false,
+                ]);
+                $cluster->setCredential(new Credential($endpoint));
+                $cluster->forceFill([
+                    'provisioning_config' => [
+                        'provider' => $token->provider,
+                        'cloud_provider_token_uuid' => $token->uuid,
+                        'cloud_init_script_uuid' => $customInit?->uuid,
+                        'k3s_version' => $k3sVersion,
+                        'cni' => $cni,
+                        'region' => $region,
+                        'server_type' => $serverType,
+                        'image' => $osImage,
+                        'join_token_issued_at' => now()->toIso8601String(),
+                        'awaiting_kubeconfig_attach' => true,
+                    ],
+                ])->save();
+
+                $servers = [];
+                foreach ($provisioned as $item) {
+                    $servers[] = ClusterServerService::attach($cluster, [
+                        'name' => $item['name'],
+                        'ip' => $item['ip'],
+                        'role' => $item['role'],
+                        'node_name' => $item['name'],
+                        'provider' => $token->provider,
+                        'provider_server_id' => $item['id'],
+                        'private_key_id' => $privateKey?->id,
+                    ]);
+                }
+
+                return [$cluster->refresh(), $servers];
+            });
         } catch (Throwable $e) {
             foreach ($provisioned as $created) {
                 $provisioner->deleteServer($token, $created['id']);
@@ -135,45 +193,8 @@ final class K3sBootstrapService
             throw $e;
         }
 
-        $cluster = KubernetesCluster::make([
-            'uuid' => (string) Str::uuid(),
-            'team_id' => $team->id,
-            'name' => $clusterName,
-            'endpoint' => $endpoint,
-            'version' => $k3sVersion,
-            'platform' => 'k3s',
-            'is_connected' => false,
-        ]);
-        $cluster->setCredential(new Credential($endpoint));
-        $cluster->forceFill([
-            'provisioning_config' => [
-                'provider' => $token->provider,
-                'cloud_provider_token_uuid' => $token->uuid,
-                'cloud_init_script_uuid' => $customInit?->uuid,
-                'k3s_version' => $k3sVersion,
-                'cni' => $cni,
-                'region' => $region,
-                'server_type' => $serverType,
-                'image' => $osImage,
-                'join_token_issued_at' => now()->toIso8601String(),
-                'awaiting_kubeconfig_attach' => true,
-            ],
-        ])->save();
-
-        $servers = [];
-        foreach ($provisioned as $item) {
-            $servers[] = ClusterServerService::attach($cluster, [
-                'name' => $item['name'],
-                'ip' => $item['ip'],
-                'role' => $item['role'],
-                'node_name' => $item['name'],
-                'provider' => $token->provider,
-                'provider_server_id' => $item['id'],
-            ]);
-        }
-
         return [
-            'cluster' => $cluster->refresh(),
+            'cluster' => $cluster,
             'servers' => $servers,
             'cloud_init' => $firstCpCloudInit,
             'additional_control_plane_cloud_init' => $additionalCpCloudInit,
@@ -181,46 +202,38 @@ final class K3sBootstrapService
         ];
     }
 
-    private static function firstControlPlaneCloudInit(string $k3sVersion, string $joinToken, string $cni, ?CloudInitScript $customInit): string
+    private static function firstControlPlaneCloudInit(string $k3sVersion, string $joinToken, string $cni, ?string $tlsSan, ?CloudInitScript $customInit): string
     {
         $cniFlags = $cni === 'flannel' ? '' : ' --flannel-backend=none --disable-network-policy';
+        $sanFlag = $tlsSan !== null ? ' --tls-san '.escapeshellarg($tlsSan) : '';
         $safeVer = escapeshellarg($k3sVersion);
         $safeToken = escapeshellarg($joinToken);
-        $lines = [
-            '#cloud-config',
-            'package_update: true',
-            'runcmd:',
-            "  - curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION={$safeVer} K3S_TOKEN={$safeToken} sh -s - server --cluster-init{$cniFlags}",
+        $runcmd = [
+            "curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION={$safeVer} K3S_TOKEN={$safeToken} sh -s - server --cluster-init{$sanFlag}{$cniFlags}",
         ];
 
         if ($cni === 'calico') {
-            $lines[] = '  - KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl apply -f '.escapeshellarg(self::CALICO_MANIFEST_URL);
+            $runcmd[] = 'KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl apply -f '.escapeshellarg(self::CALICO_MANIFEST_URL);
         } elseif ($cni === 'cilium') {
             $tarballUrl = escapeshellarg('https://github.com/cilium/cilium-cli/releases/download/'.self::CILIUM_CLI_VERSION.'/cilium-linux-amd64.tar.gz');
-            $lines[] = "  - curl -L --fail --remote-name-all {$tarballUrl} && tar xzvfC cilium-linux-amd64.tar.gz /usr/local/bin && rm -f cilium-linux-amd64.tar.gz";
-            $lines[] = '  - KUBECONFIG=/etc/rancher/k3s/k3s.yaml cilium install';
+            $runcmd[] = "curl -L --fail --remote-name-all {$tarballUrl} && tar xzvfC cilium-linux-amd64.tar.gz /usr/local/bin && rm -f cilium-linux-amd64.tar.gz";
+            $runcmd[] = 'KUBECONFIG=/etc/rancher/k3s/k3s.yaml cilium install';
         }
 
-        $script = implode("\n", $lines)."\n";
-        if ($customInit !== null && filled($customInit->script)) {
-            $script .= "\n# Custom cloud-init script: {$customInit->name}\n{$customInit->script}\n";
-        }
-
-        return $script;
+        return self::renderCloudConfig($runcmd, $customInit);
     }
 
-    private static function additionalControlPlaneCloudInit(string $k3sVersion, string $endpoint, string $joinToken, string $cni, ?CloudInitScript $customInit): string
+    private static function additionalControlPlaneCloudInit(string $k3sVersion, string $endpoint, string $joinToken, string $cni, ?string $tlsSan, ?CloudInitScript $customInit): string
     {
         $cniFlags = $cni === 'flannel' ? '' : ' --flannel-backend=none --disable-network-policy';
+        $sanFlag = $tlsSan !== null ? ' --tls-san '.escapeshellarg($tlsSan) : '';
         $safeVer = escapeshellarg($k3sVersion);
         $safeEndpoint = escapeshellarg($endpoint);
         $safeToken = escapeshellarg($joinToken);
-        $script = "#cloud-config\npackage_update: true\nruncmd:\n  - curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION={$safeVer} K3S_TOKEN={$safeToken} sh -s - server --server {$safeEndpoint}{$cniFlags}\n";
-        if ($customInit !== null && filled($customInit->script)) {
-            $script .= "\n# Custom cloud-init script: {$customInit->name}\n{$customInit->script}\n";
-        }
 
-        return $script;
+        return self::renderCloudConfig([
+            "curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION={$safeVer} K3S_TOKEN={$safeToken} sh -s - server --server {$safeEndpoint}{$sanFlag}{$cniFlags}",
+        ], $customInit);
     }
 
     private static function workerCloudInit(string $k3sVersion, string $endpoint, string $joinToken): string
@@ -229,6 +242,29 @@ final class K3sBootstrapService
         $safeEndpoint = escapeshellarg($endpoint);
         $safeToken = escapeshellarg($joinToken);
 
-        return "#cloud-config\npackage_update: true\nruncmd:\n  - curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION={$safeVer} K3S_URL={$safeEndpoint} K3S_TOKEN={$safeToken} sh -s - agent\n";
+        return self::renderCloudConfig([
+            "curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION={$safeVer} K3S_URL={$safeEndpoint} K3S_TOKEN={$safeToken} sh -s - agent",
+        ]);
+    }
+
+    /** @param list<string> $runcmd */
+    private static function renderCloudConfig(array $runcmd, ?CloudInitScript $customInit = null): string
+    {
+        $lines = ['#cloud-config', 'package_update: true'];
+        if ($customInit !== null && filled($customInit->script)) {
+            $encoded = base64_encode((string) $customInit->script);
+            $lines[] = 'write_files:';
+            $lines[] = '  - path: /usr/local/sbin/coolify-custom-init.sh';
+            $lines[] = '    permissions: "0700"';
+            $lines[] = '    encoding: b64';
+            $lines[] = "    content: {$encoded}";
+            $runcmd[] = '/usr/local/sbin/coolify-custom-init.sh';
+        }
+        $lines[] = 'runcmd:';
+        foreach ($runcmd as $cmd) {
+            $lines[] = '  - '.json_encode($cmd, JSON_UNESCAPED_SLASHES);
+        }
+
+        return implode("\n", $lines)."\n";
     }
 }

@@ -31,6 +31,10 @@ final class LogCollectorService
         $enabled = (bool) ($config['enabled'] ?? true);
         $destination = trim((string) ($config['destination'] ?? 'axiom'));
         $endpoint = trim((string) ($config['endpoint'] ?? ''));
+        $dataset = filled($config['dataset'] ?? null) ? trim((string) $config['dataset']) : null;
+        if ($dataset !== null && ! preg_match('/^[A-Za-z0-9._-]{1,128}$/', $dataset)) {
+            throw new KubernetesException(ErrorCode::Invalid, 'Log drain dataset name must contain only safe identifier characters.');
+        }
 
         if ($enabled) {
             if ($endpoint === '' || preg_match('/[\r\n\0"\'{}]/', $endpoint) || (! filter_var($endpoint, FILTER_VALIDATE_URL) && ! preg_match('/^[a-zA-Z0-9.-]+(:[0-9]{1,5})?$/', $endpoint))) {
@@ -50,7 +54,7 @@ final class LogCollectorService
             'collector' => $collector,
             'destination' => $destination,
             'endpoint' => $endpoint,
-            'dataset' => $config['dataset'] ?? null,
+            'dataset' => $dataset,
         ];
 
         if (! $enabled) {
@@ -62,14 +66,15 @@ final class LogCollectorService
             return $cfg['log_drain'];
         }
 
+        $hasApiKey = filled($config['api_key'] ?? null);
         $image = $collector === 'alloy' ? self::ALLOY_IMAGE : self::FLUENT_BIT_IMAGE;
         $configKey = $collector === 'alloy' ? 'config.alloy' : 'fluent-bit.conf';
         $args = $collector === 'alloy'
-            ? ['run', '/etc/collector/config.alloy']
+            ? ['run', '--storage.path=/var/lib/alloy', '/etc/collector/config.alloy']
             : ['-c', '/etc/collector/fluent-bit.conf'];
         $configBody = $collector === 'alloy'
-            ? "local.file_match \"pods\" {\n  path_targets = [{\"__path__\" = \"/var/log/pods/*/*/*.log\"}]\n}\nloki.source.file \"pods\" {\n  targets    = local.file_match.pods.targets\n  forward_to = [loki.write.coolify.receiver]\n}\nloki.write \"coolify\" {\n  endpoint {\n    url = \"{$endpoint}\"\n  }\n}\n"
-            : "[INPUT]\n    Name tail\n    Path /var/log/containers/*.log\n    Tag kube.*\n\n[OUTPUT]\n    Name http\n    Match *\n    Host {$endpoint}\n";
+            ? self::alloyConfig($endpoint, $destination, $dataset, $hasApiKey)
+            : self::fluentBitConfig($endpoint, $destination, $dataset, $hasApiKey);
 
         $manifests = [
             [
@@ -113,6 +118,8 @@ final class LogCollectorService
                                     ['name' => 'config', 'mountPath' => '/etc/collector', 'readOnly' => true],
                                     ['name' => 'varlogpods', 'mountPath' => '/var/log/pods', 'readOnly' => true],
                                     ['name' => 'varlogcontainers', 'mountPath' => '/var/log/containers', 'readOnly' => true],
+                                    ['name' => 'state', 'mountPath' => '/var/lib/alloy'],
+                                    ['name' => 'tmp', 'mountPath' => '/tmp'],
                                 ],
                                 'securityContext' => ['allowPrivilegeEscalation' => false, 'readOnlyRootFilesystem' => true, 'capabilities' => ['drop' => ['ALL']]],
                             ]],
@@ -120,6 +127,8 @@ final class LogCollectorService
                                 ['name' => 'config', 'configMap' => ['name' => self::COLLECTOR_NAME.'-config']],
                                 ['name' => 'varlogpods', 'hostPath' => ['path' => '/var/log/pods']],
                                 ['name' => 'varlogcontainers', 'hostPath' => ['path' => '/var/log/containers']],
+                                ['name' => 'state', 'emptyDir' => (object) []],
+                                ['name' => 'tmp', 'emptyDir' => (object) []],
                             ],
                         ],
                     ],
@@ -131,5 +140,32 @@ final class LogCollectorService
         $cluster->forceFill(['observability_config' => $cfg])->save();
 
         return $cfg['log_drain'];
+    }
+
+    private static function alloyConfig(string $endpoint, string $destination, ?string $dataset, bool $hasApiKey): string
+    {
+        $url = str_contains($endpoint, '://') ? $endpoint : "https://{$endpoint}";
+        if ($destination === 'axiom' && $dataset !== null && ! str_contains($url, '/datasets/')) {
+            $url = rtrim($url, '/')."/v1/datasets/{$dataset}/ingest";
+        }
+        $authLine = $hasApiKey ? "\n    bearer_token = sys.env(\"LOG_DRAIN_API_KEY\")" : '';
+
+        return "local.file_match \"pods\" {\n  path_targets = [{\"__path__\" = \"/var/log/pods/*/*/*.log\"}]\n}\nloki.source.file \"pods\" {\n  targets    = local.file_match.pods.targets\n  forward_to = [loki.write.coolify.receiver]\n}\nloki.write \"coolify\" {\n  endpoint {\n    url = \"{$url}\"{$authLine}\n  }\n}\n";
+    }
+
+    private static function fluentBitConfig(string $endpoint, string $destination, ?string $dataset, bool $hasApiKey): string
+    {
+        $parsed = parse_url(str_contains($endpoint, '://') ? $endpoint : "https://{$endpoint}");
+        $scheme = strtolower((string) ($parsed['scheme'] ?? 'https'));
+        $host = (string) ($parsed['host'] ?? $endpoint);
+        $port = (int) ($parsed['port'] ?? ($scheme === 'https' ? 443 : 80));
+        $uri = (string) ($parsed['path'] ?? '/');
+        if ($destination === 'axiom' && $dataset !== null && $uri === '/') {
+            $uri = "/v1/datasets/{$dataset}/ingest";
+        }
+        $tls = $scheme === 'https' ? 'On' : 'Off';
+        $auth = $hasApiKey ? "\n    Header Authorization Bearer \${LOG_DRAIN_API_KEY}" : '';
+
+        return "[INPUT]\n    Name tail\n    Path /var/log/containers/*.log\n    Tag kube.*\n\n[OUTPUT]\n    Name http\n    Match *\n    Host {$host}\n    Port {$port}\n    URI {$uri}\n    TLS {$tls}\n    Format json_lines{$auth}\n";
     }
 }

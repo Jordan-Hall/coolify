@@ -22,8 +22,16 @@ final class ClusterLayerService
             throw new KubernetesException(ErrorCode::Invalid, 'Unknown cluster layer: '.$layer);
         }
 
+        $existing = KubernetesClusterLayer::query()
+            ->where('kubernetes_cluster_id', $cluster->id)
+            ->where('layer', $layer)
+            ->first();
+        $previousNamespace = is_array($existing?->config) ? ($existing->config['namespace'] ?? null) : null;
+
         if (in_array($layer, ['firewall', 'pressure_policy'], true)) {
-            $ns = trim((string) ($config['namespace'] ?? 'default'));
+            $ns = filled($config['namespace'] ?? null)
+                ? trim((string) $config['namespace'])
+                : (is_string($previousNamespace) && $previousNamespace !== '' ? $previousNamespace : 'default');
             if (! preg_match('/^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/', $ns)) {
                 throw new KubernetesException(ErrorCode::Invalid, "Invalid layer namespace: {$ns}");
             }
@@ -47,6 +55,15 @@ final class ClusterLayerService
                 if ($port < 1 || $port > 65535) {
                     throw new KubernetesException(ErrorCode::Invalid, "Invalid firewall port: {$port}");
                 }
+            }
+        }
+
+        if ($existing instanceof KubernetesClusterLayer && is_string($previousNamespace) && $previousNamespace !== '' && ($config['namespace'] ?? null) !== $previousNamespace) {
+            foreach (self::manifestsFor($existing) as $oldManifest) {
+                if (($oldManifest['kind'] ?? '') === 'Namespace') {
+                    continue;
+                }
+                ObjectDeleter::deleteIfPresent($cluster, ObjectRef::of($oldManifest));
             }
         }
 

@@ -42,10 +42,33 @@ final class SecurityScanService
         $syftJob = "coolify-syft-{$suffix}";
         $ns = $workload->namespace;
 
-        ObjectApplier::applyOrFail($workload->cluster, [
-            self::scanJob($grypeJob, $ns, self::GRYPE_IMAGE, [$pinnedRef, '-o', 'json'], $workload->uuid, 'grype'),
-            self::scanJob($syftJob, $ns, self::SYFT_IMAGE, [$pinnedRef, '-o', 'spdx-json'], $workload->uuid, 'syft'),
-        ]);
+        $manifests = [];
+        $pullSecretName = null;
+        $pullConfig = $workload->spec()->pullConfig;
+        if ($pullConfig !== null) {
+            $pullSecretName = "coolify-scan-pull-{$suffix}";
+            $manifests[] = [
+                'apiVersion' => 'v1',
+                'kind' => 'Secret',
+                'metadata' => [
+                    'name' => $pullSecretName,
+                    'namespace' => $ns,
+                    'labels' => [
+                        'coolify.io/workload' => $workload->uuid,
+                        'coolify.io/scanner' => 'registry-auth',
+                        'app.kubernetes.io/managed-by' => 'coolify',
+                    ],
+                ],
+                'type' => 'kubernetes.io/dockerconfigjson',
+                'immutable' => true,
+                'data' => ['.dockerconfigjson' => base64_encode($pullConfig)],
+            ];
+        }
+
+        $manifests[] = self::scanJob($grypeJob, $ns, self::GRYPE_IMAGE, [$pinnedRef, '-o', 'json'], $workload->uuid, 'grype', $pullSecretName);
+        $manifests[] = self::scanJob($syftJob, $ns, self::SYFT_IMAGE, [$pinnedRef, '-o', 'spdx-json'], $workload->uuid, 'syft', $pullSecretName);
+
+        ObjectApplier::applyOrFail($workload->cluster, $manifests);
 
         $cluster = $workload->cluster()->firstOrFail();
         $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
@@ -74,10 +97,6 @@ final class SecurityScanService
 
     public static function reconcileScan(KubernetesImageScan $scan): KubernetesImageScan
     {
-        if ($scan->status !== 'running') {
-            return $scan;
-        }
-
         $workload = $scan->workload()->first();
         $cluster = $scan->cluster()->first();
         if (! $workload instanceof KubernetesWorkload || ! $cluster instanceof KubernetesCluster) {
@@ -85,6 +104,20 @@ final class SecurityScanService
         }
 
         $gateway = app(KubernetesGateway::class);
+
+        if ($scan->status !== 'running') {
+            if ($scan->sbom === null && filled($scan->syft_job_name)) {
+                $sbom = self::readSyftSbom($gateway, $cluster, $workload, (string) $scan->syft_job_name);
+                if ($sbom !== null) {
+                    $scan->update(['sbom' => $sbom]);
+
+                    return $scan->refresh();
+                }
+            }
+
+            return $scan;
+        }
+
         $grypeState = self::jobState($gateway, $cluster, $workload->namespace, (string) $scan->grype_job_name);
         if ($grypeState['state'] === 'running') {
             return $scan;
@@ -96,7 +129,7 @@ final class SecurityScanService
             return $scan->refresh();
         }
 
-        $grypeRaw = self::readJobLogs($gateway, $cluster, $workload->namespace, (string) $scan->grype_job_name, $grypeState['uid'], 'grype', (int) $workload->team_id);
+        $grypeRaw = self::readJobLogs($gateway, $cluster, $workload->namespace, $grypeState['uid'], 'grype', (int) $workload->team_id);
         $parsedGrype = $grypeRaw !== null ? json_decode($grypeRaw, true) : null;
         if (! is_array($parsedGrype) || ! isset($parsedGrype['matches']) || ! is_array($parsedGrype['matches'])) {
             $scan->update(['status' => 'failed', 'scanned_at' => now()]);
@@ -108,16 +141,16 @@ final class SecurityScanService
         $policy = is_array($cfg['image_scanning'] ?? null) ? $cfg['image_scanning'] : [];
         $ignored = array_values(array_unique(array_map('strval', $policy['ignored_cves'] ?? [])));
 
-        $vulns = [];
+        $allVulns = [];
         foreach ($parsedGrype['matches'] as $match) {
             if (! is_array($match)) {
                 continue;
             }
             $id = (string) ($match['vulnerability']['id'] ?? '');
-            if ($id === '' || in_array($id, $ignored, true)) {
+            if ($id === '') {
                 continue;
             }
-            $vulns[] = [
+            $allVulns[] = [
                 'id' => $id,
                 'severity' => strtolower((string) ($match['vulnerability']['severity'] ?? 'low')),
                 'package' => (string) ($match['artifact']['name'] ?? ''),
@@ -126,26 +159,10 @@ final class SecurityScanService
             ];
         }
 
-        $counts = ['critical' => 0, 'high' => 0, 'medium' => 0, 'low' => 0];
-        foreach ($vulns as $v) {
-            $sev = $v['severity'];
-            if (isset($counts[$sev])) {
-                $counts[$sev]++;
-            }
-        }
-
-        $sbom = null;
-        if (filled($scan->syft_job_name)) {
-            $syftState = self::jobState($gateway, $cluster, $workload->namespace, (string) $scan->syft_job_name);
-            if ($syftState['state'] === 'complete') {
-                $syftRaw = self::readJobLogs($gateway, $cluster, $workload->namespace, (string) $scan->syft_job_name, $syftState['uid'], 'syft', (int) $workload->team_id);
-                $decodedSbom = $syftRaw !== null ? json_decode($syftRaw, true) : null;
-                if (is_array($decodedSbom) && isset($decodedSbom['spdxVersion'])) {
-                    $sbom = $decodedSbom;
-                }
-            }
-        }
-
+        $counts = self::countActiveVulnerabilities($allVulns, $ignored);
+        $sbom = filled($scan->syft_job_name)
+            ? self::readSyftSbom($gateway, $cluster, $workload, (string) $scan->syft_job_name)
+            : null;
         $gateBlocked = self::isBlockedByPolicy($counts, $policy);
 
         $scan->update([
@@ -154,7 +171,7 @@ final class SecurityScanService
             'high_count' => $counts['high'],
             'medium_count' => $counts['medium'],
             'low_count' => $counts['low'],
-            'vulnerabilities' => $vulns,
+            'vulnerabilities' => $allVulns,
             'sbom' => $sbom,
             'ignored_cves' => $ignored,
             'scanned_at' => now(),
@@ -224,8 +241,23 @@ final class SecurityScanService
             throw new KubernetesException(ErrorCode::Refused, "Deployment blocked by image security gate: digest {$digest} has no passing vulnerability scan.");
         }
 
-        if ($latest->status !== 'passed') {
+        if (! in_array($latest->status, ['passed', 'blocked'], true)) {
             throw new KubernetesException(ErrorCode::Refused, "Deployment blocked by image security gate for digest {$digest} (scan status: {$latest->status}).");
+        }
+
+        $ignored = array_values(array_unique(array_map('strval', $policy['ignored_cves'] ?? [])));
+        $vulns = is_array($latest->vulnerabilities) ? $latest->vulnerabilities : [];
+        $counts = $vulns !== []
+            ? self::countActiveVulnerabilities($vulns, $ignored)
+            : [
+                'critical' => (int) $latest->critical_count,
+                'high' => (int) $latest->high_count,
+                'medium' => (int) $latest->medium_count,
+                'low' => (int) $latest->low_count,
+            ];
+
+        if ($latest->status === 'blocked' || self::isBlockedByPolicy($counts, $policy)) {
+            throw new KubernetesException(ErrorCode::Refused, "Deployment blocked by image security gate for digest {$digest} (critical: {$counts['critical']}, high: {$counts['high']}).");
         }
     }
 
@@ -234,6 +266,44 @@ final class SecurityScanService
         $withoutDigest = explode('@', trim($image), 2)[0];
 
         return preg_replace('/:[^\/:@]+$/', '', $withoutDigest) ?: $withoutDigest;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $vulns
+     * @param  list<string>  $ignored
+     * @return array{critical: int, high: int, medium: int, low: int}
+     */
+    private static function countActiveVulnerabilities(array $vulns, array $ignored): array
+    {
+        $counts = ['critical' => 0, 'high' => 0, 'medium' => 0, 'low' => 0];
+        foreach ($vulns as $v) {
+            if (! is_array($v)) {
+                continue;
+            }
+            $id = (string) ($v['id'] ?? '');
+            if ($id !== '' && in_array($id, $ignored, true)) {
+                continue;
+            }
+            $sev = strtolower((string) ($v['severity'] ?? 'low'));
+            if (isset($counts[$sev])) {
+                $counts[$sev]++;
+            }
+        }
+
+        return $counts;
+    }
+
+    /** @return ?array<string, mixed> */
+    private static function readSyftSbom(KubernetesGateway $gateway, KubernetesCluster $cluster, KubernetesWorkload $workload, string $syftJobName): ?array
+    {
+        $syftState = self::jobState($gateway, $cluster, $workload->namespace, $syftJobName);
+        if ($syftState['state'] !== 'complete') {
+            return null;
+        }
+        $syftRaw = self::readJobLogs($gateway, $cluster, $workload->namespace, $syftState['uid'], 'syft', (int) $workload->team_id);
+        $decodedSbom = $syftRaw !== null ? json_decode($syftRaw, true) : null;
+
+        return is_array($decodedSbom) && isset($decodedSbom['spdxVersion']) ? $decodedSbom : null;
     }
 
     /** @return array{state: 'running'|'complete'|'failed', uid: ?string} */
@@ -276,18 +346,21 @@ final class SecurityScanService
         KubernetesGateway $gateway,
         KubernetesCluster $cluster,
         string $namespace,
-        string $jobName,
         ?string $jobUid,
         string $containerName,
         int $teamId,
     ): ?string {
-        $pod = self::findJobPod($cluster, $namespace, $jobName, $jobUid);
+        if ($jobUid === null || $jobUid === '') {
+            return null;
+        }
+
+        $pod = self::findJobPod($cluster, $namespace, $jobUid);
         if ($pod === null) {
             try {
                 ReconcileKubernetesInventory::run($cluster);
             } catch (KubernetesException) {
             }
-            $pod = self::findJobPod($cluster, $namespace, $jobName, $jobUid);
+            $pod = self::findJobPod($cluster, $namespace, $jobUid);
         }
         if ($pod === null) {
             return null;
@@ -302,26 +375,13 @@ final class SecurityScanService
         return implode("\n", array_map(fn (LogLine $line): string => $line->text, $page->lines));
     }
 
-    private static function findJobPod(KubernetesCluster $cluster, string $namespace, string $jobName, ?string $jobUid): ?KubernetesObject
+    private static function findJobPod(KubernetesCluster $cluster, string $namespace, string $jobUid): ?KubernetesObject
     {
-        if ($jobUid !== null && $jobUid !== '') {
-            $byOwner = KubernetesObject::query()
-                ->where('kubernetes_cluster_id', $cluster->id)
-                ->where('kind', 'Pod')
-                ->where('namespace', $namespace)
-                ->where('owner_uid', $jobUid)
-                ->latest('id')
-                ->first();
-            if ($byOwner instanceof KubernetesObject) {
-                return $byOwner;
-            }
-        }
-
         return KubernetesObject::query()
             ->where('kubernetes_cluster_id', $cluster->id)
             ->where('kind', 'Pod')
             ->where('namespace', $namespace)
-            ->where('labels->coolify.io/scan-job', $jobName)
+            ->where('owner_uid', $jobUid)
             ->latest('id')
             ->first();
     }
@@ -341,8 +401,56 @@ final class SecurityScanService
 
     /** @param list<string> $args
      *  @return array<string, mixed> */
-    private static function scanJob(string $name, string $namespace, string $image, array $args, string $workloadUuid, string $scanner): array
+    private static function scanJob(string $name, string $namespace, string $image, array $args, string $workloadUuid, string $scanner, ?string $pullSecretName = null): array
     {
+        $env = [
+            ['name' => 'TMPDIR', 'value' => '/tmp'],
+            ['name' => 'GRYPE_DB_CACHE_DIR', 'value' => '/tmp/grype'],
+            ['name' => 'SYFT_CACHE_DIR', 'value' => '/tmp/syft'],
+        ];
+        $volumeMounts = [
+            ['name' => 'tmp', 'mountPath' => '/tmp'],
+        ];
+        $volumes = [
+            ['name' => 'tmp', 'emptyDir' => (object) []],
+        ];
+        $podSpec = [
+            'automountServiceAccountToken' => false,
+            'restartPolicy' => 'Never',
+            'securityContext' => [
+                'runAsNonRoot' => true,
+                'runAsUser' => 65532,
+                'seccompProfile' => ['type' => 'RuntimeDefault'],
+            ],
+        ];
+
+        if ($pullSecretName !== null) {
+            $podSpec['imagePullSecrets'] = [['name' => $pullSecretName]];
+            $env[] = ['name' => 'DOCKER_CONFIG', 'value' => '/docker'];
+            $volumeMounts[] = ['name' => 'docker-config', 'mountPath' => '/docker', 'readOnly' => true];
+            $volumes[] = [
+                'name' => 'docker-config',
+                'secret' => [
+                    'secretName' => $pullSecretName,
+                    'items' => [['key' => '.dockerconfigjson', 'path' => 'config.json']],
+                ],
+            ];
+        }
+
+        $podSpec['containers'] = [[
+            'name' => $scanner,
+            'image' => $image,
+            'args' => $args,
+            'env' => $env,
+            'volumeMounts' => $volumeMounts,
+            'securityContext' => [
+                'allowPrivilegeEscalation' => false,
+                'readOnlyRootFilesystem' => true,
+                'capabilities' => ['drop' => ['ALL']],
+            ],
+        ]];
+        $podSpec['volumes'] = $volumes;
+
         return [
             'apiVersion' => 'batch/v1',
             'kind' => 'Job',
@@ -368,36 +476,7 @@ final class SecurityScanService
                             'coolify.io/scan-job' => $name,
                         ],
                     ],
-                    'spec' => [
-                        'automountServiceAccountToken' => false,
-                        'restartPolicy' => 'Never',
-                        'securityContext' => [
-                            'runAsNonRoot' => true,
-                            'runAsUser' => 65532,
-                            'seccompProfile' => ['type' => 'RuntimeDefault'],
-                        ],
-                        'containers' => [[
-                            'name' => $scanner,
-                            'image' => $image,
-                            'args' => $args,
-                            'env' => [
-                                ['name' => 'TMPDIR', 'value' => '/tmp'],
-                                ['name' => 'GRYPE_DB_CACHE_DIR', 'value' => '/tmp/grype'],
-                                ['name' => 'SYFT_CACHE_DIR', 'value' => '/tmp/syft'],
-                            ],
-                            'volumeMounts' => [
-                                ['name' => 'tmp', 'mountPath' => '/tmp'],
-                            ],
-                            'securityContext' => [
-                                'allowPrivilegeEscalation' => false,
-                                'readOnlyRootFilesystem' => true,
-                                'capabilities' => ['drop' => ['ALL']],
-                            ],
-                        ]],
-                        'volumes' => [
-                            ['name' => 'tmp', 'emptyDir' => (object) []],
-                        ],
-                    ],
+                    'spec' => $podSpec,
                 ],
             ],
         ];

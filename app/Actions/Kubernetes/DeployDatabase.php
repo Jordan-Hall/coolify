@@ -124,10 +124,15 @@ final class DeployDatabase
         Gate::forUser($user)->authorize('view', $database);
         self::authorizeNamespace($database, $user, Ability::View);
 
-        // CloudNativePG counts its instances from 1 and names the container itself.
         [$podName, $container] = (new DatabaseRenderer($database))->usesOperator() ? [$database->object_name.'-1', 'postgres'] : [$database->object_name.'-0', $database->engine];
         try {
-            $page = app(KubernetesGateway::class)->logs($database->cluster, new Container($database->namespace, $podName, $container), $tail);
+            $gateway = app(KubernetesGateway::class);
+            $pod = $gateway->read($database->cluster, new ObjectRef('v1', 'Pod', $podName, $database->namespace));
+            $podUid = (string) ($pod['metadata']['uid'] ?? '');
+            if ($podUid === '') {
+                return [];
+            }
+            $page = $gateway->logs($database->cluster, new Container($database->namespace, $podName, $podUid, $container, (int) $database->team_id), $tail);
 
             return array_map(fn ($line): string => $line->text, $page->lines);
         } catch (KubernetesException $e) {

@@ -118,7 +118,7 @@ class KubernetesObservabilityController extends Controller
     {
         $workload = $this->findWorkload($uuid, 'view');
         $scans = KubernetesImageScan::query()->where('kubernetes_workload_id', $workload->id)->orderByDesc('id')->get();
-        $scans = $scans->map(fn (KubernetesImageScan $scan): KubernetesImageScan => $scan->status === 'running'
+        $scans = $scans->map(fn (KubernetesImageScan $scan): KubernetesImageScan => ($scan->status === 'running' || ($scan->sbom === null && filled($scan->syft_job_name)))
             ? SecurityScanService::reconcileScan($scan)
             : $scan);
 

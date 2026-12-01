@@ -52,7 +52,8 @@ final class ServerSecurityPatchService
                             'containers' => [[
                                 'name' => 'security-collector',
                                 'image' => self::KUBE_BENCH_IMAGE,
-                                'args' => ['run', '--json'],
+                                'command' => ['/bin/sh', '-ec'],
+                                'args' => ['while true; do kube-bench run --json || true; sleep 86400; done'],
                                 'volumeMounts' => [
                                     ['name' => 'etc-kubernetes', 'mountPath' => '/etc/kubernetes', 'readOnly' => true],
                                     ['name' => 'var-lib-kubelet', 'mountPath' => '/var/lib/kubelet', 'readOnly' => true],
@@ -117,6 +118,7 @@ final class ServerSecurityPatchService
     /** @param list<string> $packages */
     public static function patchOneDrainedServer(KubernetesServer $server, array $packages = []): KubernetesServer
     {
+        ClusterServerService::assertValidHostAndUser((string) $server->ip, (string) $server->user);
         foreach ($packages as $pkg) {
             if (! preg_match('/^[a-zA-Z0-9][a-zA-Z0-9.+_-]{0,127}$/', $pkg)) {
                 throw new KubernetesException(ErrorCode::Invalid, "Invalid package name '{$pkg}'.");
@@ -131,10 +133,11 @@ final class ServerSecurityPatchService
         $previousStatus = in_array($server->status, ['draining', 'patching'], true) ? 'validated' : ($server->status ?: 'validated');
 
         DB::transaction(function () use ($server): void {
+            KubernetesCluster::query()->whereKey($server->kubernetes_cluster_id)->lockForUpdate()->firstOrFail();
+
             $busy = KubernetesServer::query()
                 ->where('kubernetes_cluster_id', $server->kubernetes_cluster_id)
                 ->whereIn('status', ['draining', 'patching'])
-                ->lockForUpdate()
                 ->exists();
 
             if ($busy) {
@@ -148,7 +151,7 @@ final class ServerSecurityPatchService
         $gateway = app(KubernetesGateway::class);
         $nodeRef = new ObjectRef('v1', 'Node', $nodeName);
         $nodeUid = '';
-        $cordoned = false;
+        $cordonedByUs = false;
         $evictedPods = [];
 
         try {
@@ -158,13 +161,13 @@ final class ServerSecurityPatchService
                 throw new KubernetesException(ErrorCode::NotFound, "Kubernetes node {$nodeName} was not found in the cluster.");
             }
 
-            $gateway->act($server->cluster, $nodeRef, $nodeUid, Action::cordon());
-            $cordoned = true;
-
-            try {
-                ReconcileKubernetesInventory::run($server->cluster);
-            } catch (KubernetesException) {
+            $wasAlreadyCordoned = (bool) ($liveNode['spec']['unschedulable'] ?? false);
+            if (! $wasAlreadyCordoned) {
+                $gateway->act($server->cluster, $nodeRef, $nodeUid, Action::cordon());
+                $cordonedByUs = true;
             }
+
+            ReconcileKubernetesInventory::run($server->cluster);
 
             $pods = KubernetesObject::query()
                 ->where('kubernetes_cluster_id', $server->kubernetes_cluster_id)
@@ -207,8 +210,10 @@ final class ServerSecurityPatchService
             $server->update(['status' => 'patching']);
             $patchResult = app(ServerSshRunner::class)->patchPackages($server, $packages);
 
-            $gateway->act($server->cluster, $nodeRef, $nodeUid, Action::uncordon());
-            $cordoned = false;
+            if ($cordonedByUs) {
+                $gateway->act($server->cluster, $nodeRef, $nodeUid, Action::uncordon());
+                $cordonedByUs = false;
+            }
 
             $server->update([
                 'status' => 'validated',
@@ -233,13 +238,22 @@ final class ServerSecurityPatchService
 
             return $server->refresh();
         } catch (Throwable $e) {
-            if ($cordoned && $nodeUid !== '') {
+            $uncordonError = null;
+            if ($cordonedByUs && $nodeUid !== '') {
                 try {
                     $gateway->act($server->cluster, $nodeRef, $nodeUid, Action::uncordon());
-                } catch (Throwable) {
+                } catch (Throwable $ue) {
+                    $uncordonError = $ue->getMessage();
                 }
             }
-            $server->update(['status' => $previousStatus]);
+
+            $update = ['status' => $uncordonError !== null ? 'error' : $previousStatus];
+            if ($uncordonError !== null) {
+                $update['security_audit'] = array_merge(is_array($server->security_audit) ? $server->security_audit : [], [
+                    'uncordon_error' => $uncordonError,
+                ]);
+            }
+            $server->update($update);
 
             throw $e;
         }
@@ -252,7 +266,7 @@ final class ServerSecurityPatchService
         string $nodeName,
         string $podUid,
     ): void {
-        for ($attempt = 0; $attempt < 5; $attempt++) {
+        for ($attempt = 0; $attempt < 10; $attempt++) {
             try {
                 $current = $gateway->read($cluster, $podRef);
             } catch (KubernetesException $e) {
@@ -268,8 +282,9 @@ final class ServerSecurityPatchService
             if ($currentUid !== $podUid || $currentNode !== $nodeName || in_array($phase, ['Succeeded', 'Failed'], true)) {
                 return;
             }
-            if (filled($current['metadata']['deletionTimestamp'] ?? null)) {
-                return;
+
+            if ($attempt < 9) {
+                usleep(200_000);
             }
         }
 

@@ -17,6 +17,7 @@ use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\ObjectApplier;
 use App\Services\Kubernetes\ObjectDeleter;
 use App\Support\ValidationPatterns;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /** Manages ExternalSecret (ESO) manifests or Coolify secret-provider bindings for Kubernetes resources. */
@@ -84,25 +85,27 @@ final class ManageExternalSecret
             $refs[] = $sanitized;
         }
 
-        $binding = KubernetesExternalSecret::updateOrCreate(
-            [
-                'resourceable_type' => $target->getMorphClass(),
-                'resourceable_id' => $target->id,
-                'secret_store_name' => $storeName,
-            ],
-            [
-                'team_id' => $target->team_id,
-                'provider' => $provider,
-                'secret_store_kind' => $storeKind,
-                'refresh_interval' => $refreshInterval,
-                'remote_refs' => $refs,
-                'enabled' => (bool) ($attributes['enabled'] ?? true),
-            ],
-        );
+        return DB::transaction(function () use ($user, $target, $storeName, $provider, $storeKind, $refreshInterval, $refs, $attributes): KubernetesExternalSecret {
+            $binding = KubernetesExternalSecret::updateOrCreate(
+                [
+                    'resourceable_type' => $target->getMorphClass(),
+                    'resourceable_id' => $target->id,
+                    'secret_store_name' => $storeName,
+                ],
+                [
+                    'team_id' => $target->team_id,
+                    'provider' => $provider,
+                    'secret_store_kind' => $storeKind,
+                    'refresh_interval' => $refreshInterval,
+                    'remote_refs' => $refs,
+                    'enabled' => (bool) ($attributes['enabled'] ?? true),
+                ],
+            );
 
-        self::sync($user, $binding, $target);
+            self::sync($user, $binding, $target);
 
-        return $binding->refresh();
+            return $binding->refresh();
+        });
     }
 
     /** Applies the ExternalSecret CRD to the cluster or imports vault key references into EnvironmentVariables. */

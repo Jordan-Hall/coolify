@@ -31,7 +31,7 @@ class ManageKubernetesObservability extends RestActionTool
             'log_drain' => ['method' => 'PATCH', 'path' => 'kubernetes/{cluster_uuid}/log-drains', 'ability' => 'write', 'confirm' => true, 'description' => 'configure Alloy or Fluent Bit log drain collector'],
             'enable_tunnel' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/cloudflare-tunnel/enable', 'ability' => 'write', 'confirm' => true, 'description' => 'deploy cloudflared Deployment with a tunnel token'],
             'disable_tunnel' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/cloudflare-tunnel/disable', 'ability' => 'write', 'confirm' => true, 'description' => 'remove cloudflared Deployment and token Secret'],
-            'scan_policy' => ['method' => 'PATCH', 'path' => 'kubernetes/{cluster_uuid}/image-scanning', 'ability' => 'write', 'description' => 'update Grype/Syft vulnerability scan policy and deploy gate'],
+            'scan_policy' => ['method' => 'PATCH', 'path' => 'kubernetes/{cluster_uuid}/image-scanning', 'ability' => 'write', 'confirm' => true, 'description' => 'update Grype/Syft vulnerability scan policy and deploy gate'],
             'image_inventory' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/image-inventory', 'ability' => 'read', 'description' => 'list cached container images and DiskPressure alerts per node'],
             'image_gc_policy' => ['method' => 'PATCH', 'path' => 'kubernetes/{cluster_uuid}/image-inventory/policy', 'ability' => 'write', 'description' => 'update kubelet image GC and disk alert policy'],
             'runners' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/runners', 'ability' => 'read', 'description' => 'list ephemeral GitHub Actions runner Jobs'],

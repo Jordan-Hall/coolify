@@ -23,8 +23,10 @@ use App\Models\ScheduledTask;
 use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\Database\DatabaseEngine;
+use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
+use App\Services\Kubernetes\ObjectDeleter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -292,18 +294,28 @@ class KubernetesDatabasesController extends Controller
         $import = KubernetesDatabaseImport::query()->where('kubernetes_database_id', $db->id)->where('uuid', $import_uuid)->firstOrFail();
 
         if ($import->status === 'running' && filled($import->job_name)) {
+            $jobName = (string) $import->job_name;
             try {
                 $job = app(KubernetesGateway::class)->read(
                     $db->cluster,
-                    new ObjectRef('batch/v1', 'Job', (string) $import->job_name, $db->namespace),
+                    new ObjectRef('batch/v1', 'Job', $jobName, $db->namespace),
                 );
                 if ((int) data_get($job, 'status.succeeded', 0) > 0) {
                     $import->update(['status' => 'success', 'finished_at' => now()]);
+                    ObjectDeleter::deleteIfPresent($db->cluster, new ObjectRef('v1', 'Secret', $jobName.'-s3', $db->namespace));
                 } elseif ((int) data_get($job, 'status.failed', 0) > 0) {
                     $import->update(['status' => 'failed', 'finished_at' => now()]);
+                    ObjectDeleter::deleteIfPresent($db->cluster, new ObjectRef('v1', 'Secret', $jobName.'-s3', $db->namespace));
                 }
-            } catch (KubernetesException) {
-                // Job may have been TTL-cleaned after completion.
+            } catch (KubernetesException $e) {
+                if ($e->reason === ErrorCode::NotFound) {
+                    $import->update([
+                        'status' => 'failed',
+                        'message' => 'Import Job is no longer present in the cluster (expired or deleted).',
+                        'finished_at' => now(),
+                    ]);
+                    ObjectDeleter::deleteIfPresent($db->cluster, new ObjectRef('v1', 'Secret', $jobName.'-s3', $db->namespace));
+                }
             }
         }
 
