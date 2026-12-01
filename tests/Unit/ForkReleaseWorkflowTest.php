@@ -52,6 +52,42 @@ it('publishes the installer and the chart that the read-only job built', functio
         ->and($publish)->not->toContain('cargo');
 });
 
+it('publishes only what has the digest that the building job reported', function () {
+    $jobs = forkWorkflow('fork-release')['jobs'];
+    $steps = array_column($jobs['publish']['steps'], null, 'name');
+    $names = array_keys($steps);
+    $push = $steps['Push the built images'];
+    $check = $steps['Check the installer and the chart'];
+    $build = forkWorkflow('build');
+
+    expect($push['env'])->toMatchArray(['AMD64' => '${{ needs.build.outputs.digest-amd64 }}', 'ARM64' => '${{ needs.build.outputs.digest-arm64 }}'])
+        ->and($push['run'])->not->toContain('index.json')
+        ->and($build['on']['workflow_call']['outputs']['digest-amd64']['value'])->toBe('${{ jobs.build.outputs.digest-amd64 }}')
+        ->and($build['jobs']['build']['outputs']['digest-arm64'])->toBe('${{ steps.digest.outputs.arm64 }}')
+        ->and($check['env'])->toBe(['DIGEST' => '${{ needs.kubernetes.outputs.digest }}'])
+        ->and($jobs['kubernetes']['outputs'])->toBe(['digest' => '${{ steps.assets.outputs.digest }}'])
+        ->and(array_search('Check the installer and the chart', $names))->toBeLessThan(array_search('Push the built images', $names));
+});
+
+it('accepts only the same installer and chart', function () {
+    $jobs = forkWorkflow('fork-release')['jobs'];
+    $run = array_column($jobs['publish']['steps'], 'run', 'name')['Check the installer and the chart'];
+    $dir = sys_get_temp_dir().'/fork-release-'.bin2hex(random_bytes(6));
+    mkdir("$dir/kubernetes", 0700, true);
+    file_put_contents("$dir/kubernetes/a", 'one');
+    $digest = hash('sha256', hash('sha256', 'one')."  a\n");
+    $exit = function (string $digest) use ($dir, $run): int {
+        $process = proc_open(['bash', '-e', '-o', 'pipefail', '-c', $run], [], $pipes, null, ['PATH' => getenv('PATH'), 'RUNNER_TEMP' => $dir, 'DIGEST' => $digest]);
+
+        return proc_close($process);
+    };
+
+    expect($exit($digest))->toBe(0)->and($exit(''))->not->toBe(0);
+    file_put_contents("$dir/kubernetes/b", 'two');
+    expect($exit($digest))->not->toBe(0);
+    exec('rm -rf '.escapeshellarg($dir));
+});
+
 it('tests the installer in the suite', function () {
     $job = forkWorkflow('fork-suite')['jobs']['installer'];
 

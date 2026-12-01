@@ -70,6 +70,8 @@ jobs:
       contents: read
     runs-on: ubuntu-26.04 # https://github.com/actions/runner-images
     timeout-minutes: 30
+    outputs:
+      digest: ${{ steps.assets.outputs.digest }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7.0.1
@@ -77,12 +79,15 @@ jobs:
           persist-credentials: false
 
       - name: Build the installer and the chart
+        id: assets
         env:
           VERSION: ${{ inputs.version }}
         run: |
           (cd kubernetes/coolifyctl && rustup toolchain install)
           scripts/kubernetes-assets.sh "$VERSION" "https://github.com/$GITHUB_REPOSITORY/releases/latest/download" \
             "ghcr.io/${GITHUB_REPOSITORY,,}" "oci://ghcr.io/${GITHUB_REPOSITORY,,}/charts" "$RUNNER_TEMP/kubernetes"
+          cd "$RUNNER_TEMP/kubernetes"
+          echo "digest=$(sha256sum -- * | sha256sum | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
       - name: Upload the installer and the chart
         uses: actions/upload-artifact@v7.0.2
@@ -117,6 +122,13 @@ jobs:
           name: kubernetes
           path: ${{ runner.temp }}/kubernetes
 
+      - name: Check the installer and the chart
+        env:
+          DIGEST: ${{ needs.kubernetes.outputs.digest }}
+        run: |
+          cd "$RUNNER_TEMP/kubernetes"
+          [ -n "$DIGEST" ] && [ "$(sha256sum -- * | sha256sum | cut -d ' ' -f 1)" = "$DIGEST" ]
+
       - name: Log in to ghcr.io
         env:
           GH_TOKEN: ${{ github.token }}
@@ -130,10 +142,14 @@ jobs:
       - name: Push the built images
         env:
           VERSION: ${{ inputs.version }}
+          AMD64: ${{ needs.build.outputs.digest-amd64 }}
+          ARM64: ${{ needs.build.outputs.digest-arm64 }}
         run: |
+          # The digests come from the jobs that built the images, so nothing can put another image in their place
           sources=()
-          for index in "$RUNNER_TEMP"/images/image-{amd64,arm64}/index.json; do
-            sources+=("oci-layout://${index%/index.json}@$(jq -r '.manifests[0].digest' "$index")")
+          for image in "amd64@$AMD64" "arm64@$ARM64"; do
+            [[ "$image" =~ ^[a-z0-9]+@sha256:[0-9a-f]{64}$ ]] || exit 1
+            sources+=("oci-layout://$RUNNER_TEMP/images/image-$image")
           done
           docker buildx imagetools create --annotation "index:org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --tag "ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION" "${sources[@]}"
@@ -141,7 +157,9 @@ jobs:
       - name: Push the chart
         env:
           VERSION: ${{ inputs.version }}
-        run: helm push "$RUNNER_TEMP/kubernetes/coolify-chart-$VERSION.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY,,}/charts"
+        run: |
+          [ "$(helm show chart "$RUNNER_TEMP/kubernetes/coolify-chart-$VERSION.tgz" | grep -cxE "name: coolify|version: ${VERSION//./\.}|appVersion: ${VERSION//./\.}")" = 3 ]
+          helm push "$RUNNER_TEMP/kubernetes/coolify-chart-$VERSION.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY,,}/charts"
 
       - name: Create the GitHub release
         env:

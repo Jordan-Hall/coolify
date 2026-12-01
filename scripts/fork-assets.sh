@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Writes the flat release files of a fork to OUTPUT_DIR. install.sh and upgrade.sh get the fork's
 # CDN and image as defaults, so `curl | bash` of the fork's install.sh uses the fork's files and image.
-# EXTRA_DIR has more files for the release, such as those of scripts/kubernetes-assets.sh.
+# EXTRA_DIR has the files of scripts/kubernetes-assets.sh and nothing else.
 # Usage: scripts/fork-assets.sh VERSION CDN_URL IMAGE OUTPUT_DIR [EXTRA_DIR]
 set -euo pipefail
 
@@ -31,9 +31,13 @@ case "$OUTPUT_DIR" in
 *) OUTPUT_DIR="$PWD/$OUTPUT_DIR" ;;
 esac
 EXTRA_DIR="${5:-}"
+EXTRA_FILES=(coolifyctl-linux-amd64 coolifyctl-linux-arm64 "coolify-chart-$VERSION.tgz")
 if [ -n "$EXTRA_DIR" ]; then
 	EXTRA_DIR="$(cd "$EXTRA_DIR" && pwd)"
-	[ -n "$(ls "$EXTRA_DIR")" ] || die "$EXTRA_DIR has no files"
+	for file in "${EXTRA_FILES[@]}"; do
+		[ -f "$EXTRA_DIR/$file" ] && [ ! -L "$EXTRA_DIR/$file" ] || die "$EXTRA_DIR/$file is not a file"
+	done
+	[ "$(find "$EXTRA_DIR" -mindepth 1 | wc -l)" -eq "${#EXTRA_FILES[@]}" ] || die "$EXTRA_DIR may only have ${EXTRA_FILES[*]}"
 fi
 cd "$(dirname "$0")/.."
 
@@ -77,7 +81,7 @@ jq --indent 4 -n --arg version "$VERSION" --slurpfile upstream upstream.json '
 	}
 ' > "$OUTPUT_DIR/versions.json"
 printf '[]\n' > "$OUTPUT_DIR/releases.json"
-[ -z "$EXTRA_DIR" ] || cp "$EXTRA_DIR"/* "$OUTPUT_DIR/"
+[ -z "$EXTRA_DIR" ] || (cd "$EXTRA_DIR" && cp "${EXTRA_FILES[@]}" "$OUTPUT_DIR/")
 
 (
 	cd "$OUTPUT_DIR"

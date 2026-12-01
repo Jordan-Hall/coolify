@@ -316,16 +316,39 @@ it('publishes the environment template under a name a GitHub release keeps', fun
     exec('rm -rf '.escapeshellarg($dir));
 });
 
-it('adds the files of another directory to the release and its checksums', function () {
-    $dir = forkAssetsTempDir();
+/** @param list<string> $names */
+function forkAssetsExtra(string $dir, array $names): string
+{
     mkdir("$dir/extra");
-    $args = [FORK_ASSETS_VERSION, FORK_ASSETS_CDN, FORK_ASSETS_IMAGE];
+    foreach ($names as $name) {
+        file_put_contents("$dir/extra/$name", "content of $name");
+    }
 
-    expect(forkAssetsRun([...$args, "$dir/empty", "$dir/extra"])['exit'])->toBe(1);
-    file_put_contents("$dir/extra/coolifyctl-linux-amd64", 'program');
-    chmod("$dir/extra/coolifyctl-linux-amd64", 0755);
+    return "$dir/extra";
+}
 
-    expect(forkAssetsRun([...$args, "$dir/release", "$dir/extra"])['exit'])->toBe(0)
-        ->and(file_get_contents("$dir/release/SHA256SUMS"))->toContain(hash('sha256', 'program').'  coolifyctl-linux-amd64')
-        ->and(file_get_contents("$dir/release/install.sh"))->toContain('coolifyctl-linux-$arch');
+const FORK_ASSETS_EXTRA = ['coolifyctl-linux-amd64', 'coolifyctl-linux-arm64', 'coolify-chart-'.FORK_ASSETS_VERSION.'.tgz'];
+
+it('adds the installer and the chart to the release and its checksums', function () {
+    $dir = forkAssetsTempDir();
+    $extra = forkAssetsExtra($dir, FORK_ASSETS_EXTRA);
+
+    expect(forkAssetsRun([FORK_ASSETS_VERSION, FORK_ASSETS_CDN, FORK_ASSETS_IMAGE, "$dir/release", $extra])['exit'])->toBe(0);
+    $sums = file_get_contents("$dir/release/SHA256SUMS");
+    foreach (FORK_ASSETS_EXTRA as $name) {
+        expect($sums)->toContain(hash('sha256', "content of $name")."  $name");
+    }
 });
+
+it('takes no other file into the release', function (Closure $change) {
+    $dir = forkAssetsTempDir();
+    $change(forkAssetsExtra($dir, FORK_ASSETS_EXTRA));
+
+    expect(forkAssetsRun([FORK_ASSETS_VERSION, FORK_ASSETS_CDN, FORK_ASSETS_IMAGE, "$dir/release", "$dir/extra"])['exit'])->toBe(1)
+        ->and(file_exists("$dir/release/SHA256SUMS"))->toBeFalse();
+})->with([
+    'another install.sh' => [fn (string $dir) => file_put_contents("$dir/install.sh", 'evil')],
+    'a hidden file' => [fn (string $dir) => file_put_contents("$dir/.hidden", 'evil')],
+    'a missing program' => [fn (string $dir) => unlink("$dir/coolifyctl-linux-arm64")],
+    'a link' => [fn (string $dir) => unlink("$dir/coolifyctl-linux-arm64") && symlink('/etc/passwd', "$dir/coolifyctl-linux-arm64")],
+]);
