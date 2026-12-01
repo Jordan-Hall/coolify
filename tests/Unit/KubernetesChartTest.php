@@ -90,7 +90,7 @@ it('creates the directories of the volume before anything is mounted inside them
             ->and($first['volumeMounts'])->toEqual([['name' => 'storage', 'mountPath' => '/volume']])
             ->and($first['args'][0])->toContain('ssh/mux');
     }
-    expect($seen)->toBe(7);
+    expect($seen)->toBe(8);
 });
 
 it('migrates in a new Job for every release', function () {
