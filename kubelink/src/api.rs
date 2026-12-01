@@ -291,7 +291,7 @@ async fn copy_out(
     let session = session(&app, &id)?;
     let place = app.places.take(&id)?;
     let data = stream::copy_out(&session, request, place, app.limits).await?;
-    let body = axum::body::Body::from_stream(data);
+    let body = axum::body::Body::from_stream(stream::framed(data));
     Ok(([("content-type", "application/octet-stream")], body).into_response())
 }
 

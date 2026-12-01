@@ -368,6 +368,30 @@ it('runs a command and gives its exact bytes', function (string $kind) {
         ->and(refusal(fn () => $world->gateway->run($world->cluster, new Container($world->namespace, 'worker', '00000000-0000-0000-0000-000000000000', 'main'), ['true']))?->reason)->toBe(ErrorCode::Conflict);
 })->with('worlds');
 
+it('copies exact bytes out of and into a container', function (string $kind) {
+    $world = world($kind);
+    $world->pod('worker', []);
+    $uid = $world->gateway->read($world->cluster, new ObjectRef('v1', 'Pod', 'worker', $world->namespace))['metadata']['uid'];
+    $container = new Container($world->namespace, 'worker', $uid, 'main');
+    $bytes = random_bytes(3_000_000)."\0\r\n\xFF";
+    $path = '/tmp/copy-'.bin2hex(random_bytes(6));
+    $in = fn (string $content, string $command) => $world->gateway->copyIn($world->cluster, $container, ['sh', '-c', $command], tap(fopen('php://temp', 'w+b'), function ($stream) use ($content) {
+        fwrite($stream, $content);
+        rewind($stream);
+    }));
+    $out = fn (string $command) => $world->gateway->copyOut($world->cluster, $container, ['sh', '-c', $command]);
+    $all = fn (iterable $parts) => implode('', iterator_to_array($parts, false));
+
+    expect($in($bytes, "cat > $path")->successful())->toBeTrue()
+        ->and($all($out("cat $path")) === $bytes)->toBeTrue()
+        ->and($all($out("rm $path")))->toBe('')
+        ->and($in('', 'cat')->output)->toBe('');
+    $failed = $in('x', 'cat >/dev/null; echo wrong >&2; exit 3');
+    expect([$failed->exitCode, trim($failed->error)])->toBe([3, 'wrong'])
+        ->and(refusal(fn () => $out('echo no >&2; exit 1')))->reason->toBe(ErrorCode::Refused)->getMessage()->toContain('no')
+        ->and(refusal(fn () => $all($out('echo half; exit 1'))))->not->toBeNull();
+})->with('worlds');
+
 it('sets and removes labels', function (string $kind) {
     $world = world($kind);
     [$applied] = $world->gateway->apply($world->cluster, [configMap($world, ['a' => 'b'])]);

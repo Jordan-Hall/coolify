@@ -589,6 +589,19 @@ pub async fn copy_out(
     }))
 }
 
+/// Each part after its length, and a length of zero at the end. Not every HTTP client notices that a body
+/// broke off, so the end is part of the data.
+pub fn framed(
+    data: impl Stream<Item = Result<Bytes, std::io::Error>>,
+) -> impl Stream<Item = Result<Bytes, std::io::Error>> {
+    let frame = |part: Bytes| {
+        let length = u32::try_from(part.len()).map_err(std::io::Error::other)?;
+        Ok(Bytes::from([&length.to_be_bytes()[..], &part].concat()))
+    };
+    data.map(move |part| part.and_then(frame))
+        .chain(futures::stream::iter([Ok(Bytes::from_static(&[0; 4]))]))
+}
+
 /// Gives the command a body as its input, as it comes, and its answer at the end.
 pub async fn copy_in(
     session: &Session,
@@ -1249,6 +1262,16 @@ mod tests {
         let data = outgoing(stdout, stderr, ok(), end).await.unwrap();
         let data: Vec<_> = data.collect().await;
         assert!(data.len() == 2 && data[1].is_err());
+    }
+
+    #[tokio::test]
+    async fn marks_each_part_with_its_length_and_the_end() {
+        let parts = [Bytes::from_static(b"ab"), Bytes::from(vec![1; 300])];
+        let data = framed(futures::stream::iter(parts.map(Ok)));
+        let all: Vec<_> = data.map(Result::unwrap).collect().await;
+        assert_eq!(all[0], &b"\0\0\0\x02ab"[..]);
+        assert_eq!(all[1][..5], [0, 0, 1, 44, 1]);
+        assert_eq!(all[2], &[0; 4][..]);
     }
 
     type Parts = Vec<Result<Bytes, axum::Error>>;

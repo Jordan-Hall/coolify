@@ -10,6 +10,8 @@
         <livewire:project.application.heading :application="$resource" wire:key="application-heading-files" />
     @elseif ($type === 'service')
         <livewire:project.service.heading :service="$resource" :parameters="$parameters" title="Files" />
+    @elseif ($type === 'kubernetes')
+        @include('livewire.kubernetes-cluster.files-heading')
     @else
         <livewire:project.database.heading :database="$resource" />
     @endif
@@ -35,14 +37,14 @@
                 }));
             },
         }">
-        <div class="grid min-w-0 gap-8 xl:grid-cols-[210px_minmax(0,1fr)] xl:gap-8">
+        <div @class(['grid min-w-0 gap-8', 'xl:grid-cols-[210px_minmax(0,1fr)] xl:gap-8' => $type !== 'kubernetes'])>
             @if ($type === 'application')
                 <x-application.configuration-sidebar :application="$resource"
                     current-route="project.application.files" />
             @elseif ($type === 'service')
                 <x-service.configuration-sidebar :service="$resource"
                     current-route="project.service.files" />
-            @else
+            @elseif ($type !== 'kubernetes')
                 <x-database.configuration-sidebar :database="$resource"
                     current-route="project.database.files" />
             @endif
@@ -59,7 +61,7 @@
                     x-init="$watch('selected', (name) => run('Loading files...', () => $wire.selectContainer(name)))">
                     <x-forms.listbox id="file-browser-container" :wire="false" x-model="selected" searchable portal
                         searchPlaceholder="Search containers"
-                        :options="collect($availableContainers)->map(fn ($name) => ['value' => $name, 'label' => $name])->all()" />
+                        :options="collect($availableContainers)->map(fn ($name) => ['value' => $name, 'label' => $this->containerLabel($name)])->all()" />
                 </div>
             @endif
         </x-slot:badges>
@@ -161,6 +163,13 @@
                     <x-reicon name="folder" class="size-8" />
                 </x-slot:icon>
             </x-empty>
+            @if ($type === 'kubernetes' && $debug !== null)
+                <div class="flex justify-center pb-4" wire:poll.2s="checkDebug"><x-loading text="The debug container starts." /></div>
+            @elseif ($type === 'kubernetes' && $this->canDebug())
+                <div class="flex justify-center pb-4">
+                    <x-forms.button wire:click="startDebug" title="Adds a container with tools to the pod. It stays until the pod ends.">Add debug container</x-forms.button>
+                </div>
+            @endif
         @else
             {{-- Keep the current listing visible while an action runs: blur it
                  and show the action label (from run()) on top of it. --}}

@@ -15,10 +15,13 @@ use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\Data\Receipt;
 use App\Services\Kubernetes\Data\Snapshot;
 use App\Services\Kubernetes\Data\Usage;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Psr\Http\Message\StreamInterface;
+use RuntimeException;
 
 /** The gateway to clusters through kubelink. */
 class KubelinkClient implements KubernetesGateway
@@ -145,6 +148,54 @@ class KubelinkClient implements KubernetesGateway
         return CommandResult::fromArray($this->cluster($cluster, 'POST', '/run', $container->toArray() + ['command' => $command, 'input' => base64_encode($input)], self::RUN_TIMEOUT));
     }
 
+    public function copyOut(KubernetesCluster $cluster, Container $container, array $command): iterable
+    {
+        $body = $this->connected($cluster, 'POST', '/copy/out', $container->toArray() + ['command' => $command], self::FOLLOW_TIMEOUT, stream: true)->toPsrResponse()->getBody();
+
+        return $this->frames($body);
+    }
+
+    /** @return iterable<string> */
+    private function frames(StreamInterface $body): iterable
+    {
+        try {
+            while (($length = unpack('N', $this->exactly($body, 4))[1]) > 0) {
+                yield $this->exactly($body, $length);
+            }
+        } finally {
+            $body->close();
+        }
+    }
+
+    private function exactly(StreamInterface $body, int $length): string
+    {
+        $data = '';
+        while (strlen($data) < $length) {
+            try {
+                $part = $body->read($length - strlen($data));
+            } catch (RuntimeException) {
+                $part = '';
+            }
+            if ($part === '') {
+                throw new KubernetesException(ErrorCode::Unreachable, 'The copy ended before its end.');
+            }
+            $data .= $part;
+        }
+
+        return $data;
+    }
+
+    public function copyIn(KubernetesCluster $cluster, Container $container, array $command, mixed $input): CommandResult
+    {
+        // The input can be read only once, so the cluster is connected before.
+        $this->health($cluster);
+        $request = $this->request(self::FOLLOW_TIMEOUT)
+            ->withHeaders(['X-Kubelink-Request' => base64_encode(json_encode($container->toArray() + ['command' => $command], JSON_THROW_ON_ERROR))])
+            ->withBody(Utils::streamFor($input), 'application/octet-stream');
+
+        return CommandResult::fromArray($this->json($this->answer($request, 'POST', "/v1/clusters/{$cluster->uuid}/copy/in")));
+    }
+
     private function cluster(KubernetesCluster $cluster, string $method, string $path, ?array $body = null, int $timeout = self::TIMEOUT): array
     {
         return $this->json($this->connected($cluster, $method, $path, $body, $timeout));
@@ -168,10 +219,21 @@ class KubelinkClient implements KubernetesGateway
 
     private function send(string $method, string $path, ?array $body = null, int $timeout = self::TIMEOUT, bool $stream = false): Response
     {
-        $request = Http::withToken(KubelinkRuntime::token())->acceptJson()->connectTimeout(5)->timeout($timeout)->withOptions(['stream' => $stream]);
+        $request = $this->request($timeout)->withOptions(['stream' => $stream]);
         if ($body !== null) {
             $request->withBody(json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION), 'application/json');
         }
+
+        return $this->answer($request, $method, $path);
+    }
+
+    private function request(int $timeout): PendingRequest
+    {
+        return Http::withToken(KubelinkRuntime::token())->acceptJson()->connectTimeout(5)->timeout($timeout);
+    }
+
+    private function answer(PendingRequest $request, string $method, string $path): Response
+    {
         try {
             $response = $request->send($method, config('constants.kubelink.url').$path);
         } catch (ConnectionException) {

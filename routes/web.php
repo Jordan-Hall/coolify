@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\TagCanvasController;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\FileBrowserDownloadController;
 use App\Http\Controllers\ImageScanSbomController;
+use App\Http\Controllers\KubernetesFileDownloadController;
 use App\Http\Controllers\NodeDatabaseUploadController;
 use App\Http\Controllers\OauthController;
 use App\Http\Controllers\ProfileAvatarController;
@@ -48,6 +49,7 @@ use App\Livewire\ImageScan\ServerImageScanning;
 use App\Livewire\ImageScan\TeamImageScanning;
 use App\Livewire\KubernetesCluster\Access as KubernetesClusterAccess;
 use App\Livewire\KubernetesCluster\Attach as KubernetesClusterAttach;
+use App\Livewire\KubernetesCluster\ObjectFiles as KubernetesClusterObjectFiles;
 use App\Livewire\KubernetesCluster\ObjectLogs as KubernetesClusterObjectLogs;
 use App\Livewire\KubernetesCluster\ObjectShow as KubernetesClusterObject;
 use App\Livewire\KubernetesCluster\ObjectTerminal as KubernetesClusterObjectTerminal;
@@ -606,6 +608,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/kubernetes/{cluster_uuid}/pods', KubernetesClusterPods::class)->name('kubernetes-cluster.pods');
         Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}', KubernetesClusterObject::class)->name('kubernetes-cluster.object');
         Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/terminal', KubernetesClusterObjectTerminal::class)->name('kubernetes-cluster.terminal')->middleware('can.access.terminal');
+        Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/files', KubernetesClusterObjectFiles::class)->name('kubernetes-cluster.files')->middleware('can.access.terminal');
+        Route::get('/kubernetes/files/{token}', KubernetesFileDownloadController::class)->name('kubernetes-cluster.files.download')->middleware('can.access.terminal');
         Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/logs', KubernetesClusterObjectLogs::class)->name('kubernetes-cluster.logs');
         Route::get('/servers/new/cluster-server', NodeOnboarding::class)->name('node.onboarding');
         Route::prefix('cluster/{cluster_uuid}')->group(function () {

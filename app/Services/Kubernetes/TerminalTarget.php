@@ -60,6 +60,37 @@ final readonly class TerminalTarget
         return app(KubernetesGateway::class)->run($this->pod->cluster, $this->container, ['sh', '-c', 'exit 0'])->successful();
     }
 
+    /**
+     * A running debug container that was added for this container. Its process 1 is the one of the container.
+     *
+     * @throws KubernetesException When no debug container can reach the files.
+     */
+    public function tools(): ?Container
+    {
+        $live = app(KubernetesGateway::class)->read($this->pod->cluster, $this->pod->ref());
+        self::state($live, $this->container);
+        // Process 1 is then not the container's. With hostPID it would be the one of the server.
+        if (($live['spec']['hostPID'] ?? false) || ($live['spec']['shareProcessNamespace'] ?? false)) {
+            throw new KubernetesException(ErrorCode::Refused, 'The containers of this pod share their processes, so a debug container cannot tell whose files it sees. Use the terminal.');
+        }
+        foreach (array_reverse($live['spec']['ephemeralContainers'] ?? []) as $added) {
+            $container = new Container($this->container->namespace, $this->container->pod, $this->container->uid, $added['name']);
+            if (($added['targetContainerName'] ?? null) === $this->container->container
+                && $added['image'] === config('constants.kubelink.debug_image')
+                && array_key_exists('running', self::state($live, $container))) {
+                return $container;
+            }
+        }
+
+        return null;
+    }
+
+    /** Why the user may not change the files, or null. */
+    public function readOnly(User $user, int $teamId): ?string
+    {
+        return app(KubernetesAccess::class)->refusal($user, $teamId, $this->pod, Ability::Change)?->message();
+    }
+
     /** @return array{running?: array, waiting?: array, terminated?: array} */
     private static function state(array $live, Container $container): array
     {

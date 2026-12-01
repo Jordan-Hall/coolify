@@ -111,7 +111,7 @@ class FileBrowser extends Component
             return;
         }
         $this->loadFailed = false;
-        $this->containerRunning = (bool) $this->resource->isRunning();
+        $this->containerRunning = $this->resourceRuns();
 
         try {
             $this->availableContainers = $this->containerRunning ? $this->resolveContainers() : [];
@@ -321,29 +321,40 @@ class FileBrowser extends Component
                 }
                 $downloadId = (string) Str::uuid();
                 $this->pendingDownloads[] = $downloadId;
-                PrepareFileDownloadJob::dispatch($downloadId, auth()->id(), $this->server()->id, $this->container, $path, $target['isDir'], $downloadName, $s3Storage->id, $this->useHelper);
+                $this->prepareDownload($downloadId, $path, $target['isDir'], $downloadName, $s3Storage->id);
                 $this->dispatch('info', 'Preparing '.$downloadName.'. The download starts when it is ready.');
 
                 return;
             }
 
-            $token = Str::random(64);
-            Cache::put(FileBrowserDownloadController::cacheKey($token), [
-                'user_id' => auth()->id(),
-                'resource_type' => $this->resource::class,
-                'resource_id' => $this->resource->getKey(),
-                'server_id' => $this->server()->id,
-                'container' => $this->container,
-                'path' => $path,
-                'name' => $downloadName,
-                'is_dir' => $target['isDir'],
-                'use_helper' => $this->useHelper,
-            ], FileBrowserDownloadController::TOKEN_TTL_SECONDS);
-
-            $this->redirect(route('project.files.download', $token));
+            $this->redirect($this->downloadUrl($path, $target['isDir'], $downloadName));
         } catch (\Throwable $e) {
             handleError($e, $this);
         }
+    }
+
+    protected function prepareDownload(string $downloadId, string $path, bool $isDir, string $name, int $s3StorageId): void
+    {
+        PrepareFileDownloadJob::dispatch($downloadId, auth()->id(), $this->server()->id, $this->container, $path, $isDir, $name, $s3StorageId, $this->useHelper);
+    }
+
+    /** A link that works once, for this user. */
+    protected function downloadUrl(string $path, bool $isDir, string $name): string
+    {
+        $token = Str::random(64);
+        Cache::put(FileBrowserDownloadController::cacheKey($token), [
+            'user_id' => auth()->id(),
+            'resource_type' => $this->resource::class,
+            'resource_id' => $this->resource->getKey(),
+            'server_id' => $this->server()->id,
+            'container' => $this->container,
+            'path' => $path,
+            'name' => $name,
+            'is_dir' => $isDir,
+            'use_helper' => $this->useHelper,
+        ], FileBrowserDownloadController::TOKEN_TTL_SECONDS);
+
+        return route('project.files.download', $token);
     }
 
     /**
@@ -439,11 +450,21 @@ class FileBrowser extends Component
         abort_unless((int) $this->resource->environment->project->team_id === (int) auth()->user()->currentTeam()->id, 403);
     }
 
+    protected function resourceRuns(): bool
+    {
+        return (bool) $this->resource->isRunning();
+    }
+
+    protected function containerLabel(string $name): string
+    {
+        return $name;
+    }
+
     protected function guard(): void
     {
         $this->authorizeFileAccess();
         $this->type = $this->resolveType($this->resource);
-        $this->containerRunning = (bool) $this->resource->isRunning();
+        $this->containerRunning = $this->resourceRuns();
         $this->availableContainers = $this->containerRunning ? $this->resolveContainers() : [];
         if (! $this->containerRunning || is_null($this->container) || ! in_array($this->container, $this->availableContainers, true)) {
             throw new \RuntimeException('Container is not running.');
@@ -481,9 +502,7 @@ class FileBrowser extends Component
             Log::warning('File browser helper container failed', ['container' => $this->container, 'error' => $e->getMessage()]);
             $entries = [];
             $this->shellUnavailable = true;
-            if (preg_match('/Unable to find image|failed to resolve reference|pull access denied|manifest unknown/i', $e->getMessage())) {
-                $this->helperError = 'The server could not pull the Coolify helper image ('.coolifyHelperImage().':'.getHelperVersion().'). Check that the server can reach the registry.';
-            }
+            $this->helperError = $this->explain($e);
         }
         $this->entries = array_map(fn ($e) => [
             'name' => $e->name,
@@ -494,6 +513,15 @@ class FileBrowser extends Component
             'owner' => $e->owner,
             'group' => $e->group,
         ], $entries);
+    }
+
+    protected function explain(ContainerShellUnavailableException $exception): ?string
+    {
+        if (preg_match('/Unable to find image|failed to resolve reference|pull access denied|manifest unknown/i', $exception->getMessage())) {
+            return 'The server could not pull the Coolify helper image ('.coolifyHelperImage().':'.getHelperVersion().'). Check that the server can reach the registry.';
+        }
+
+        return null;
     }
 
     protected function service(): ContainerFilesystemService

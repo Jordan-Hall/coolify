@@ -288,6 +288,26 @@ class FakeKubernetesGateway implements KubernetesGateway
         return new CommandResult($result->exitCode(), $result->output(), $result->errorOutput(), false);
     }
 
+    public function copyOut(KubernetesCluster $cluster, Container $container, array $command): iterable
+    {
+        $result = $this->run($cluster, $container, $command);
+        if ($result->output === '' && ! $result->successful()) {
+            throw new KubernetesException(ErrorCode::Refused, trim($result->error) ?: "The command ended with code {$result->exitCode}.");
+        }
+
+        return (function () use ($result): iterable {
+            yield from $result->output === '' ? [] : str_split($result->output, 1000);
+            if (! $result->successful()) {
+                throw new KubernetesException(ErrorCode::Unreachable, 'The copy ended before its end.');
+            }
+        })();
+    }
+
+    public function copyIn(KubernetesCluster $cluster, Container $container, array $command, mixed $input): CommandResult
+    {
+        return $this->run($cluster, $container, $command, stream_get_contents($input));
+    }
+
     /** @return list<LogLine> */
     private function lines(KubernetesCluster $cluster, Container $container, bool $previous = false): array
     {

@@ -59,7 +59,7 @@ it('offers what the kind can do', function (string $apiVersion, string $kind, ?s
     ['apps/v1', 'DaemonSet', 'shop', ['restart', 'label', 'delete']],
     ['batch/v1', 'CronJob', 'shop', ['pause', 'resume', 'label', 'delete']],
     ['batch/v1', 'Job', 'shop', ['pause', 'resume', 'label', 'delete']],
-    ['v1', 'Pod', 'shop', ['evict', 'label', 'delete']],
+    ['v1', 'Pod', 'shop', ['evict', 'debug', 'label', 'delete']],
     ['v1', 'ConfigMap', 'shop', ['label', 'delete']],
     ['v1', 'Node', null, ['cordon', 'uncordon', 'drain', 'label']],
 ]);

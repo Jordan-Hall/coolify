@@ -2,6 +2,7 @@
 
 use App\Livewire\GlobalSearch;
 use App\Livewire\KubernetesCluster\Index;
+use App\Livewire\KubernetesCluster\ObjectFiles;
 use App\Livewire\KubernetesCluster\ObjectLogs;
 use App\Livewire\KubernetesCluster\ObjectShow;
 use App\Livewire\KubernetesCluster\ObjectTerminal;
@@ -63,7 +64,7 @@ it('hides the cluster itself and the other namespaces from a guest team', functi
     Livewire::test(Show::class, ['cluster_uuid' => $this->cluster->uuid])->assertForbidden();
     foreach ([$this->foreign, $this->foreignWeb, $this->node] as $object) {
         Livewire::test(ObjectShow::class, ['cluster_uuid' => $this->cluster->uuid, 'object_uid' => $object->uid])->assertNotFound();
-        foreach ([ObjectLogs::class, ObjectTerminal::class] as $page) {
+        foreach ([ObjectLogs::class, ObjectTerminal::class, ObjectFiles::class] as $page) {
             Livewire::test($page, ['cluster_uuid' => $this->cluster->uuid, 'object_uid' => $object->uid])->assertNotFound();
         }
         $this->get(route('kubernetes-cluster.object', ['cluster_uuid' => $this->cluster->uuid, 'object_uid' => $object->uid]))->assertNotFound();
@@ -81,7 +82,7 @@ it('does not name an owner that a guest team cannot see', function () {
 it('tells a team without a grant that nothing exists', function () {
     ($this->signInTo)(Team::factory()->create());
     Livewire::test(Index::class)->assertDontSee('production-cluster');
-    foreach (['show', 'pods', 'object', 'logs', 'terminal'] as $page) {
+    foreach (['show', 'pods', 'object', 'logs', 'terminal', 'files'] as $page) {
         $this->get(route("kubernetes-cluster.$page", ['cluster_uuid' => $this->cluster->uuid, 'object_uid' => $this->pod->uid]))->assertNotFound();
     }
     expect(KubernetesSearchItems::resources(currentTeam()->id))->toBe([]);
@@ -108,6 +109,7 @@ it('opens a terminal only where the team was given it', function () {
     }
     $page = ['cluster_uuid' => $this->cluster->uuid, 'object_uid' => $this->pod->uid];
     Livewire::test(ObjectTerminal::class, $page)->assertForbidden();
+    Livewire::test(ObjectFiles::class, $page)->assertForbidden();
     Livewire::test(ObjectLogs::class, $page)->call('getLogs')->assertReturned('')->assertSet('logsUnavailableMessage', 'Your team was not given this in this namespace.');
 });
 

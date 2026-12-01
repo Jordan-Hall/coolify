@@ -88,4 +88,21 @@ interface KubernetesGateway
      * @param  list<string>  $command
      */
     public function run(KubernetesCluster $cluster, Container $container, array $command, string $input = ''): CommandResult;
+
+    /**
+     * What a command writes, as it comes. It starts at once: a command that fails before it writes anything is refused here.
+     * A failure after that is thrown while it is read, so a part never looks like all of it.
+     *
+     * @param  list<string>  $command
+     * @return iterable<string>
+     */
+    public function copyOut(KubernetesCluster $cluster, Container $container, array $command): iterable;
+
+    /**
+     * Gives a command a file as its input, which is at most 1 GiB.
+     *
+     * @param  list<string>  $command
+     * @param  resource  $input
+     */
+    public function copyIn(KubernetesCluster $cluster, Container $container, array $command, mixed $input): CommandResult;
 }
