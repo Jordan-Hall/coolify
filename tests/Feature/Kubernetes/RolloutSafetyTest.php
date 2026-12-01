@@ -351,6 +351,31 @@ it('serves no domain when the two versions let in nobody in common, however ofte
     expect($deployment->status)->toBe(Status::Cancelled)->and($world->names('Ingress'))->toBe([]);
 });
 
+it('keeps no revoked guard in the version that stays, when a domain cannot be taken away', function (ErrorCode $code, bool $late) {
+    $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)], 'ingress_allowed_ips' => ['10.1.0.0/16']]);
+    $world->finish(($this->deploy)());
+    $before = $world->workload->deployed();
+    $world->workload->update(['ingress_allowed_ips' => ['192.168.0.0/16'], 'post_deployment_command' => 'true']);
+    $deployment = ($this->deploy)();
+    for ($i = 0; $i < 20 && $deployment->refresh()->stage->value !== 'done'; $i++) {
+        $world->pods();
+        $world->step($deployment);
+    }
+    DeployWorkload::cancel($deployment->refresh());
+    $world->gateway->refuseAct = fn (ObjectRef $ref): ?KubernetesException => $ref->kind === 'Ingress' ? new KubernetesException($code, 'No.') : null;
+    $late && $this->travel(4)->hours();
+    for ($i = 0; $i < 5 && $deployment->refresh()->status->isActive(); $i++) {
+        $world->step($deployment);
+        $world->pods();
+    }
+    expect($deployment->refresh()->status->isActive())->toBeFalse()
+        ->and($before->refresh()->workloadSpec()->ingress)->toBeNull()
+        ->and(json_encode($deployment->log))->toContain('No.');
+})->with([
+    'forbidden' => [ErrorCode::Forbidden, false],
+    'unreachable for too long' => [ErrorCode::Unreachable, true],
+]);
+
 it('serves no domain when its ingress cannot ask for the password that the later version has', function () {
     $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)]]);
     $world->cluster->forceFill(['ingress_class' => 'nginx'])->save();

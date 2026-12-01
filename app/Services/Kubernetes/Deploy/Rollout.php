@@ -472,8 +472,13 @@ final class Rollout
         $stricter = $this->guarded($before->workloadSpec());
         // What the version says is how its objects are found, so they go first.
         $failed = $stricter === null ? $this->removeEach(self::entries(new WorkloadRenderer($before->workloadSpec()))) : [];
-        $failed === [] || throw (array_find($failed, $this->isTemporary(...)) ?? $failed[0]);
+        $temporary = array_find($failed, $this->isTemporary(...));
+        if ($temporary !== null && ! $this->isLate()) {
+            throw $temporary;
+        }
+        // Also when an entry stays: a later restart must not bring back what it asked for.
         $before->update(['spec' => ['ingress' => $stricter?->toArray()['ingress']] + $before->spec]);
+        $failed === [] || throw $failed[0];
     }
 
     /** The domains of one version with what the later one guards too, or null where the ingress cannot guard that. */
