@@ -24725,6 +24725,87 @@
                 ]
             }
         },
+        "\/kubernetes\/applications\/{uuid}\/clone": {
+            "post": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "Clone an application",
+                "description": "Makes a copy with the same settings, variables, files, storage, tags and tasks. It has no domain and no published port, and is not deployed.",
+                "operationId": "clone-kubernetes-application",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application\/json": {
+                            "schema": {
+                                "required": [
+                                    "name"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "environment_uuid": {
+                                        "description": "Without it, the same environment.",
+                                        "type": "string"
+                                    },
+                                    "destination_uuid": {
+                                        "description": "A namespace, as the destinations have it. Without it, the same one.",
+                                        "type": "string"
+                                    },
+                                    "clone_volume_data": {
+                                        "description": "The first deployment copies the data of the volumes. Only to the same namespace.",
+                                        "type": "boolean"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "It was cloned.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "properties": {
+                                        "uuid": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
         "\/kubernetes\/applications\/{uuid}\/move": {
             "post": {
                 "tags": [
@@ -25014,6 +25095,208 @@
                     },
                     "404": {
                         "$ref": "#\/components\/responses\/404"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "\/kubernetes\/{cluster_uuid}\/settings": {
+            "get": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "Get cluster settings",
+                "description": "How the applications in a cluster serve domains and keep data. Only for the team that the cluster belongs to.",
+                "operationId": "get-kubernetes-cluster-settings",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The settings.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ingress_class": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "ingress_namespace": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "cluster_issuer": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "storage_class": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "shared_storage_class": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Only an admin may do this."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "Update cluster settings",
+                "description": "How the applications in a cluster serve domains and keep data. Only for the team that the cluster belongs to.",
+                "operationId": "update-kubernetes-cluster-settings",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application\/json": {
+                            "schema": {
+                                "properties": {
+                                    "ingress_class": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    },
+                                    "ingress_namespace": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    },
+                                    "cluster_issuer": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    },
+                                    "storage_class": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    },
+                                    "shared_storage_class": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The settings.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ingress_class": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "ingress_namespace": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "cluster_issuer": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "storage_class": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "shared_storage_class": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Only an admin may do this."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
                     }
                 },
                 "security": [
@@ -46076,7 +46359,7 @@
                 "type": "object"
             },
             "Destination": {
-                "description": "A Docker network destination attached to a server.",
+                "description": "A Docker network destination attached to a server, or a namespace of a Kubernetes cluster where applications of the team run.",
                 "properties": {
                     "uuid": {
                         "type": "string"
@@ -46085,16 +46368,31 @@
                         "type": "string"
                     },
                     "network": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "type": {
                         "type": "string",
                         "enum": [
                             "standalone",
-                            "swarm"
+                            "swarm",
+                            "kubernetes"
                         ]
                     },
                     "server_uuid": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "cluster_uuid": {
+                        "description": "Only for kubernetes.",
+                        "type": "string"
+                    },
+                    "namespace": {
+                        "description": "Only for kubernetes.",
                         "type": "string"
                     },
                     "created_at": {
