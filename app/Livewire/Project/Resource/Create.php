@@ -71,6 +71,32 @@ class Create extends Component
 
             return;
         }
+        if ($type->value() === 'docker-compose-empty' && kubernetesEnabled() && request()->filled('kubernetes')) {
+            $this->type = $type->value();
+
+            return;
+        }
+        if ($type->startsWith('one-click-service-') && kubernetesEnabled() && request()->filled('kubernetes')) {
+            $this->authorize('create', [\App\Models\KubernetesStack::class, $environment]);
+            $target = request()->query('kubernetes').'/'.request()->query('namespace');
+            $namespace = app(\App\Services\Kubernetes\Access\KubernetesAccess::class)->destinations(auth()->user(), $project->team_id)
+                ->first(fn (\App\Models\KubernetesNamespace $ns): bool => "{$ns->cluster->uuid}/{$ns->name}" === $target);
+            abort_if($namespace === null, 404);
+            try {
+                $stack = \App\Actions\Kubernetes\CreateStack::fromTemplate(auth()->user(), $environment, $namespace->cluster, $namespace->name, $type->after('one-click-service-')->value());
+            } catch (\Throwable $exception) {
+                $this->clusterErrorTitle = 'The stack could not be created';
+                $this->clusterError = $exception->getMessage();
+
+                return;
+            }
+
+            return redirect()->route('project.kubernetes-stack.show', [
+                'project_uuid' => $project->uuid,
+                'environment_uuid' => $environment->uuid,
+                'stack_uuid' => $stack->uuid,
+            ]);
+        }
         $clusterGitPages = ['public' => 'cluster-git-repository', 'private-gh-app' => 'cluster-private-gh-app', 'private-deploy-key' => 'cluster-private-deploy-key', 'dockerfile' => 'cluster-dockerfile'];
         if (isset($clusterGitPages[$type->value()]) && (
             (nodesEnabled() && (request()->filled('cluster') || request()->filled('server')))

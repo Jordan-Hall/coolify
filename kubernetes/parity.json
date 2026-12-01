@@ -7,7 +7,8 @@
         "3",
         "3b",
         "4",
-        "5"
+        "5",
+        "5b"
     ],
     "answers": {
         "kubernetesworkload-with-the-same-form-and-action": {
@@ -385,6 +386,7 @@
         "API DELETE api/v1/kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}": "kubernetesworkload-with-the-same-form-and-action",
         "API DELETE api/v1/kubernetes/applications/{uuid}/tags/{tag_uuid}": "same-tags-deploy-by-tag",
         "API DELETE api/v1/kubernetes/applications/{uuid}/volumes/{volume_uuid}": "pvc-file-and-directory-mounts-browse-resize-clon",
+        "API DELETE api/v1/kubernetes/stacks/{uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
         "API DELETE api/v1/nodes/{uuid}": "server-settings-and-agent-on-a-cluster-server",
         "API DELETE api/v1/projects/{uuid}": "projects-and-creation-flows-take-kubernetes-resources",
         "API DELETE api/v1/projects/{uuid}/environments/{environment_name_or_uuid}": "projects-and-creation-flows-take-kubernetes-resources",
@@ -525,6 +527,9 @@
         "API GET api/v1/kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}/executions": "kubernetesworkload-with-the-same-form-and-action",
         "API GET api/v1/kubernetes/applications/{uuid}/tags": "same-tags-deploy-by-tag",
         "API GET api/v1/kubernetes/applications/{uuid}/volumes": "pvc-file-and-directory-mounts-browse-resize-clon",
+        "API GET api/v1/kubernetes/stacks": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API GET api/v1/kubernetes/stacks/{uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API GET api/v1/kubernetes/stacks/{uuid}/services": "cluster-stack-functions-for-a-kubernetes-stack",
         "API GET api/v1/kubernetes/{cluster_uuid}/objects": "cluster-actions-on-any-object",
         "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}": "cluster-actions-on-any-object",
         "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/adoption": "kubernetesworkload-with-the-same-form-and-action",
@@ -668,6 +673,7 @@
         "API PATCH api/v1/kubernetes/applications/{uuid}/previews/{pull_request_id}": "preview-namespace-with-quota-domain-and-expiry",
         "API PATCH api/v1/kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}": "kubernetesworkload-with-the-same-form-and-action",
         "API PATCH api/v1/kubernetes/applications/{uuid}/volumes/{volume_uuid}": "pvc-file-and-directory-mounts-browse-resize-clon",
+        "API PATCH api/v1/kubernetes/stacks/{uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
         "API PATCH api/v1/kubernetes/{cluster_uuid}/settings": "kubernetesworkload-with-the-same-form-and-action",
         "API PATCH api/v1/nodes/{uuid}/builds": "server-settings-and-agent-on-a-cluster-server",
         "API PATCH api/v1/nodes/{uuid}/roles": "server-settings-and-agent-on-a-cluster-server",
@@ -830,6 +836,15 @@
         "API POST api/v1/kubernetes/applications/{uuid}/stop": "kubernetesworkload-with-the-same-form-and-action",
         "API POST api/v1/kubernetes/applications/{uuid}/tags": "same-tags-deploy-by-tag",
         "API POST api/v1/kubernetes/applications/{uuid}/volumes": "pvc-file-and-directory-mounts-browse-resize-clon",
+        "API POST api/v1/kubernetes/stacks": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/kubernetes/stacks/git": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/kubernetes/stacks/template": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/kubernetes/stacks/{uuid}/clone": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/kubernetes/stacks/{uuid}/deploy": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/kubernetes/stacks/{uuid}/move": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/kubernetes/stacks/{uuid}/restart": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/kubernetes/stacks/{uuid}/start": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/kubernetes/stacks/{uuid}/stop": "cluster-stack-functions-for-a-kubernetes-stack",
         "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/actions/{action}": "cluster-actions-on-any-object",
         "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/adoption": "kubernetesworkload-with-the-same-form-and-action",
         "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/adoption/review": "kubernetesworkload-with-the-same-form-and-action",
@@ -1039,6 +1054,7 @@
         "MCP ManageIntegrationTokens": "existing-providers-or-externalsecret",
         "MCP ManageKubernetes": "cluster-actions-on-any-object",
         "MCP ManageKubernetesApplication": "kubernetesworkload-with-the-same-form-and-action",
+        "MCP ManageKubernetesStack": "cluster-stack-functions-for-a-kubernetes-stack",
         "MCP ManageNotifications": "existing-channels-with-new-cluster-events",
         "MCP ManagePreview": "preview-namespace-with-quota-domain-and-expiry",
         "MCP ManagePrivateKey": "shared-access-or-instance-function-policies-gain",
@@ -2102,6 +2118,18 @@
         "Screen Project/KubernetesApplication/Terminal::loadContainers": "application-files-and-terminal-on-kubernetes",
         "Screen Project/KubernetesApplication/Terminal::startDebug": "application-files-and-terminal-on-kubernetes",
         "Screen Project/KubernetesApplication/Terminal::workloadChanged": "application-files-and-terminal-on-kubernetes",
+        "Screen Project/KubernetesStack/Show": "cluster-stack-functions-for-a-kubernetes-stack",
+        "Screen Project/KubernetesStack/Show::cloneStack": "cluster-stack-functions-for-a-kubernetes-stack",
+        "Screen Project/KubernetesStack/Show::delete": "cluster-stack-functions-for-a-kubernetes-stack",
+        "Screen Project/KubernetesStack/Show::deploy": "cluster-stack-functions-for-a-kubernetes-stack",
+        "Screen Project/KubernetesStack/Show::moveStack": "cluster-stack-functions-for-a-kubernetes-stack",
+        "Screen Project/KubernetesStack/Show::restart": "cluster-stack-functions-for-a-kubernetes-stack",
+        "Screen Project/KubernetesStack/Show::restartService": "cluster-stack-functions-for-a-kubernetes-stack",
+        "Screen Project/KubernetesStack/Show::save": "cluster-stack-functions-for-a-kubernetes-stack",
+        "Screen Project/KubernetesStack/Show::start": "cluster-stack-functions-for-a-kubernetes-stack",
+        "Screen Project/KubernetesStack/Show::startService": "cluster-stack-functions-for-a-kubernetes-stack",
+        "Screen Project/KubernetesStack/Show::stop": "cluster-stack-functions-for-a-kubernetes-stack",
+        "Screen Project/KubernetesStack/Show::stopService": "cluster-stack-functions-for-a-kubernetes-stack",
         "Screen Project/New/ClusterDockerfile": "buildkit-job-with-the-same-build-options-and-sec",
         "Screen Project/New/ClusterDockerfile::submit": "buildkit-job-with-the-same-build-options-and-sec",
         "Screen Project/New/ClusterGitRepository": "existing-git-sources-and-webhooks-used-by-build",
@@ -3275,6 +3303,31 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages storage",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes, detaches and deletes volumes"
         ],
+        "API DELETE api/v1/cluster-stacks/{uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API DELETE api/v1/cluster-stacks/{uuid}/envs/{env_uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API DELETE api/v1/cluster-stacks/{uuid}/scheduled-tasks/{task_uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API DELETE api/v1/cluster-stacks/{uuid}/volume-backups/{backup_uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API DELETE api/v1/cluster-stacks/{uuid}/volumes/{volume_uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
         "API DELETE api/v1/destinations/{uuid}": [
             "Tests.Feature.Kubernetes.DestinationsTest::it lists and reads a namespace through the API",
             "Tests.Feature.Kubernetes.DestinationsTest::it shows a namespace and what runs there",
@@ -3326,6 +3379,11 @@
             "Tests.Feature.Kubernetes.CreateWorkloadTest::it grows storage and never makes it smaller",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it reaches no volume or file of another application"
         ],
+        "API DELETE api/v1/kubernetes/stacks/{uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
         "API DELETE api/v1/projects/{uuid}": [
             "Tests.Feature.Kubernetes.WorkloadModelTest::its environment and project are not empty, and what belongs to it goes with it",
             "Tests.Feature.Kubernetes.CreationFlowTest::it lists the applications of an environment with their place, address and tags"
@@ -3342,6 +3400,26 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
+        ],
+        "API DELETE api/v1/services/{uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API DELETE api/v1/services/{uuid}/envs/{env_uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API DELETE api/v1/services/{uuid}/storages/{storage_uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API DELETE api/v1/services/{uuid}/tags/{tag_uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
         ],
         "API DELETE api/v1/tags/{uuid}": [
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it tags an application, and deploys by tag",
@@ -3466,6 +3544,56 @@
         "API GET api/v1/cluster-applications/{uuid}/volumes": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages storage",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes, detaches and deletes volumes"
+        ],
+        "API GET api/v1/cluster-stacks": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/cluster-stacks/{uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/cluster-stacks/{uuid}/deployments": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/cluster-stacks/{uuid}/envs": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/cluster-stacks/{uuid}/scheduled-tasks": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/cluster-stacks/{uuid}/scheduled-tasks/{task_uuid}/executions": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/cluster-stacks/{uuid}/services": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/cluster-stacks/{uuid}/volume-backups": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/cluster-stacks/{uuid}/volume-backups/{backup_uuid}/executions": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/cluster-stacks/{uuid}/volumes": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
         ],
         "API GET api/v1/clusters": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
@@ -3603,6 +3731,21 @@
             "Tests.Feature.Kubernetes.CreateWorkloadTest::it grows storage and never makes it smaller",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it reaches no volume or file of another application"
         ],
+        "API GET api/v1/kubernetes/stacks": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/kubernetes/stacks/{uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/kubernetes/stacks/{uuid}/services": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
         "API GET api/v1/kubernetes/{cluster_uuid}/objects": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
             "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it",
@@ -3712,6 +3855,96 @@
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
             "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
         ],
+        "API GET api/v1/services": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/applications": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/applications/{app_uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/applications/{app_uuid}/logs": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/applications/{app_uuid}/restart": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/applications/{app_uuid}/start": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/applications/{app_uuid}/stop": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/databases": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/databases/{database_uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/databases/{database_uuid}/logs": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/envs": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/logs": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/restart": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/start": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/stop": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/storages": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API GET api/v1/services/{uuid}/tags": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
         "API GET api/v1/tags": [
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it tags an application, and deploys by tag",
             "Tests.Feature.Kubernetes.CreationFlowTest::it connects and disconnects a tag",
@@ -3797,6 +4030,36 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages storage",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes, detaches and deletes volumes"
         ],
+        "API PATCH api/v1/cluster-stacks/{uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API PATCH api/v1/cluster-stacks/{uuid}/envs": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API PATCH api/v1/cluster-stacks/{uuid}/envs/bulk": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API PATCH api/v1/cluster-stacks/{uuid}/scheduled-tasks/{task_uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API PATCH api/v1/cluster-stacks/{uuid}/volume-backups/{backup_uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API PATCH api/v1/cluster-stacks/{uuid}/volumes/{volume_uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
         "API PATCH api/v1/destinations/{uuid}": [
             "Tests.Feature.Kubernetes.DestinationsTest::it lists and reads a namespace through the API",
             "Tests.Feature.Kubernetes.DestinationsTest::it shows a namespace and what runs there",
@@ -3850,6 +4113,11 @@
             "Tests.Feature.Kubernetes.CreateWorkloadTest::it grows storage and never makes it smaller",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it reaches no volume or file of another application"
         ],
+        "API PATCH api/v1/kubernetes/stacks/{uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
         "API PATCH api/v1/kubernetes/{cluster_uuid}/settings": [
             "Tests.Feature.Kubernetes.ClusterSettingsTest::it saves how applications are served and where they keep data",
             "Tests.Feature.Kubernetes.ClusterSettingsTest::it reads and changes the settings through the API and MCP",
@@ -3876,6 +4144,36 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
+        ],
+        "API PATCH api/v1/services/{uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API PATCH api/v1/services/{uuid}/applications/{app_uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API PATCH api/v1/services/{uuid}/databases/{database_uuid}": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API PATCH api/v1/services/{uuid}/envs": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API PATCH api/v1/services/{uuid}/envs/bulk": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API PATCH api/v1/services/{uuid}/storages": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
         ],
         "API PATCH api/v1/tags/{uuid}": [
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it tags an application, and deploys by tag",
@@ -4033,6 +4331,65 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages storage",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes, detaches and deletes volumes"
         ],
+        "API POST api/v1/cluster-stacks/git": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/cluster-stacks/template": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "API POST api/v1/cluster-stacks/{uuid}/deploy": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/cluster-stacks/{uuid}/envs": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/cluster-stacks/{uuid}/restart": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/cluster-stacks/{uuid}/scheduled-tasks": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/cluster-stacks/{uuid}/scheduled-tasks/{task_uuid}/execute": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/cluster-stacks/{uuid}/start": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/cluster-stacks/{uuid}/stop": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/cluster-stacks/{uuid}/volume-backups": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/cluster-stacks/{uuid}/volume-backups/{backup_uuid}/run": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/cluster-stacks/{uuid}/volumes": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
         "API POST api/v1/deploy": [
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it lists, shows and cancels deployments with the API of all deployments",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it lets one deployment wait, and the newest"
@@ -4141,6 +4498,48 @@
             "Tests.Feature.Kubernetes.CreateWorkloadTest::it grows storage and never makes it smaller",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it reaches no volume or file of another application"
         ],
+        "API POST api/v1/kubernetes/stacks": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/kubernetes/stacks/git": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/kubernetes/stacks/template": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "API POST api/v1/kubernetes/stacks/{uuid}/clone": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "API POST api/v1/kubernetes/stacks/{uuid}/deploy": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/kubernetes/stacks/{uuid}/move": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "API POST api/v1/kubernetes/stacks/{uuid}/restart": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/kubernetes/stacks/{uuid}/start": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/kubernetes/stacks/{uuid}/stop": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
         "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/actions/{action}": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it acts, and says how it went",
             "Tests.Feature.Kubernetes.KubernetesApiTest::it needs the ability of the action with data set \"('restart', 'deploy')\"",
@@ -4228,6 +4627,89 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
+        ],
+        "API POST api/v1/services": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/services/{uuid}/applications/{app_uuid}/logs": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/services/{uuid}/applications/{app_uuid}/restart": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/services/{uuid}/applications/{app_uuid}/start": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/services/{uuid}/applications/{app_uuid}/stop": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/services/{uuid}/clone": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "API POST api/v1/services/{uuid}/databases/{database_uuid}/restart": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/services/{uuid}/databases/{database_uuid}/start": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/services/{uuid}/databases/{database_uuid}/stop": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/services/{uuid}/envs": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/services/{uuid}/migrate": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/services/{uuid}/move": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "API POST api/v1/services/{uuid}/restart": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/services/{uuid}/start": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/services/{uuid}/stop": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/services/{uuid}/storages": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "API POST api/v1/services/{uuid}/tags": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
         ],
         "API POST api/v1/tags": [
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it tags an application, and deploys by tag",
@@ -4398,6 +4880,11 @@
             "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
             "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
         ],
+        "App setting is_raw_compose_deployment_enabled": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
         "App setting is_spa": [
             "Tests.Feature.Kubernetes.ImageBuildTest::it serves files with a web server that listens where the application does with data set \"dataset \"single page\"\"",
             "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
@@ -4447,6 +4934,10 @@
         "MCP CreateApplication": [
             "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
             "Tests.Feature.Kubernetes.CreationFlowTest::it offers only namespaces where the user may put something"
+        ],
+        "MCP CreateService": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
         ],
         "MCP Deploy": [
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it lists, shows and cancels deployments with the API of all deployments",
@@ -4499,6 +4990,18 @@
         ],
         "MCP GetServerResources": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents find and read objects"
+        ],
+        "MCP GetService": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "MCP GetServiceApplication": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "MCP GetServiceDatabase": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
         ],
         "MCP ListApplicationPreviews": [
             "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
@@ -4566,6 +5069,22 @@
         "MCP ListServers": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents find and read objects"
         ],
+        "MCP ListServiceApplications": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "MCP ListServiceDatabases": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "MCP ListServiceTemplates": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "MCP ListServices": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
         "MCP ListSharedEnvKeys": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
@@ -4617,6 +5136,10 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it lists and shows applications",
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it answers another team as if there is no such application, on every route"
         ],
+        "MCP ManageKubernetesStack": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
         "MCP ManagePreview": [
             "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
             "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
@@ -4629,6 +5152,10 @@
             "Tests.Feature.Kubernetes.CreationFlowTest::it keeps a registry login that an application pulls with",
             "Tests.Feature.Kubernetes.SaveWorkloadTest::it uses a login of its own team and registry only, and only with the right to",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it reads the digest with a login of its own registry and team only"
+        ],
+        "MCP ManageService": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
         ],
         "MCP ManageSharedEnv": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
@@ -5706,10 +6233,20 @@
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
             "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
         ],
+        "Screen Project/Application/Domains::serviceRedirectWireKey": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
         "Screen Project/Application/Domains::setRedirect": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
             "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
+        ],
+        "Screen Project/Application/Domains::setServiceRedirect": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
         ],
         "Screen Project/Application/Domains::startEdit": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains",
@@ -5740,6 +6277,11 @@
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
             "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
+        ],
+        "Screen Project/Application/Domains::updateServiceRedirect": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
         ],
         "Screen Project/Application/General": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
@@ -6274,6 +6816,50 @@
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
             "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
+        ],
+        "Screen Project/ClusterStack/Show": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/ClusterStack/Show::delete": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/ClusterStack/Show::deleteVolume": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/ClusterStack/Show::deploy": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/ClusterStack/Show::restart": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/ClusterStack/Show::restartService": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/ClusterStack/Show::saveCompose": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/ClusterStack/Show::saveFailover": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/ClusterStack/Show::saveGitOptions": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/ClusterStack/Show::saveName": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/ClusterStack/Show::stop": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
         ],
         "Screen Project/ClusterStatus": [
             "Tests.Feature.Kubernetes.CreationFlowTest::it shows the application, its status and its neighbours in the top bar"
@@ -6810,6 +7396,54 @@
             "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it lets a person of the environment read the logs, and never open a terminal or files"
         ],
+        "Screen Project/KubernetesStack/Show": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/KubernetesStack/Show::cloneStack": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/KubernetesStack/Show::delete": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/KubernetesStack/Show::deploy": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/KubernetesStack/Show::moveStack": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/KubernetesStack/Show::restart": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/KubernetesStack/Show::restartService": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/KubernetesStack/Show::save": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/KubernetesStack/Show::start": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/KubernetesStack/Show::startService": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/KubernetesStack/Show::stop": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/KubernetesStack/Show::stopService": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
         "Screen Project/New/ClusterDockerfile": [
             "Tests.Feature.Kubernetes.ImageBuildTest::it takes a Dockerfile that is a setting, without a repository",
             "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates an inline Dockerfile application on Kubernetes",
@@ -6859,6 +7493,16 @@
         "Screen Project/New/ClusterGithubPrivateRepositoryDeployKey::submit": [
             "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with deploy key on Kubernetes",
             "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Project/New/DockerCompose": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/New/DockerCompose::submit": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
         ],
         "Screen Project/New/DockerImage": [
             "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
@@ -7109,6 +7753,529 @@
             "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
             "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
         ],
+        "Screen Project/Service/Configuration": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Configuration::ignoreStaleTeamChannelEvent": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Configuration::refreshServices": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Configuration::restartApplication": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Configuration::restartDatabase": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::addDomain": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::addSuggestedDomain": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::applyCloudflareAutoconfigure": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::cancelEdit": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::cancelRemovePort": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/Service/Domains::checkAllDns": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::checkDomainDns": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::closeCloudflareAutoconfigureModal": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::closeDnsProviderModal": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::closeDnsRecordsModal": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::confirmAddDomainDespiteDns": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::confirmDomainUsage": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::confirmRemovePort": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/Service/Domains::confirmUpdateDomainDespiteDns": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::createManagedDnsRecord": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::dnsRecordConfigurationFinished": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::dnsRecordHints": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::dnsRecordsCopyText": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::dnsTargetLabel": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::domainConnectAvailable": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::generateDomain": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::ignoreStaleTeamChannelEvent": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::loadDomainState": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::openCloudflareAutoconfigureModal": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::openDnsProviderModal": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::openDnsRecordsModal": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::openManualDnsRecords": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::pollDnsChecks": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::recheckDnsRecordsInModal": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::refreshDomains": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::regenerateEditingDomain": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::removeDomain": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/Service/Domains::removeDomainByKey": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/Service/Domains::replaceManagedDnsRecord": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::resetAddDomainDnsGate": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::setServiceRedirect": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::startEdit": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::toggleNoindexDomain": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::updateDomain": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::updateForceHttps": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::updatePermanentRedirect": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Domains::updateServiceRedirect": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/EditCompose": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/EditCompose::envsUpdated": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/EditCompose::instantSave": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/EditCompose::refreshEnvs": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/EditCompose::saveEditedCompose": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/EditCompose::validateCompose": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/FileStorage": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/FileStorage::convertToDirectory": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/FileStorage::convertToFile": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/FileStorage::delete": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/FileStorage::instantSave": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/FileStorage::loadStorageOnServer": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/FileStorage::submit": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Heading": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Heading::checkDeployments": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Heading::checkStatus": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Heading::forceDeploy": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Heading::ignoreStaleTeamChannelEvent": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Heading::manualCheckStatus": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Heading::pullAndRestartEvent": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Heading::removeSelectedResourceContainer": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/Service/Heading::reopenDeployment": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Heading::restart": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Heading::serviceChecked": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Heading::start": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Heading::stop": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::cancelRemovePort": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/Service/Index::confirmDomainUsage": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::confirmRemovePort": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/Service/Index::convertToApplication": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::convertToDatabase": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::deleteApplication": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::deleteDatabase": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::disablePublicAccess": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::enablePublicAccess": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::generateDockerCompose": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::instantSave": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::instantSaveApplication": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::instantSaveApplicationAdvanced": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::instantSaveApplicationSettings": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::instantSaveExclude": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::instantSaveLogDrain": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::refreshFileStorages": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::saveMaxRestartCount": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::submitApplication": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Index::submitDatabase": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/ResourceCard": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/ResourceCard::ignoreStaleTeamChannelEvent": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/ResourceCard::refreshResource": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/ResourceCard::restart": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/StackForm": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/StackForm::instantSave": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/StackForm::saveCompose": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/StackForm::submit": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Status": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Status::ignoreStaleTeamChannelEvent": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
+        "Screen Project/Service/Status::refreshStatus": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
         "Screen Project/Service/Storage": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages storage",
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages files",
@@ -7311,6 +8478,11 @@
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
         ],
+        "Screen Project/Shared/EnvironmentVariable/All::focusComposeEnvironmentVariable": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
         "Screen Project/Shared/EnvironmentVariable/All::getCurrentEnvironmentVariablePageProperty": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
@@ -7354,6 +8526,11 @@
             "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
             "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it isolates fork pull request previews from production variables and private build networks"
         ],
+        "Screen Project/Shared/EnvironmentVariable/All::getHardcodedEnvironmentVariablesProperty": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+        ],
         "Screen Project/Shared/EnvironmentVariable/All::getHasEnvironmentVariablesProperty": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
@@ -7363,6 +8540,11 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
+        ],
+        "Screen Project/Shared/EnvironmentVariable/All::getServiceFilterOptionsProperty": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
         ],
         "Screen Project/Shared/EnvironmentVariable/All::hasLogRedactionSetting": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
@@ -7428,6 +8610,11 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
+        ],
+        "Screen Project/Shared/EnvironmentVariable/All::toggleServiceFilter": [
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
+            "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
         ],
         "Screen Project/Shared/EnvironmentVariable/All::toggleVariableFilter": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
@@ -7498,6 +8685,18 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
+        ],
+        "Screen Project/Shared/EnvironmentVariable/Show::useComposeDefault": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/Shared/EnvironmentVariable/ShowHardcoded": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+        ],
+        "Screen Project/Shared/EnvironmentVariable/ShowHardcoded::copyValue": [
+            "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
+            "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
         ],
         "Screen Project/Shared/ExecuteContainerCommand": [
             "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens a shell with a ticket that only this request got",

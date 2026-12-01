@@ -51,6 +51,21 @@ class DockerCompose extends Component
 
             $project = Project::ownedByCurrentTeam()->where('uuid', $this->parameters['project_uuid'])->firstOrFail();
             $environment = $project->environments()->where('uuid', $this->parameters['environment_uuid'])->firstOrFail();
+
+            if (kubernetesEnabled() && filled($this->query['kubernetes'] ?? null) && filled($this->query['namespace'] ?? null)) {
+                $target = $this->query['kubernetes'].'/'.$this->query['namespace'];
+                $namespace = app(\App\Services\Kubernetes\Access\KubernetesAccess::class)->destinations(auth()->user(), $project->team_id)
+                    ->first(fn (\App\Models\KubernetesNamespace $ns): bool => "{$ns->cluster->uuid}/{$ns->name}" === $target);
+                abort_if($namespace === null, 404);
+                $stack = \App\Actions\Kubernetes\CreateStack::run(auth()->user(), $environment, $namespace->cluster, $namespace->name, $this->dockerComposeRaw);
+
+                return redirect()->route('project.kubernetes-stack.show', [
+                    'project_uuid' => $project->uuid,
+                    'environment_uuid' => $environment->uuid,
+                    'stack_uuid' => $stack->uuid,
+                ]);
+            }
+
             $this->authorize('create', [Service::class, $environment]);
 
             $destination_uuid = $this->query['destination'] ?? null;

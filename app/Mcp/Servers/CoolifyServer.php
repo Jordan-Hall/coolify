@@ -77,6 +77,7 @@ use App\Mcp\Tools\ManageImageScanning;
 use App\Mcp\Tools\ManageIntegrationTokens;
 use App\Mcp\Tools\ManageKubernetes;
 use App\Mcp\Tools\ManageKubernetesApplication;
+use App\Mcp\Tools\ManageKubernetesStack;
 use App\Mcp\Tools\ManageNotifications;
 use App\Mcp\Tools\ManagePreview;
 use App\Mcp\Tools\ManagePrivateKey;
@@ -213,6 +214,7 @@ MD;
         GetKubernetesObject::class,
         ManageKubernetes::class,
         ManageKubernetesApplication::class,
+        ManageKubernetesStack::class,
         ManageDns::class,
         ManageSecretManager::class,
         ManageServer::class,

@@ -114,7 +114,12 @@ class Environment extends BaseModel
 
     public function kubernetesWorkloads(): HasMany
     {
-        return $this->hasMany(KubernetesWorkload::class)->whereNull('preview_of_id');
+        return $this->hasMany(KubernetesWorkload::class)->whereNull('preview_of_id')->whereNull('kubernetes_stack_id');
+    }
+
+    public function kubernetesStacks(): HasMany
+    {
+        return $this->hasMany(KubernetesStack::class)->whereNull('deleting_at');
     }
 
     public function postgresqls()

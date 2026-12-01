@@ -108,6 +108,16 @@ class KubernetesWorkload extends BaseModel
         return $this->belongsTo(KubernetesCluster::class, 'kubernetes_cluster_id');
     }
 
+    public function stack(): BelongsTo
+    {
+        return $this->belongsTo(KubernetesStack::class, 'kubernetes_stack_id');
+    }
+
+    public function isStackService(): bool
+    {
+        return $this->kubernetes_stack_id !== null;
+    }
+
     public function registryCredential(): BelongsTo
     {
         return $this->belongsTo(RegistryCredential::class);

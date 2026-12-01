@@ -396,9 +396,9 @@ class Select extends Component
         if ($this->includeSwarm) {
             $this->servers = $this->allServers;
         } else {
-            if ($this->allServers instanceof Collection) {
+            if (isset($this->allServers) && $this->allServers instanceof Collection) {
                 $this->servers = $this->allServers->where('settings.is_swarm_worker', false)->where('settings.is_swarm_manager', false)->filter(fn (Server $server) => $server->canHostResources());
-            } else {
+            } elseif (isset($this->allServers)) {
                 $this->servers = $this->allServers;
             }
         }
@@ -536,9 +536,9 @@ class Select extends Component
         if (str($type)->startsWith('one-click-service') || str($type)->startsWith('docker-compose-empty')) {
             $this->isDatabase = true;
             $this->includeSwarm = false;
-            if ($this->allServers instanceof Collection) {
+            if (isset($this->allServers) && $this->allServers instanceof Collection) {
                 $this->servers = $this->allServers->where('settings.is_swarm_worker', false)->where('settings.is_swarm_manager', false)->filter(fn (Server $server) => $server->canHostResources());
-            } else {
+            } elseif (isset($this->allServers)) {
                 $this->servers = $this->allServers;
             }
         }
@@ -626,7 +626,10 @@ class Select extends Component
 
     private function typeRunsOnKubernetes(): bool
     {
-        return in_array($this->type ?? '', ['docker-image', 'public', 'private-gh-app', 'private-deploy-key', 'dockerfile'], true);
+        $type = (string) ($this->type ?? '');
+
+        return in_array($type, ['docker-image', 'public', 'private-gh-app', 'private-deploy-key', 'dockerfile', 'docker-compose-empty'], true)
+            || str_starts_with($type, 'one-click-service-');
     }
 
     /** A namespace of a Kubernetes cluster. */
