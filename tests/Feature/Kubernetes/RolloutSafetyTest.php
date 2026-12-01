@@ -267,6 +267,41 @@ it('keeps a guard that came with a version that could not be taken back', functi
     'addresses' => [['ingress_allowed_ips' => ['10.1.0.0/16']], 'web-ips', '10.1.0.0'],
 ])->with(['after the switch' => true, 'before it' => false]);
 
+it('lets in who both versions let in when a version cannot be taken back', function (array $had, array $asked, ?array $stays) {
+    $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)], 'ingress_allowed_ips' => $had]);
+    $world->finish(($this->deploy)());
+    $world->workload->update(['ingress_allowed_ips' => $asked, 'post_deployment_command' => 'true']);
+    $world->until($deployment = ($this->deploy)(), 'drain');
+    $world->fake->merge(['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'metadata' => ['name' => 'web', 'namespace' => 'shop'],
+        'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
+    DeployWorkload::cancel($deployment->refresh());
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Cancelled);
+    $stays === null ? expect($world->names('Ingress'))->toBe([]) : expect($world->get('Middleware', 'web-ips')['spec']['ipAllowList']['sourceRange'])->toEqualCanonicalizing($stays);
+})->with([
+    'wider' => [['10.1.2.0/24'], ['10.0.0.0/8'], ['10.1.2.0/24']],
+    'narrower' => [['10.0.0.0/8', '::1'], ['10.1.2.3'], ['10.1.2.3']],
+    'removed' => [['10.1.2.0/24'], [], ['10.1.2.0/24']],
+    'part of it' => [['10.1.0.0/16', 'fd00::/8'], ['10.1.5.0/24', 'fd00:1::/32', '192.168.0.1'], ['10.1.5.0/24', 'fd00:1::/32']],
+    'others' => [['10.1.0.0/16'], ['192.168.0.0/16'], null],
+]);
+
+it('serves no domain when its ingress cannot ask for the password that the later version has', function () {
+    $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)]]);
+    $world->cluster->forceFill(['ingress_class' => 'nginx'])->save();
+    $world->finish(($this->deploy)());
+    expect($world->names('Ingress'))->not->toBe([]);
+    $world->cluster->forceFill(['ingress_class' => 'traefik'])->save();
+    $world->workload->update(['is_http_basic_auth_enabled' => true, 'http_basic_auth_username' => 'sam', 'http_basic_auth_password' => 'open sesame']);
+    $world->until($deployment = ($this->deploy)(), 'start');
+    $world->step($deployment);
+    $world->fake->merge(['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'metadata' => ['name' => 'web', 'namespace' => 'shop'],
+        'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
+    DeployWorkload::cancel($deployment->refresh());
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($world->names('Ingress'))->toBe([]);
+});
+
 it('has no open port where who may call it is refused', function () {
     $world = ($this->make)(['published_ports' => [31000 => 80]]);
     $world->finish(($this->deploy)());

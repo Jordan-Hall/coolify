@@ -21,6 +21,7 @@ use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
 use Illuminate\Support\Collection;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * Brings a deployment to its end, one step at a time. A step that runs twice does the same as one, so a worker that
@@ -439,7 +440,8 @@ final class Rollout
     {
         $spec = $before->workloadSpec();
         $old = new WorkloadRenderer($spec);
-        $guarded = new WorkloadRenderer($this->guarded($spec));
+        $stricter = $this->guarded($spec);
+        $guarded = new WorkloadRenderer($stricter ?? $spec);
         $apply = fn (array $manifest): \Closure => fn () => $this->apply([$manifest], $spec);
         // What both versions have is no weaker now, even where it is refused.
         $isSame = fn (array $manifest): bool => in_array($manifest, $old->all(), false) && in_array($manifest, $this->renderer->all(), false);
@@ -449,7 +451,7 @@ final class Rollout
             $ports = array_filter([...$doors, ...self::doors($this->renderer)], fn (array $manifest): bool => ($manifest['spec']['type'] ?? '') === 'NodePort');
             $failed = [...$failed, ...$this->removeEach($ports)];
         }
-        [$refused, $isOpen] = $this->attemptEach($guarded->entry(), $apply, $isSame);
+        [$refused, $isOpen] = $stricter === null ? [[], true] : $this->attemptEach($guarded->entry(), $apply, $isSame);
         $failed = [...$failed, ...$refused];
         if ($isOpen) {
             // Better no domain than one without its password.
@@ -460,20 +462,44 @@ final class Rollout
         return [...$failed, ...$this->attempt([fn () => $this->prune($before, $guarded)])];
     }
 
-    /** The domains of one version, with the password and the addresses that the later one asks for. */
-    private function guarded(WorkloadSpec $spec): WorkloadSpec
+    /** The domains of one version with what the later one guards too, or null where the ingress cannot guard that. */
+    private function guarded(WorkloadSpec $spec): ?WorkloadSpec
     {
         $asked = $this->deployment->workloadSpec()->ingress;
-        if ($spec->ingress === null || $asked === null) {
+        $had = $spec->ingress;
+        if ($had === null || $asked === null) {
             return $spec;
         }
-
+        $password = $had->basicAuth ?? $asked->basicAuth;
+        $addresses = self::inBoth($had->allowedIps, $asked->allowedIps);
+        $isStricter = $password !== $had->basicAuth || $addresses !== $had->allowedIps;
+        if ($addresses === null || ($isStricter && ! $had->isTraefik())) {
+            return null;
+        }
         $data = $spec->toArray();
 
-        return WorkloadSpec::fromArray([...$data, 'ingress' => [...$data['ingress'],
-            'basicAuth' => $asked->basicAuth ?? $spec->ingress->basicAuth,
-            'allowedIps' => $asked->allowedIps === [] ? $spec->ingress->allowedIps : $asked->allowedIps,
-        ]]);
+        return WorkloadSpec::fromArray([...$data, 'ingress' => [...$data['ingress'], 'basicAuth' => $password, 'allowedIps' => $addresses]]);
+    }
+
+    /**
+     * @param  list<string>  $one  Empty is every address.
+     * @param  list<string>  $other
+     * @return ?list<string> The addresses in both. Null is none.
+     */
+    private static function inBoth(array $one, array $other): ?array
+    {
+        if ($one === [] || $other === [] || $one === $other) {
+            return $one === [] ? $other : $one;
+        }
+        $within = fn (array $ranges, array $of): array => array_filter($ranges, function (string $range) use ($of): bool {
+            [$address, $bits] = [...explode('/', $range), null];
+            $size = fn (?string $bits): int => (int) ($bits ?? (str_contains($address, ':') ? 128 : 32));
+
+            return array_any($of, fn (string $wide): bool => IpUtils::checkIp($address, $wide) && $size($bits) >= $size(explode('/', $wide)[1] ?? null));
+        });
+        $both = array_values(array_unique([...$within($one, $other), ...$within($other, $one)]));
+
+        return $both === [] ? null : $both;
     }
 
     /**
