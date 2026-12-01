@@ -27,7 +27,8 @@ final class CloneWorkload
     /** What belongs to one application only. Every other column is copied. */
     private const array OWN = [
         'id', 'uuid', 'team_id', 'project_id', 'environment_id', 'kubernetes_cluster_id', 'name', 'namespace', 'namespace_uid', 'object_kind', 'object_name', 'adopted', 'secret_key',
-        'desired_state', 'restarts', 'published_ports', 'domain_routes', 'is_maintenance_enabled', 'deleting_at', 'is_deleting_volumes', 'deletion_message', 'created_at', 'updated_at',
+        'desired_state', 'restarts', 'published_ports', 'domain_routes', 'is_maintenance_enabled', 'deleting_at', 'is_deleting_volumes', 'deletion_message', 'preview_of_id', 'pull_request_id', 'is_pull_request_from_fork',
+        'manual_webhook_secret_github', 'manual_webhook_secret_gitlab', 'manual_webhook_secret_bitbucket', 'manual_webhook_secret_gitea', 'created_at', 'updated_at',
     ];
 
     public static function run(User $user, KubernetesWorkload $source, Environment $environment, KubernetesCluster $cluster, string $namespace, string $name, bool $withVolumes = false): KubernetesWorkload
@@ -51,10 +52,10 @@ final class CloneWorkload
         $claims = $withVolumes ? $volumes->mapWithKeys(fn (KubernetesVolume $volume): array => [$volume->id => self::claim($user, $source, $volume)])->all() : [];
 
         return DB::transaction(function () use ($user, $source, $environment, $cluster, $namespace, $name, $volumes, $claims): KubernetesWorkload {
-            $workload = CreateWorkload::run($user, $environment, $cluster, $namespace, ['name' => $name, 'image' => $source->image]);
+            $workload = CreateWorkload::run($user, $environment, $cluster, $namespace, ['name' => $name, 'image' => $source->build_pack === null ? $source->image : 'new']);
             $workload->setRawAttributes([...$workload->getAttributes(), ...array_diff_key($source->fresh()->getAttributes(), array_flip(self::OWN))])->save();
             // The copy pulls with a login of the team, which is a new use of it.
-            $workload->registry_credential_id === null || Gate::forUser($user)->authorize('useTeamCredentials', $workload);
+            ($workload->registry_credential_id ?? $workload->github_app_id ?? $workload->private_key_id) === null || Gate::forUser($user)->authorize('useTeamCredentials', $workload);
             foreach ($volumes as $volume) {
                 // A claim that something else made stays with the first one.
                 $workload->volumes()->make($volume->only(['name', 'mount_path', 'size', 'storage_class', 'is_shared', 'is_read_only']))

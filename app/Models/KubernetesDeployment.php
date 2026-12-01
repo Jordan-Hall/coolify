@@ -15,14 +15,14 @@ class KubernetesDeployment extends BaseModel
     protected $guarded = [];
 
     /** It holds the values of variables. */
-    protected $hidden = ['spec', 'log'];
+    protected $hidden = ['spec', 'log', 'build', 'build_state'];
 
     protected $attributes = ['status' => 'queued', 'stage' => 'build', 'new_pods' => 0, 'old_pods' => 0, 'is_cancel_requested' => false, 'is_forced' => false];
 
     protected function casts(): array
     {
         return [
-            'spec' => 'encrypted:array', 'log' => 'encrypted:array', 'is_cancel_requested' => 'boolean', 'is_forced' => 'boolean', 'ending' => KubernetesDeploymentStatus::class,
+            'build' => 'encrypted:array', 'build_state' => 'array', 'build_started_at' => 'datetime', 'spec' => 'encrypted:array', 'log' => 'encrypted:array', 'is_cancel_requested' => 'boolean', 'is_forced' => 'boolean', 'ending' => KubernetesDeploymentStatus::class,
             'status' => KubernetesDeploymentStatus::class, 'stage' => KubernetesDeploymentStage::class,
             'started_at' => 'datetime', 'heartbeat_at' => 'datetime', 'finished_at' => 'datetime', 'progressed_at' => 'datetime',
         ];
@@ -70,15 +70,26 @@ class KubernetesDeployment extends BaseModel
         return "kubernetes-deployment:$id";
     }
 
+    public function buildCluster(): BelongsTo
+    {
+        return $this->belongsTo(KubernetesCluster::class, 'build_cluster_id');
+    }
+
     /** Adds a line to the log, without the values of secrets. */
     public function line(string $text, string $type = 'stdout'): void
     {
+        $this->lines([$text], $type);
+    }
+
+    /** @param list<string> $texts */
+    public function lines(array $texts, string $type = 'stdout'): void
+    {
         $spec = $this->workloadSpec();
         // A longer value first, or a part of it would stay.
-        $hidden = array_filter([...array_values($spec->environment), ...array_values($spec->files), ...array_map(fn (File $file): string => $file->content, $spec->mounts), (string) $spec->ingress?->basicAuth], fn (string $value): bool => strlen($value) >= 4);
+        $hidden = array_filter([...array_values($spec->environment), ...array_values($spec->files), ...array_values($this->build['arguments'] ?? []), ...array_values($this->build['secrets'] ?? []), ...array_map(fn (File $file): string => $file->content, $spec->mounts), (string) $spec->ingress?->basicAuth], fn (string $value): bool => strlen($value) >= 4);
         usort($hidden, fn (string $a, string $b): int => strlen($b) <=> strlen($a));
-        $text = str_replace($hidden, '(hidden)', $text);
-        $this->log = [...array_slice($this->log ?? [], -4999), ['at' => now()->toIso8601ZuluString(), 'stage' => $this->stage->value, 'type' => $type, 'text' => mb_substr($text, 0, 4000)]];
+        $lines = array_map(fn (string $text): array => ['at' => now()->toIso8601ZuluString(), 'stage' => $this->stage->value, 'type' => $type, 'text' => mb_substr(str_replace($hidden, '(hidden)', $text), 0, 4000)], $texts);
+        $this->log = array_slice([...$this->log ?? [], ...$lines], -5000);
         $this->save();
     }
 }

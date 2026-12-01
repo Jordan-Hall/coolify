@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\KubernetesDeploymentStatus;
+use App\Services\Kubernetes\Build\BuildPack;
+use App\Services\Kubernetes\Build\BuildSpec;
 use App\Services\Kubernetes\Deploy\Adopted;
 use App\Services\Kubernetes\Deploy\File;
 use App\Services\Kubernetes\Deploy\HealthCheck;
@@ -31,7 +33,7 @@ class KubernetesWorkload extends BaseModel
 
     protected $guarded = [];
 
-    protected $hidden = ['secret_key', 'http_basic_auth_password', 'http_basic_auth_password_hash'];
+    protected $hidden = ['manual_webhook_secret_github', 'manual_webhook_secret_gitlab', 'manual_webhook_secret_bitbucket', 'manual_webhook_secret_gitea', 'secret_key', 'http_basic_auth_password', 'http_basic_auth_password_hash'];
 
     protected $attributes = [
         'object_kind' => 'Deployment', 'desired_state' => 'running', 'restarts' => 0,
@@ -43,6 +45,8 @@ class KubernetesWorkload extends BaseModel
         'deployment_command_timeout' => 3600,
         'www_redirect' => 'both', 'force_https' => true, 'permanent_redirect' => true, 'is_http_basic_auth_enabled' => false,
         'is_gzip_enabled' => true, 'is_stripprefix_enabled' => true,
+        'is_spa' => false, 'is_git_submodules_enabled' => true, 'is_git_lfs_enabled' => true, 'is_git_shallow_clone_enabled' => true,
+        'use_build_secrets' => false, 'inject_build_args_to_dockerfile' => true, 'include_source_commit_in_build' => false, 'disable_build_cache' => false, 'is_pull_request_from_fork' => false,
         'is_env_sorting_enabled' => false, 'include_coolify_default_variables' => true, 'redact_all_env_values_in_logs' => false,
     ];
 
@@ -50,9 +54,10 @@ class KubernetesWorkload extends BaseModel
     {
         return [
             ...array_fill_keys(['adopted', 'ports', 'published_ports', 'domain_routes', 'capabilities', 'command', 'arguments', 'custom_labels', 'node_selector', 'ingress_allowed_ips', 'ingress_request_headers', 'ingress_response_headers'], 'array'),
-            ...array_fill_keys(['secret_key', 'http_basic_auth_password', 'http_basic_auth_password_hash'], 'encrypted'),
-            ...array_fill_keys(['is_deleting_volumes', 'is_maintenance_enabled', 'is_auto_cancel_enabled', 'is_auto_deploy_enabled', 'read_only_root', 'health_check_enabled', 'force_https', 'permanent_redirect', 'is_http_basic_auth_enabled', 'is_gzip_enabled', 'is_stripprefix_enabled', 'is_env_sorting_enabled', 'include_coolify_default_variables', 'redact_all_env_values_in_logs'], 'boolean'),
+            ...array_fill_keys(['manual_webhook_secret_github', 'manual_webhook_secret_gitlab', 'manual_webhook_secret_bitbucket', 'manual_webhook_secret_gitea', 'secret_key', 'http_basic_auth_password', 'http_basic_auth_password_hash'], 'encrypted'),
+            ...array_fill_keys(['is_spa', 'is_git_submodules_enabled', 'is_git_lfs_enabled', 'is_git_shallow_clone_enabled', 'use_build_secrets', 'inject_build_args_to_dockerfile', 'include_source_commit_in_build', 'disable_build_cache', 'is_pull_request_from_fork', 'is_deleting_volumes', 'is_maintenance_enabled', 'is_auto_cancel_enabled', 'is_auto_deploy_enabled', 'read_only_root', 'health_check_enabled', 'force_https', 'permanent_redirect', 'is_http_basic_auth_enabled', 'is_gzip_enabled', 'is_stripprefix_enabled', 'is_env_sorting_enabled', 'include_coolify_default_variables', 'redact_all_env_values_in_logs'], 'boolean'),
             ...array_fill_keys(['replicas', 'max_replicas', 'cpu_target', 'gpus', 'run_as_user', 'fs_group', 'drain_seconds', 'stop_seconds', 'restarts', 'health_check_port', 'health_check_interval', 'health_check_timeout', 'health_check_retries', 'health_check_start_period', 'deployment_command_timeout'], 'integer'),
+            'build_pack' => BuildPack::class,
             'pod_profile' => PodProfile::class,
             'deleting_at' => 'datetime',
         ];
@@ -210,7 +215,13 @@ class KubernetesWorkload extends BaseModel
     {
         $deployed = $this->deployed();
 
-        return $deployed !== null && ! hash_equals($deployed->spec_hash, $this->spec($deployed->image)->hash());
+        if ($deployed === null) {
+            return false;
+        }
+
+        // Also when it makes no image of its own any more, or makes one now.
+        return ! hash_equals($deployed->spec_hash, $this->spec($deployed->image)->hash())
+            || (string) $deployed->build_hash !== (string) $this->buildSpec()?->hash($this->secret_key);
     }
 
     public function healthCheck(): ?HealthCheck
@@ -233,7 +244,7 @@ class KubernetesWorkload extends BaseModel
 
         return new WorkloadSpec(
             uuid: $this->uuid, key: $this->secret_key, name: $this->object_name, namespace: $this->namespace,
-            environmentUuid: $this->environment->uuid, image: $image ?? $this->image,
+            environmentUuid: $this->environment->uuid, image: $image ?? $this->imageName(),
             replicas: $this->desired_state === 'stopped' ? 0 : $this->replicas,
             maxReplicas: $this->desired_state === 'stopped' ? null : $this->max_replicas,
             cpuTarget: $this->cpu_target, ports: $this->ports ?? [],
@@ -290,20 +301,101 @@ class KubernetesWorkload extends BaseModel
     {
         $credential = $this->registryCredential;
 
-        return $credential === null || $credential->team_id !== $this->team_id || ! $credential->matchesImage($image) ? null : ['username' => $credential->username, 'password' => $credential->password];
+        if ($credential !== null && $credential->team_id === $this->team_id && $credential->matchesImage($image)) {
+            return ['username' => $credential->username, 'password' => $credential->password];
+        }
+        $build = $this->buildCredential();
+
+        return $build === null || ! $build->matchesImage($image) ? null : ['username' => $build->username, 'password' => $build->password];
+    }
+
+    /** What an application runs before its image is made is never pulled. */
+    private function imageName(): string
+    {
+        return $this->build_pack === null || ($name = $this->buildRepository()) === null ? $this->image : "$name:{$this->uuid}";
+    }
+
+    /** Where its images go, without a tag. The registry of a cluster is for the team of the cluster only. */
+    public function buildRepository(): ?string
+    {
+        return $this->build_repository ?? ($this->cluster->team_id === $this->team_id ? $this->cluster->build_repository : null);
+    }
+
+    private function buildCredential(): ?RegistryCredential
+    {
+        if ($this->build_pack === null) {
+            return null;
+        }
+        $credential = $this->build_repository !== null ? $this->registryCredential : ($this->cluster->team_id === $this->team_id ? $this->cluster->buildRegistryCredential : null);
+
+        return $credential?->team_id === $this->team_id ? $credential : null;
+    }
+
+    /** The logins of a build: the one that the application pulls with, and the one of where the image goes. */
+    public function buildLogin(string $image): ?string
+    {
+        $store = $this->buildCredential();
+
+        return self::logins([$this->registryCredential?->team_id === $this->team_id ? $this->registryCredential : null, $store?->matchesImage($image) ? $store : null]);
+    }
+
+    /** What the next deployment makes. Null for an application that runs an image that is there. */
+    public function buildSpec(): ?BuildSpec
+    {
+        $pack = $this->build_pack;
+        $image = $this->buildRepository();
+        if ($pack === null || $image === null) {
+            return null;
+        }
+        $values = $this->environment_variables()->where('is_buildtime', true)->get()->mapWithKeys(fn (EnvironmentVariable $variable): array => [$variable->key => (string) $this->value($variable)])->all();
+        if ($this->include_coolify_default_variables) {
+            $values += array_filter(['COOLIFY_APP_NAME' => $this->name, 'COOLIFY_PROJECT_NAME' => $this->project?->name, 'COOLIFY_ENVIRONMENT_NAME' => $this->environment?->name, 'COOLIFY_BRANCH' => $this->git_branch], filled(...));
+        }
+        ksort($values);
+        $isSecret = $this->use_build_secrets || ! $pack->isDockerfile();
+
+        return new BuildSpec(
+            pack: $pack, image: $image,
+            repository: $pack->hasRepository() ? $this->git_repository : null, ref: $pack->hasRepository() ? $this->git_branch : null,
+            commit: $pack->hasRepository() && $this->git_commit_sha !== 'HEAD' ? $this->git_commit_sha : null,
+            baseDirectory: (string) $this->base_directory, dockerfileLocation: $this->dockerfile_location,
+            dockerfile: $pack === BuildPack::Inline ? $this->dockerfile : null,
+            publishDirectory: $this->publish_directory, target: $this->build_target,
+            installCommand: $this->install_command, buildCommand: $this->build_command, startCommand: $this->build_start_command,
+            staticImage: $this->static_image, nginxConfiguration: $pack->isServed($this->publish_directory) ? $this->nginxConfiguration() : null,
+            hasSubmodules: $this->is_git_submodules_enabled, hasLfs: $this->is_git_lfs_enabled, isShallow: $this->is_git_shallow_clone_enabled,
+            arguments: $isSecret ? [] : $values, secrets: $isSecret ? $values : [],
+            injectsArguments: $this->inject_build_args_to_dockerfile, hasSourceCommit: $this->include_source_commit_in_build,
+            isCacheDisabled: $this->disable_build_cache, isUntrusted: $this->is_pull_request_from_fork,
+            isRegistryInsecure: $this->build_repository === null && $this->cluster->is_build_registry_insecure,
+            githubAppId: $this->github_app_id, privateKeyId: $this->private_key_id,
+        );
+    }
+
+    /** The web server does not run as root, so it cannot listen on port 80. */
+    private function nginxConfiguration(): string
+    {
+        return filled($this->custom_nginx_configuration) ? $this->custom_nginx_configuration
+            : preg_replace('/\Aserver\s*\{/', 'server { listen '.($this->ports[0] ?? 8080).';', ltrim(defaultNginxConfiguration($this->is_spa ? 'spa' : 'static')));
     }
 
     /** The login of the registry, in the form that Kubernetes reads. */
     private function pullConfig(): ?string
     {
-        $credential = $this->registryCredential;
+        return self::logins([$this->registryCredential?->team_id === $this->team_id ? $this->registryCredential : null, $this->buildCredential()]);
+    }
 
-        return $credential === null || $credential->team_id !== $this->team_id ? null : json_encode(['auths' => [
+    /** @param list<?RegistryCredential> $credentials The later one is taken when two are for one registry. */
+    private static function logins(array $credentials): ?string
+    {
+        $auths = [];
+        foreach (array_filter($credentials) as $credential) {
             // Docker Hub has this name in a file of logins.
-            in_array($credential->registry, ['docker.io', 'index.docker.io', 'registry-1.docker.io'], true) ? 'https://index.docker.io/v1/' : $credential->registry => [
-                'username' => $credential->username, 'password' => $credential->password, 'auth' => base64_encode("{$credential->username}:{$credential->password}"),
-            ],
-        ]], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+            $registry = in_array($credential->registry, ['docker.io', 'index.docker.io', 'registry-1.docker.io'], true) ? 'https://index.docker.io/v1/' : $credential->registry;
+            $auths[$registry] = ['username' => $credential->username, 'password' => $credential->password, 'auth' => base64_encode("{$credential->username}:{$credential->password}")];
+        }
+
+        return $auths === [] ? null : json_encode(['auths' => $auths], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
     }
 
     /**

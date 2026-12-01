@@ -79,6 +79,10 @@ return [
 
         // Serves the maintenance page of an application in a cluster.
         'maintenance_image' => env('KUBERNETES_MAINTENANCE_IMAGE', 'docker.io/nginxinc/nginx-unprivileged:1.29-alpine'),
+        // What an image build in a cluster runs.
+        'builder_image' => env('KUBERNETES_BUILDER_IMAGE', 'ghcr.io/coollabsio/coolify-builder:1.0.0'),
+        'buildkit_image' => env('KUBERNETES_BUILDKIT_IMAGE', 'docker.io/moby/buildkit:v0.34.1-rootless'),
+        'railpack_frontend' => env('KUBERNETES_RAILPACK_FRONTEND', 'ghcr.io/railwayapp/railpack-frontend:v0.43.0'),
         'role' => env('COOLIFY_POD_ROLE'),
         // Who upgrades this installation: helm or coolifyctl.
         'owner' => env('COOLIFY_OWNER', 'helm'),

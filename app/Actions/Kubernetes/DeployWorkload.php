@@ -10,6 +10,7 @@ use App\Models\KubernetesDeployment;
 use App\Models\KubernetesWorkload;
 use App\Models\User;
 use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\Build\BuildPack;
 use App\Services\Kubernetes\Deploy\Rollout;
 use App\Services\Kubernetes\Deploy\WorkloadSpec;
 use App\Services\Kubernetes\ErrorCode;
@@ -31,7 +32,10 @@ final class DeployWorkload
             $workload->update(['desired_state' => 'running']);
         }
 
-        return self::queue($workload, $user, $trigger, $workload->spec($image), ['commit' => $commit, 'is_forced' => $force], $cancelPrevious);
+        // An image that somebody names is there already.
+        $build = $image === null ? self::build($workload, $commit, $force) : [];
+
+        return self::queue($workload, $user, $trigger, $workload->spec($image), $build + ['commit' => $commit, 'is_forced' => $force], $cancelPrevious);
     }
 
     /** The image of an earlier deployment, with the settings as they are now. */
@@ -45,7 +49,7 @@ final class DeployWorkload
             $workload->update(['desired_state' => 'running']);
         }
 
-        return self::queue($workload, $user, 'rollback', $workload->spec($to->spec['image']), ['commit' => $to->commit, 'rollback_of_id' => $to->id]);
+        return self::queue($workload, $user, 'rollback', $workload->spec($to->spec['image']), ['commit' => $to->commit, 'build_hash' => $to->build_hash, 'rollback_of_id' => $to->id]);
     }
 
     public static function restart(KubernetesWorkload $workload, ?User $user): KubernetesDeployment
@@ -87,7 +91,33 @@ final class DeployWorkload
         $last = $workload->deployed() ?? throw new KubernetesException(ErrorCode::Refused, 'Deploy the application first.');
         $workload->update(['desired_state' => $state]);
 
-        return self::queue($workload, $user, $trigger, self::scaled($workload, $last->spec, $state === 'stopped'), ['commit' => $last->commit]);
+        return self::queue($workload, $user, $trigger, self::scaled($workload, $last->spec, $state === 'stopped'), ['commit' => $last->commit, 'build_hash' => $last->build_hash]);
+    }
+
+    /** @return array<string, mixed> What the deployment makes before it starts pods. */
+    private static function build(KubernetesWorkload $workload, ?string $commit, bool $force): array
+    {
+        if ($workload->build_pack === null) {
+            return [];
+        }
+        $spec = $workload->buildSpec() ?? throw new KubernetesException(ErrorCode::Refused, 'Choose where the images of this application are stored.');
+        if ($spec->pack->hasRepository() && (blank($spec->repository) || blank($spec->ref))) {
+            throw new KubernetesException(ErrorCode::Refused, 'Choose the repository and the branch of this application.');
+        }
+        if ($spec->pack === BuildPack::Inline && blank($spec->dockerfile)) {
+            throw new KubernetesException(ErrorCode::Refused, 'Enter the Dockerfile of this application.');
+        }
+        $on = $workload->cluster->buildsOn();
+        if ($on->build_namespace === null) {
+            throw new KubernetesException(ErrorCode::Refused, "Choose where {$on->name} builds images, in its settings.");
+        }
+        $commit = $spec->pack->hasRepository() && $commit !== 'HEAD' ? $commit : null;
+        if ($commit !== null && preg_match('/\A([0-9a-f]{40}|[0-9a-f]{64})\z/', $commit) !== 1) {
+            throw new KubernetesException(ErrorCode::Invalid, 'Give the whole commit.');
+        }
+        $commit ??= $spec->commit;
+
+        return ['commit' => $commit, 'build' => ['commit' => $commit, 'isCacheDisabled' => $spec->isCacheDisabled || $force] + $spec->toArray(), 'build_hash' => $spec->hash($workload->secret_key)];
     }
 
     /** @param array<string, mixed> $spec */
@@ -164,7 +194,7 @@ final class DeployWorkload
             $next = $workload->deployments()->active()->exists() ? null : $workload->deployments()->where('status', Status::Queued)->latest('id')->first();
             if ($now !== null && in_array($next?->trigger, self::LIFECYCLE, true) && ($last = $now->deployed()) !== null) {
                 // Another version may have come while it waited.
-                $next->update(['commit' => $last->commit] + self::stored(self::scaled($now, $last->spec, $next->trigger === 'stop')));
+                $next->update(['commit' => $last->commit, 'build_hash' => $last->build_hash] + self::stored(self::scaled($now, $last->spec, $next->trigger === 'stop')));
             }
             $next?->update(['active_workload_id' => $workload->id, 'heartbeat_at' => now()]);
 

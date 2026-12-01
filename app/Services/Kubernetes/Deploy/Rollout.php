@@ -14,6 +14,7 @@ use App\Models\KubernetesWorkload;
 use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\Access\NamespaceIdentity;
 use App\Services\Kubernetes\Action;
+use App\Services\Kubernetes\Build\BuildRun;
 use App\Services\Kubernetes\Data\Container;
 use App\Services\Kubernetes\Data\LogLine;
 use App\Services\Kubernetes\Data\ObjectRef;
@@ -34,7 +35,7 @@ final class Rollout
     public const int KEPT = 10;
 
     /** What leads to an application from outside. */
-    private const array ENTRIES = ['Ingress', 'IngressRoute', 'HTTPRoute'];
+    private const array ENTRIES = ['Ingress'];
 
     /** What pods start with or are kept by. */
     private const array POD_NEEDS = ['Secret', 'ConfigMap', 'ServiceAccount', 'PodDisruptionBudget', 'HorizontalPodAutoscaler'];
@@ -89,7 +90,7 @@ final class Rollout
         }
         try {
             return match ($this->deployment->stage) {
-                Stage::Build => $this->pin(),
+                Stage::Build => $this->deployment->build === null ? $this->pin() : $this->build(),
                 Stage::Checks => $this->check(),
                 Stage::Migrate => $this->migrate(),
                 Stage::Start, Stage::Switch, Stage::Drain => $this->roll(),
@@ -120,6 +121,22 @@ final class Rollout
             $this->deployment->line($digest === null ? "The registry did not tell the digest of {$spec->image}. The cluster pulls it by its tag." : "{$spec->image} is $digest.");
             $digest === null || $this->deployment->update(['spec' => ['image' => "{$spec->image}@$digest"] + $this->deployment->spec]);
         }
+
+        return $this->next(Stage::Checks);
+    }
+
+    private function build(): bool
+    {
+        $run = new BuildRun($this->gateway, $this->deployment);
+        if (! isset($this->deployment->build_state['image'])) {
+            $image = $run->step();
+            if ($image === null) {
+                return true;
+            }
+            $spec = ['image' => $image] + $this->deployment->spec;
+            $this->deployment->update(['image' => $image, 'spec' => $spec, 'spec_hash' => WorkloadSpec::fromArray($spec)->hash(), 'build_state' => ['image' => $image] + $this->deployment->build_state]);
+        }
+        $run->clean();
 
         return $this->next(Stage::Checks);
     }
@@ -361,11 +378,13 @@ final class Rollout
     {
         $this->deployment->update(['ending' => $status, 'ending_message' => $message] + ($this->deployment->ending === null ? ['progressed_at' => now()] : []));
         $before = $this->before();
-        try {
-            $this->removeCopyJobs();
-        } catch (KubernetesException $exception) {
-            if ($this->isTemporary($exception) && ! $this->isLate()) {
-                return true;
+        foreach ([fn () => $this->removeCopyJobs(), fn () => $this->deployment->build === null || new BuildRun($this->gateway, $this->deployment)->clean()] as $step) {
+            try {
+                $step();
+            } catch (KubernetesException $exception) {
+                if ($this->isTemporary($exception) && ! $this->isLate()) {
+                    return true;
+                }
             }
         }
         if ($before === null) {
@@ -694,10 +713,10 @@ final class Rollout
             }
         }
         // A domain that could not be taken away is in no version any more, and has no guard of one.
-        $this->workload->cluster->objects()->where('namespace', $this->workload->namespace)->whereNull('owner_uid')->whereIn('kind', self::ENTRIES)
+        $this->workload->cluster->objects()->where('namespace', $this->workload->namespace)->whereNull('owner_uid')->where(['api_version' => 'networking.k8s.io/v1', 'kind' => 'Ingress'])
             ->where('labels->'.WorkloadRenderer::WORKLOAD, $this->workload->uuid)
             ->each(function (KubernetesObject $object) use ($kept, &$gone): void {
-                isset($kept["{$object->kind}/{$object->name}"]) || $gone["{$object->kind}/{$object->name}"] = $object->ref();
+                isset($kept["{$object->kind}/{$object->name}"]) || $gone["{$object->kind}/{$object->name}"] ??= $object->ref();
             });
         $failed = $this->attempt(array_map(fn (ObjectRef $ref): \Closure => fn () => $this->remove($ref), array_values($gone)));
         $failed === [] || throw (array_find($failed, $this->isTemporary(...)) ?? $failed[0]);

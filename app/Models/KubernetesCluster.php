@@ -35,6 +35,13 @@ class KubernetesCluster extends BaseModel
             'last_seen_at' => 'immutable_datetime',
             'inventory_cursor' => 'integer',
             'inventory_generation' => 'integer',
+            'is_build_registry_insecure' => 'boolean',
+            'is_build_network_private' => 'boolean',
+            'build_node_selector' => 'array',
+            'build_tolerations' => 'array',
+            'build_networks' => 'array',
+            'build_timeout' => 'integer',
+            'concurrent_builds' => 'integer',
             'inventory_at' => 'immutable_datetime',
         ];
     }
@@ -79,6 +86,22 @@ class KubernetesCluster extends BaseModel
         return route($this->team_id === $teamId ? 'kubernetes-cluster.show' : 'kubernetes-cluster.pods', ['cluster_uuid' => $this->uuid]);
     }
 
+    public function buildRegistryCredential(): BelongsTo
+    {
+        return $this->belongsTo(RegistryCredential::class);
+    }
+
+    public function buildCluster(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'build_cluster_id');
+    }
+
+    /** The cluster that makes the images of this one. Only a cluster of the same team may. */
+    public function buildsOn(): self
+    {
+        return $this->buildCluster?->team_id === $this->team_id ? $this->buildCluster : $this;
+    }
+
     public function namespaces(): HasMany
     {
         return $this->hasMany(KubernetesNamespace::class);
@@ -107,7 +130,8 @@ class KubernetesCluster extends BaseModel
     /** @return list<string> Namespaces, beside those of Kubernetes, that nobody should change by accident. */
     public function systemNamespaces(): array
     {
-        return ['coolify', 'coolify-access', 'coolify-system'];
+        // Pods of a build may do more than others.
+        return array_values(array_filter(['coolify', 'coolify-access', 'coolify-system', $this->build_namespace]));
     }
 
     /** @return array{0: string, 1: string} The label and the type of the status badge. */

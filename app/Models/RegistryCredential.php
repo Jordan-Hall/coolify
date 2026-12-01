@@ -72,7 +72,7 @@ class RegistryCredential extends BaseModel
         if ($count > 0) {
             return "This credential is used by {$count} ".str('application')->plural($count).'. Select another credential there first.';
         }
-        $clusters = $this->clusters()->count();
+        $clusters = $this->clusters()->count() + KubernetesCluster::query()->where('build_registry_credential_id', $this->id)->count();
 
         return $clusters === 0 ? null : "This credential is the image storage login of {$clusters} ".str('cluster')->plural($clusters).'. Select another credential there first.';
     }
