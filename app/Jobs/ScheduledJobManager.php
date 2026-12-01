@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Actions\Kubernetes\RunWorkloadCommand;
 use App\Actions\Node\BackupNodeVolume;
 use App\Actions\Node\CleanupNodeImages;
 use App\Actions\Node\DumpNodeDatabase;
@@ -330,6 +331,7 @@ class ScheduledJobManager implements ShouldQueue
             'application.destination.server.settings',
             'application.destination.server.team.subscription',
             'nodeWorkload',
+            'kubernetesWorkload.cluster',
         ])
             ->where('enabled', true)
             ->when($lastTaskId !== null, fn (Builder $query) => $query->where('id', '>', $lastTaskId))
@@ -388,6 +390,12 @@ class ScheduledJobManager implements ShouldQueue
 
         foreach ($tasks as $task) {
             try {
+                if ($task->kubernetes_workload_id !== null) {
+                    $this->processScheduledPodTask($task);
+
+                    continue;
+                }
+
                 if ($task->node_workload_id !== null) {
                     $this->processScheduledClusterTask($task);
 
@@ -744,6 +752,43 @@ class ScheduledJobManager implements ShouldQueue
                     'team_id' => $task->team_id,
                     'node_id' => $node->id,
                 ]);
+            }
+        } catch (\Throwable $e) {
+            Log::channel('scheduled-errors')->error('Error processing task', [
+                'task_id' => $task->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /** A task of an application in a Kubernetes cluster runs in one of its pods, at the time of the instance. */
+    private function processScheduledPodTask(ScheduledTask $task): void
+    {
+        try {
+            $workload = $task->kubernetesWorkload;
+            $scheduleKey = "scheduled-task:{$task->id}";
+            $delivery = app(ScheduledJobDeliveryService::class);
+            $skipReason = match (true) {
+                ! kubernetesEnabled() => 'kubernetes_disabled',
+                // What nobody sees now may well run, but nothing can be run in it.
+                $workload->cluster->is_connected === false => 'cluster_disconnected',
+                $workload->deleting_at !== null || RunWorkloadCommand::pods($workload)->isEmpty() => 'application_not_running',
+                isCloud() && $task->team_id !== 0 && ! data_get(Team::query()->with('subscription')->find($task->team_id), 'subscription.stripe_invoice_paid', false) => 'subscription_unpaid',
+                default => null,
+            };
+            $context = ['task_id' => $task->id, 'task_name' => $task->name, 'team_id' => $task->team_id];
+            if ($skipReason !== null) {
+                if ($delivery->recordSkipped($scheduleKey, $task->frequency, $this->instanceTimezone(), $this->executionTime)) {
+                    $this->skippedCount++;
+                    $this->logSkip('task', $skipReason, $context);
+                }
+
+                return;
+            }
+
+            if ($delivery->recordAndPublish($scheduleKey, $task->frequency, $this->instanceTimezone(), 'scheduled-task', $task->id, [], $this->executionTime)) {
+                $this->dispatchedCount++;
+                Log::channel('scheduled')->info('Task dispatched', $context);
             }
         } catch (\Throwable $e) {
             Log::channel('scheduled-errors')->error('Error processing task', [

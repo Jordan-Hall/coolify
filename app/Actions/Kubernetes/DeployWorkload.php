@@ -2,6 +2,8 @@
 
 namespace App\Actions\Kubernetes;
 
+use App\Enums\CancelPreviousDeployments;
+use App\Enums\KubernetesDeploymentStage as Stage;
 use App\Enums\KubernetesDeploymentStatus as Status;
 use App\Jobs\Kubernetes\DeployKubernetesWorkloadJob;
 use App\Models\KubernetesDeployment;
@@ -17,14 +19,16 @@ use Illuminate\Support\Facades\DB;
 /** The only way to change what runs of a workload. Who calls it has checked the policy of the workload. */
 final class DeployWorkload
 {
+    private const array AUTOMATIC = ['api', 'webhook', 'mcp'];
+
     /** Deploys the settings as they are now. */
-    public static function deploy(KubernetesWorkload $workload, ?User $user, string $trigger = 'manual', ?string $image = null, ?string $commit = null, bool $force = false): KubernetesDeployment
+    public static function deploy(KubernetesWorkload $workload, ?User $user, string $trigger = 'manual', ?string $image = null, ?string $commit = null, bool $force = false, CancelPreviousDeployments $cancelPrevious = CancelPreviousDeployments::NONE): KubernetesDeployment
     {
         if ($workload->desired_state !== 'running') {
             $workload->update(['desired_state' => 'running']);
         }
 
-        return self::queue($workload, $user, $trigger, $workload->spec($image), ['commit' => $commit, 'is_forced' => $force]);
+        return self::queue($workload, $user, $trigger, $workload->spec($image), ['commit' => $commit, 'is_forced' => $force], $cancelPrevious);
     }
 
     /** The image of an earlier deployment, with the settings as they are now. */
@@ -86,7 +90,7 @@ final class DeployWorkload
     }
 
     /** @param array<string, mixed> $more */
-    private static function queue(KubernetesWorkload $workload, ?User $user, string $trigger, WorkloadSpec $spec, array $more): KubernetesDeployment
+    private static function queue(KubernetesWorkload $workload, ?User $user, string $trigger, WorkloadSpec $spec, array $more, CancelPreviousDeployments $cancelPrevious = CancelPreviousDeployments::NONE): KubernetesDeployment
     {
         if (! kubernetesEnabled()) {
             throw new KubernetesException(ErrorCode::Refused, 'Kubernetes is switched off.');
@@ -103,7 +107,7 @@ final class DeployWorkload
         if ($problems !== []) {
             throw new KubernetesException(ErrorCode::Invalid, implode(' ', $problems));
         }
-        $deployment = DB::transaction(function () use ($workload, $user, $trigger, $spec, $more): KubernetesDeployment {
+        $deployment = DB::transaction(function () use ($workload, $user, $trigger, $spec, $more, $cancelPrevious): KubernetesDeployment {
             $now = KubernetesWorkload::withoutGlobalScopes()->lockForUpdate()->findOrFail($workload->id);
             if ($now->deleting_at !== null) {
                 throw new KubernetesException(ErrorCode::Refused, 'The application is being deleted.');
@@ -111,6 +115,13 @@ final class DeployWorkload
             // One waits at most, and it is the newest.
             $workload->deployments()->where('status', Status::Queued)->whereNull('active_workload_id')
                 ->update(['status' => Status::Cancelled, 'message' => 'A newer deployment took its place.', 'finished_at' => now()]);
+
+            // What nobody asked for by hand can give way, as long as it has changed nothing that serves.
+            $isGivingWay = in_array($trigger, self::AUTOMATIC, true) && ($workload->is_auto_cancel_enabled || $cancelPrevious === CancelPreviousDeployments::BUILDING);
+            $active = $isGivingWay ? $workload->active() : null;
+            if ($active !== null && in_array($active->trigger, self::AUTOMATIC, true) && $active->stage->isBefore(Stage::Start)) {
+                $active->update(['is_cancel_requested' => true]);
+            }
 
             return $workload->deployments()->create($more + [
                 'user_id' => $user?->id, 'trigger' => $trigger, 'image' => $spec->image, 'spec' => ['maintenance' => null] + $spec->toArray(), 'spec_hash' => $spec->hash(),

@@ -112,11 +112,12 @@ interface KubernetesGateway
     public function openExec(KubernetesCluster $cluster, Container $container, array $command): string;
 
     /**
-     * Runs a short command and waits for it. The input is at most 1 MiB and the output 4 MiB.
+     * Runs a command and waits for it, at most 60 seconds. The input is at most 1 MiB and the output 4 MiB.
      *
+     * @param  int|null  $seconds  More time, up to 10 hours. Then a command that writes more goes on, and the rest is dropped.
      * @param  list<string>  $command
      */
-    public function run(KubernetesCluster $cluster, Container $container, array $command, string $input = ''): CommandResult;
+    public function run(KubernetesCluster $cluster, Container $container, array $command, string $input = '', ?int $seconds = null): CommandResult;
 
     /**
      * What a command writes, as it comes. It starts at once: a command that fails before it writes anything is refused here.

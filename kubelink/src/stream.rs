@@ -37,6 +37,8 @@ const MAX_ERROR: usize = 64 * 1024;
 /// The largest file or archive that a copy moves.
 const MAX_COPY: u64 = 1024 * 1024 * 1024;
 const RUN_TIME: Duration = Duration::from_secs(60);
+/// The longest that a command may ask for.
+const MAX_RUN_TIME: u64 = 36_000;
 /// The time that the exit status may take after the output ended.
 const STATUS_TIME: Duration = Duration::from_secs(5);
 
@@ -439,6 +441,8 @@ pub struct Run {
     /// Standard base64.
     #[serde(default)]
     pub input: String,
+    /// How long the command may take. Such a command also goes on when it writes more than kubelink keeps.
+    pub seconds: Option<u64>,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -447,7 +451,7 @@ pub struct Ran {
     /// Standard base64 of what the command wrote to its output.
     pub output: String,
     pub error: String,
-    /// True when the command wrote more than kubelink keeps. Then it was stopped.
+    /// True when the command wrote more than kubelink keeps. Then it was stopped, unless it has its own time.
     pub truncated: bool,
 }
 
@@ -467,11 +471,36 @@ impl Run {
         }
         Ok(bytes)
     }
+
+    fn time(&self) -> Result<Duration, Error> {
+        match self.seconds {
+            None => Ok(RUN_TIME),
+            Some(seconds) if (1..=MAX_RUN_TIME).contains(&seconds) => {
+                Ok(Duration::from_secs(seconds))
+            }
+            Some(_) => Err(Error::invalid(
+                "A command can take from 1 second to 10 hours.",
+            )),
+        }
+    }
+}
+
+/// What happens when a command writes more than kubelink keeps.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Over {
+    Stop,
+    /// The rest is read and not kept, so the command goes on to its end.
+    Drop,
 }
 
 pub async fn run(session: &Session, request: Run) -> Result<Ran, Error> {
     let input = request.decoded()?;
-    let end = Instant::now() + RUN_TIME;
+    let end = Instant::now() + request.time()?;
+    let over = if request.seconds.is_some() {
+        Over::Drop
+    } else {
+        Over::Stop
+    };
     let how = AttachParams {
         container: None,
         stdin: !input.is_empty(),
@@ -488,7 +517,7 @@ pub async fn run(session: &Session, request: Run) -> Result<Ran, Error> {
             return Err(Error::new(Code::Refused, "The command gave no output."));
         };
         let stdin = process.stdin().map(|writer| (writer, input));
-        Ok(gather(stdout, stderr, stdin, process.take_status()).await)
+        Ok(gather(stdout, stderr, stdin, process.take_status(), over).await)
     })
     .await;
     process.abort();
@@ -509,6 +538,7 @@ struct Collected {
     output: Vec<u8>,
     error: Vec<u8>,
     truncated: bool,
+    stopped: bool,
 }
 
 /// Adds what fits. False when something did not.
@@ -522,11 +552,13 @@ fn keep(into: &mut Vec<u8>, data: &[u8], limit: usize) -> bool {
 async fn collect(
     mut stdout: impl AsyncRead + Unpin,
     mut stderr: impl AsyncRead + Unpin,
+    over: Over,
 ) -> Collected {
     let mut all = Collected {
         output: Vec::new(),
         error: Vec::new(),
         truncated: false,
+        stopped: false,
     };
     let (mut first, mut second) = (vec![0; BUFFER], vec![0; BUFFER]);
     let (mut output_open, mut error_open) = (true, true);
@@ -543,7 +575,10 @@ async fn collect(
         };
         if !fits {
             all.truncated = true;
-            break;
+            if over == Over::Stop {
+                all.stopped = true;
+                break;
+            }
         }
     }
     all
@@ -555,6 +590,7 @@ async fn gather(
     stderr: impl AsyncRead + Unpin,
     stdin: Option<(impl AsyncWrite + Unpin, Vec<u8>)>,
     status: Option<impl Future<Output = Option<Status>>>,
+    over: Over,
 ) -> Ran {
     let feed = async move {
         if let Some((mut writer, input)) = stdin {
@@ -565,7 +601,7 @@ async fn gather(
         std::future::pending::<Collected>().await
     };
     let all = tokio::select! {
-        all = collect(stdout, stderr) => all,
+        all = collect(stdout, stderr, over) => all,
         all = feed => all,
     };
     ran(all, status).await
@@ -573,7 +609,7 @@ async fn gather(
 
 async fn ran(all: Collected, status: Option<impl Future<Output = Option<Status>>>) -> Ran {
     // A command that was stopped has no exit code of its own.
-    let exit_code = if all.truncated {
+    let exit_code = if all.stopped {
         -1
     } else {
         exit_of(status).await
@@ -803,7 +839,7 @@ async fn incoming(
         std::future::pending().await
     };
     let all = tokio::select! {
-        all = collect(stdout, stderr) => all,
+        all = collect(stdout, stderr, Over::Stop) => all,
         failed = feed => return failed,
     };
     let ran = ran(all, status).await;
@@ -1410,7 +1446,7 @@ mod tests {
             err.write_all(b"oops").await.unwrap();
         });
         let failed = json!({"status": "Failure", "details": {"causes": [{"reason": "ExitCode", "message": "7"}]}});
-        let ran = gather(stdout, stderr, no_input(), done(failed)).await;
+        let ran = gather(stdout, stderr, no_input(), done(failed), Over::Stop).await;
         assert_eq!(
             ran,
             Ran {
@@ -1442,7 +1478,7 @@ mod tests {
                     std::future::pending::<()>().await;
                 }
             });
-            let drained = gather(stdout, stderr, no_input(), ok());
+            let drained = gather(stdout, stderr, no_input(), ok(), Over::Stop);
             tokio::time::timeout(Duration::from_secs(10), drained)
                 .await
                 .unwrap()
@@ -1458,6 +1494,36 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_command_with_its_own_time_goes_on_after_the_limit() {
+        let (stdout, mut out, stderr, err) = pipes();
+        tokio::spawn(async move {
+            out.write_all(&vec![b'x'; MAX_OUTPUT + 100_000])
+                .await
+                .unwrap();
+            drop(err);
+        });
+        let all = gather(stdout, stderr, no_input(), ok(), Over::Drop);
+        let ran = tokio::time::timeout(Duration::from_secs(10), all)
+            .await
+            .unwrap();
+        assert_eq!(STANDARD.decode(&ran.output).unwrap().len(), MAX_OUTPUT);
+        assert_eq!((ran.truncated, ran.exit_code), (true, 0));
+    }
+
+    #[test]
+    fn a_command_asks_for_at_most_ten_hours() {
+        let time = |change| run_of(change).time();
+        assert_eq!(time(json!({})).unwrap(), RUN_TIME);
+        assert_eq!(time(json!({"seconds": 36_000})).unwrap().as_secs(), 36_000);
+        for bad in [0, 36_001, u64::MAX] {
+            assert_eq!(
+                time(json!({"seconds": bad})).unwrap_err().code,
+                Code::Invalid
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn stops_at_the_limit_of_the_error_text() {
         let (stdout, out, stderr, mut err) = pipes();
         tokio::spawn(async move {
@@ -1467,7 +1533,7 @@ mod tests {
         });
         let ran = tokio::time::timeout(
             Duration::from_secs(10),
-            gather(stdout, stderr, no_input(), ok()),
+            gather(stdout, stderr, no_input(), ok(), Over::Stop),
         )
         .await
         .unwrap();
@@ -1492,7 +1558,13 @@ mod tests {
             }
             drop(err);
         });
-        let all = gather(stdout, stderr, Some((stdin, input.clone())), ok());
+        let all = gather(
+            stdout,
+            stderr,
+            Some((stdin, input.clone())),
+            ok(),
+            Over::Stop,
+        );
         let ran = tokio::time::timeout(Duration::from_secs(10), all)
             .await
             .unwrap();
@@ -1510,7 +1582,7 @@ mod tests {
             drop(err);
         });
         let input = vec![1; 1000];
-        let all = gather(stdout, stderr, Some((stdin, input)), ok());
+        let all = gather(stdout, stderr, Some((stdin, input)), ok(), Over::Stop);
         let ran = tokio::time::timeout(Duration::from_secs(10), all)
             .await
             .unwrap();
@@ -1522,7 +1594,7 @@ mod tests {
         let (stdout, out, stderr, err) = pipes();
         let end = Instant::now() + Duration::from_millis(30);
         let error = within(end, async {
-            Ok(gather(stdout, stderr, no_input(), ok()).await)
+            Ok(gather(stdout, stderr, no_input(), ok(), Over::Stop).await)
         })
         .await
         .unwrap_err();

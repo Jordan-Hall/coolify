@@ -5,14 +5,17 @@ namespace App\Http\Controllers\Api;
 use App\Actions\Kubernetes\CreateWorkload;
 use App\Actions\Kubernetes\DeleteWorkload;
 use App\Actions\Kubernetes\DeployWorkload;
+use App\Actions\Kubernetes\MoveWorkload;
 use App\Actions\Kubernetes\ReadWorkloadLogs;
 use App\Actions\Kubernetes\ReleaseWorkload;
 use App\Actions\Kubernetes\SaveWorkload;
 use App\Actions\Kubernetes\SwitchMaintenance;
 use App\Actions\Node\UpdateNodeWorkloadDomains;
 use App\Http\Controllers\Api\Concerns\HandlesKubernetesWorkloads;
+use App\Http\Controllers\Api\Concerns\HandlesTagsApi;
 use App\Http\Controllers\Api\Concerns\RequiresDeployAbility;
 use App\Http\Controllers\Controller;
+use App\Models\Environment;
 use App\Models\KubernetesWorkload;
 use App\Models\Project;
 use App\Services\Kubernetes\Access\KubernetesAccess;
@@ -29,6 +32,7 @@ use OpenApi\Attributes as OA;
 class KubernetesApplicationsController extends Controller
 {
     use HandlesKubernetesWorkloads;
+    use HandlesTagsApi;
     use RequiresDeployAbility;
 
     private const int MOST_BYTES = 1024 * 1024;
@@ -465,5 +469,125 @@ class KubernetesApplicationsController extends Controller
             ...$settings,
             'created_at' => $workload->created_at, 'updated_at' => $workload->updated_at,
         ];
+    }
+
+    #[OA\Post(
+        summary: 'Move an application',
+        description: 'Moves it to another environment. Its pods stay where they are.',
+        path: '/kubernetes/applications/{uuid}/move',
+        operationId: 'move-kubernetes-application',
+        security: [['bearerAuth' => []]],
+        tags: ['Kubernetes'],
+        parameters: [
+            new OA\Parameter(name: 'uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(type: 'object', properties: [
+            new OA\Property(property: 'environment_uuid', type: 'string'),
+        ])),
+        responses: [
+            new OA\Response(response: 200, description: 'It was moved.', content: new OA\JsonContent(type: 'object')),
+            new OA\Response(response: 401, ref: '#/components/responses/401'),
+            new OA\Response(response: 404, ref: '#/components/responses/404'),
+            new OA\Response(response: 422, ref: '#/components/responses/422'),
+        ]
+    )]
+    public function move(Request $request, string $uuid): JsonResponse
+    {
+        $workload = $this->workload($uuid, 'update');
+
+        return $this->answer(function () use ($request, $workload): JsonResponse {
+            $data = $this->input($request, ['environment_uuid' => 'required|string']);
+            $environment = Environment::ownedByCurrentTeamAPI($workload->team_id)->whereUuid($data['environment_uuid'])->first();
+            if ($environment === null) {
+                return response()->json(['message' => 'Target environment not found or not owned by your team.'], 404);
+            }
+            $this->authorize('update', $environment);
+            MoveWorkload::run($workload, $environment);
+
+            return response()->json(['message' => 'Application moved successfully.', 'uuid' => $workload->uuid, 'project_uuid' => $environment->project->uuid, 'environment_uuid' => $environment->uuid]);
+        });
+    }
+
+    #[OA\Get(
+        summary: 'List tags',
+        description: 'List the tags of the application.',
+        path: '/kubernetes/applications/{uuid}/tags',
+        operationId: 'list-kubernetes-application-tags',
+        security: [['bearerAuth' => []]],
+        tags: ['Kubernetes'],
+        parameters: [
+            new OA\Parameter(name: 'uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'The tags.', content: new OA\JsonContent(type: 'array', items: new OA\Items(type: 'object'))),
+            new OA\Response(response: 401, ref: '#/components/responses/401'),
+            new OA\Response(response: 404, ref: '#/components/responses/404'),
+            new OA\Response(response: 422, ref: '#/components/responses/422'),
+        ]
+    )]
+    public function tags(Request $request): JsonResponse
+    {
+        return $this->listTags($request);
+    }
+
+    #[OA\Post(
+        summary: 'Add tags',
+        description: 'A tag that does not exist is made.',
+        path: '/kubernetes/applications/{uuid}/tags',
+        operationId: 'create-kubernetes-application-tag',
+        security: [['bearerAuth' => []]],
+        tags: ['Kubernetes'],
+        parameters: [
+            new OA\Parameter(name: 'uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(type: 'object', properties: [
+            new OA\Property(property: 'tag_name', type: 'string'),
+            new OA\Property(property: 'tag_names', type: 'array', items: new OA\Items(type: 'string')),
+        ])),
+        responses: [
+            new OA\Response(response: 201, description: 'The tags.', content: new OA\JsonContent(type: 'array', items: new OA\Items(type: 'object'))),
+            new OA\Response(response: 401, ref: '#/components/responses/401'),
+            new OA\Response(response: 404, ref: '#/components/responses/404'),
+            new OA\Response(response: 422, ref: '#/components/responses/422'),
+        ]
+    )]
+    public function addTag(Request $request): JsonResponse
+    {
+        $this->workload((string) $request->route('uuid'), 'update');
+
+        return $this->createTag($request);
+    }
+
+    #[OA\Delete(
+        summary: 'Remove a tag',
+        description: 'The tag stays, also when nothing uses it.',
+        path: '/kubernetes/applications/{uuid}/tags/{tag_uuid}',
+        operationId: 'delete-kubernetes-application-tag',
+        security: [['bearerAuth' => []]],
+        tags: ['Kubernetes'],
+        parameters: [
+            new OA\Parameter(name: 'uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'tag_uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'It was removed.', content: new OA\JsonContent(properties: [new OA\Property(property: 'message', type: 'string')])),
+            new OA\Response(response: 401, ref: '#/components/responses/401'),
+            new OA\Response(response: 404, ref: '#/components/responses/404'),
+            new OA\Response(response: 422, ref: '#/components/responses/422'),
+        ]
+    )]
+    public function removeTag(Request $request): JsonResponse
+    {
+        return $this->deleteTag($request);
+    }
+
+    protected function findTaggableResource(string $uuid, int|string $teamId): mixed
+    {
+        return KubernetesWorkload::query()->where('team_id', (int) $teamId)->where('uuid', $uuid)->first();
+    }
+
+    protected function tagResourceNotFoundMessage(): string
+    {
+        return 'Application not found.';
     }
 }

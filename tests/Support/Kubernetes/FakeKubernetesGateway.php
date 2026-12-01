@@ -408,13 +408,13 @@ class FakeKubernetesGateway implements KubernetesGateway
         return Str::random(43);
     }
 
-    public function run(KubernetesCluster $cluster, Container $container, array $command, string $input = ''): CommandResult
+    public function run(KubernetesCluster $cluster, Container $container, array $command, string $input = '', ?int $seconds = null): CommandResult
     {
         if ($command === []) {
             throw new KubernetesException(ErrorCode::Invalid, 'The command is missing.');
         }
         $this->lines($cluster, $container);
-        $this->sent[] = ['run', $cluster->uuid, $container, $command, $input];
+        $this->sent[] = ['run', $cluster->uuid, $container, $command, $input, ...($seconds === null ? [] : [$seconds])];
         if ($this->answer) {
             return ($this->answer)($command, $input);
         }

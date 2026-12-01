@@ -669,6 +669,16 @@ Route::group([
     Route::post('/applications/{uuid}/restart', [KubernetesApplicationsController::class, 'restart'])->middleware(['api.ability:deploy']);
     Route::post('/applications/{uuid}/maintenance', [KubernetesApplicationsController::class, 'maintenance'])->middleware(['api.ability:write', 'api.ability:deploy']);
     Route::get('/applications/{uuid}/logs', [KubernetesApplicationsController::class, 'logs'])->middleware(['api.ability:read:sensitive']);
+    Route::post('/applications/{uuid}/move', [KubernetesApplicationsController::class, 'move'])->middleware(['api.ability:write']);
+    Route::get('/applications/{uuid}/tags', [KubernetesApplicationsController::class, 'tags'])->middleware(['api.ability:read']);
+    Route::post('/applications/{uuid}/tags', [KubernetesApplicationsController::class, 'addTag'])->middleware(['api.ability:write']);
+    Route::delete('/applications/{uuid}/tags/{tag_uuid}', [KubernetesApplicationsController::class, 'removeTag'])->middleware(['api.ability:delete']);
+    Route::get('/applications/{uuid}/scheduled-tasks', [ScheduledTasksController::class, 'kubernetesTasks'])->middleware(['api.ability:read']);
+    Route::post('/applications/{uuid}/scheduled-tasks', [ScheduledTasksController::class, 'createKubernetesTask'])->middleware(['api.ability:write']);
+    Route::patch('/applications/{uuid}/scheduled-tasks/{task_uuid}', [ScheduledTasksController::class, 'updateKubernetesTask'])->middleware(['api.ability:write']);
+    Route::delete('/applications/{uuid}/scheduled-tasks/{task_uuid}', [ScheduledTasksController::class, 'deleteKubernetesTask'])->middleware(['api.ability:delete']);
+    Route::get('/applications/{uuid}/scheduled-tasks/{task_uuid}/executions', [ScheduledTasksController::class, 'kubernetesTaskExecutions'])->middleware(['api.ability:read']);
+    Route::post('/applications/{uuid}/scheduled-tasks/{task_uuid}/execute', [ScheduledTasksController::class, 'executeKubernetesTask'])->middleware(['api.ability:deploy']);
     Route::get('/applications/{uuid}/deployments', [KubernetesDeploymentsController::class, 'index'])->middleware(['api.ability:read']);
     Route::get('/applications/{uuid}/deployments/{deployment_uuid}', [KubernetesDeploymentsController::class, 'show'])->middleware(['api.ability:read']);
     Route::post('/applications/{uuid}/deployments/{deployment_uuid}/cancel', [KubernetesDeploymentsController::class, 'cancel'])->middleware(['api.ability:deploy']);

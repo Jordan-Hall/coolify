@@ -193,9 +193,9 @@ class KubelinkClient implements KubernetesGateway
         return $this->cluster($cluster, 'POST', '/exec', $container->toArray() + ['command' => $command])['ticket'];
     }
 
-    public function run(KubernetesCluster $cluster, Container $container, array $command, string $input = ''): CommandResult
+    public function run(KubernetesCluster $cluster, Container $container, array $command, string $input = '', ?int $seconds = null): CommandResult
     {
-        return CommandResult::fromArray($this->cluster($cluster, 'POST', '/run', $container->toArray() + ['command' => $command, 'input' => base64_encode($input)], self::RUN_TIMEOUT));
+        return CommandResult::fromArray($this->cluster($cluster, 'POST', '/run', $container->toArray() + ['command' => $command, 'input' => base64_encode($input), 'seconds' => $seconds], $seconds === null ? self::RUN_TIMEOUT : $seconds + 40));
     }
 
     public function copyOut(KubernetesCluster $cluster, Container $container, array $command): iterable

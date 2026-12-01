@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Concerns\RequiresDeployAbility;
 use App\Http\Controllers\Controller;
 use App\Jobs\ScheduledTaskJob;
 use App\Models\Application;
+use App\Models\KubernetesWorkload;
 use App\Models\NodeWorkload;
 use App\Models\ScheduledTask;
 use App\Models\Service;
@@ -28,6 +29,7 @@ class ScheduledTasksController extends Controller
             'application_id',
             'service_id',
             'node_workload_id',
+            'kubernetes_workload_id',
         ]);
         if (! $this->canReadSensitive()) {
             $task->makeHidden(['command']);
@@ -43,13 +45,14 @@ class ScheduledTasksController extends Controller
     }
 
     /** The cluster workload of the current request, for canReadSensitive(). */
-    private ?NodeWorkload $clusterResource = null;
+    private NodeWorkload|KubernetesWorkload|null $clusterResource = null;
 
-    private function resourceType(Application|Service|NodeWorkload $resource): string
+    private function resourceType(Application|Service|NodeWorkload|KubernetesWorkload $resource): string
     {
         return match (true) {
             $resource instanceof Application => 'application',
             $resource instanceof Service => 'service',
+            $resource instanceof KubernetesWorkload => 'kubernetes-application',
             default => 'cluster-application',
         };
     }
@@ -76,7 +79,7 @@ class ScheduledTasksController extends Controller
         return Service::whereRelation('environment.project.team', 'id', $teamId)->where('uuid', $request->uuid)->first();
     }
 
-    private function listTasks(Application|Service|NodeWorkload $resource): JsonResponse
+    private function listTasks(Application|Service|NodeWorkload|KubernetesWorkload $resource): JsonResponse
     {
         $this->authorize('view', $resource);
 
@@ -87,7 +90,7 @@ class ScheduledTasksController extends Controller
         return response()->json($tasks);
     }
 
-    private function createTask(Request $request, Application|Service|NodeWorkload $resource): JsonResponse
+    private function createTask(Request $request, Application|Service|NodeWorkload|KubernetesWorkload $resource): JsonResponse
     {
         $this->authorize('update', $resource);
 
@@ -151,6 +154,8 @@ class ScheduledTasksController extends Controller
             $task->application_id = $resource->id;
         } elseif ($resource instanceof Service) {
             $task->service_id = $resource->id;
+        } elseif ($resource instanceof KubernetesWorkload) {
+            $task->kubernetes_workload_id = $resource->id;
         } else {
             $task->node_workload_id = $resource->id;
         }
@@ -168,7 +173,7 @@ class ScheduledTasksController extends Controller
         return response()->json($this->removeSensitiveData($task), 201);
     }
 
-    private function updateTask(Request $request, Application|Service|NodeWorkload $resource): JsonResponse
+    private function updateTask(Request $request, Application|Service|NodeWorkload|KubernetesWorkload $resource): JsonResponse
     {
         $this->authorize('update', $resource);
 
@@ -245,7 +250,7 @@ class ScheduledTasksController extends Controller
         return response()->json($this->removeSensitiveData($task), 200);
     }
 
-    private function deleteTask(Request $request, Application|Service|NodeWorkload $resource): JsonResponse
+    private function deleteTask(Request $request, Application|Service|NodeWorkload|KubernetesWorkload $resource): JsonResponse
     {
         $this->authorize('delete', $resource);
 
@@ -269,7 +274,7 @@ class ScheduledTasksController extends Controller
         return response()->json(['message' => 'Scheduled task deleted.']);
     }
 
-    private function getExecutions(Request $request, Application|Service|NodeWorkload $resource): JsonResponse
+    private function getExecutions(Request $request, Application|Service|NodeWorkload|KubernetesWorkload $resource): JsonResponse
     {
         $this->authorize('view', $resource);
 
@@ -290,7 +295,7 @@ class ScheduledTasksController extends Controller
         return response()->json($executions);
     }
 
-    private function executeTask(Request $request, Application|Service|NodeWorkload $resource): JsonResponse
+    private function executeTask(Request $request, Application|Service|NodeWorkload|KubernetesWorkload $resource): JsonResponse
     {
         $this->authorize('update', $resource);
 
@@ -1500,5 +1505,168 @@ class ScheduledTasksController extends Controller
         $this->clusterResource = $workload;
 
         return $this->executeTask($request, $workload);
+    }
+
+    /** Another team has no such application, and neither has a token that does not reach it. */
+    private function kubernetesWorkload(Request $request, string $ability = 'view'): KubernetesWorkload
+    {
+        $workload = KubernetesWorkload::query()->where('team_id', (int) getTeamIdFromToken())->where('uuid', $request->route('uuid'))->first() ?? abort(404, 'Application not found.');
+        $this->authorize($ability, $workload);
+
+        return $this->clusterResource = $workload;
+    }
+
+    #[OA\Get(
+        summary: 'List scheduled tasks',
+        description: 'The command needs read:sensitive.',
+        path: '/kubernetes/applications/{uuid}/scheduled-tasks',
+        operationId: 'list-kubernetes-application-scheduled-tasks',
+        security: [['bearerAuth' => []]],
+        tags: ['Kubernetes'],
+        parameters: [
+            new OA\Parameter(name: 'uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'The tasks.', content: new OA\JsonContent(type: 'array', items: new OA\Items(ref: '#/components/schemas/ScheduledTask'))),
+            new OA\Response(response: 401, ref: '#/components/responses/401'),
+            new OA\Response(response: 404, ref: '#/components/responses/404'),
+            new OA\Response(response: 422, ref: '#/components/responses/422'),
+        ]
+    )]
+    public function kubernetesTasks(Request $request): JsonResponse
+    {
+        return $this->listTasks($this->kubernetesWorkload($request));
+    }
+
+    #[OA\Post(
+        summary: 'Create a scheduled task',
+        description: 'It runs the command in a running pod of the application.',
+        path: '/kubernetes/applications/{uuid}/scheduled-tasks',
+        operationId: 'create-kubernetes-application-scheduled-task',
+        security: [['bearerAuth' => []]],
+        tags: ['Kubernetes'],
+        parameters: [
+            new OA\Parameter(name: 'uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(type: 'object', properties: [
+            new OA\Property(property: 'name', type: 'string'),
+            new OA\Property(property: 'command', type: 'string'),
+            new OA\Property(property: 'frequency', type: 'string', description: 'A cron expression, or `daily`, `hourly`, and so on.'),
+            new OA\Property(property: 'container', type: 'string', description: 'The container of the pod. The default is the main one.'),
+            new OA\Property(property: 'timeout', type: 'integer', description: 'Seconds. The default is 300.'),
+            new OA\Property(property: 'use_shell', type: 'boolean'),
+            new OA\Property(property: 'enabled', type: 'boolean', description: 'An enabled task needs a token with the deploy permission.'),
+        ])),
+        responses: [
+            new OA\Response(response: 201, description: 'The task.', content: new OA\JsonContent(ref: '#/components/schemas/ScheduledTask')),
+            new OA\Response(response: 401, ref: '#/components/responses/401'),
+            new OA\Response(response: 404, ref: '#/components/responses/404'),
+            new OA\Response(response: 422, ref: '#/components/responses/422'),
+        ]
+    )]
+    public function createKubernetesTask(Request $request): JsonResponse
+    {
+        return $this->createTask($request, $this->kubernetesWorkload($request));
+    }
+
+    #[OA\Patch(
+        summary: 'Update a scheduled task',
+        description: 'The next run uses it.',
+        path: '/kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}',
+        operationId: 'update-kubernetes-application-scheduled-task',
+        security: [['bearerAuth' => []]],
+        tags: ['Kubernetes'],
+        parameters: [
+            new OA\Parameter(name: 'uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'task_uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(type: 'object', properties: [
+            new OA\Property(property: 'name', type: 'string'),
+            new OA\Property(property: 'command', type: 'string'),
+            new OA\Property(property: 'frequency', type: 'string', description: 'A cron expression, or `daily`, `hourly`, and so on.'),
+            new OA\Property(property: 'container', type: 'string', description: 'The container of the pod. The default is the main one.'),
+            new OA\Property(property: 'timeout', type: 'integer', description: 'Seconds. The default is 300.'),
+            new OA\Property(property: 'use_shell', type: 'boolean'),
+            new OA\Property(property: 'enabled', type: 'boolean', description: 'An enabled task needs a token with the deploy permission.'),
+        ])),
+        responses: [
+            new OA\Response(response: 200, description: 'The task.', content: new OA\JsonContent(ref: '#/components/schemas/ScheduledTask')),
+            new OA\Response(response: 401, ref: '#/components/responses/401'),
+            new OA\Response(response: 404, ref: '#/components/responses/404'),
+            new OA\Response(response: 422, ref: '#/components/responses/422'),
+        ]
+    )]
+    public function updateKubernetesTask(Request $request): JsonResponse
+    {
+        return $this->updateTask($request, $this->kubernetesWorkload($request));
+    }
+
+    #[OA\Delete(
+        summary: 'Delete a scheduled task',
+        description: 'Its runs are deleted too.',
+        path: '/kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}',
+        operationId: 'delete-kubernetes-application-scheduled-task',
+        security: [['bearerAuth' => []]],
+        tags: ['Kubernetes'],
+        parameters: [
+            new OA\Parameter(name: 'uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'task_uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'It was deleted.', content: new OA\JsonContent(properties: [new OA\Property(property: 'message', type: 'string')])),
+            new OA\Response(response: 401, ref: '#/components/responses/401'),
+            new OA\Response(response: 404, ref: '#/components/responses/404'),
+            new OA\Response(response: 422, ref: '#/components/responses/422'),
+        ]
+    )]
+    public function deleteKubernetesTask(Request $request): JsonResponse
+    {
+        return $this->deleteTask($request, $this->kubernetesWorkload($request));
+    }
+
+    #[OA\Get(
+        summary: 'List runs of a scheduled task',
+        description: 'The output needs read:sensitive.',
+        path: '/kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}/executions',
+        operationId: 'list-kubernetes-application-scheduled-task-executions',
+        security: [['bearerAuth' => []]],
+        tags: ['Kubernetes'],
+        parameters: [
+            new OA\Parameter(name: 'uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'task_uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'The runs.', content: new OA\JsonContent(type: 'array', items: new OA\Items(ref: '#/components/schemas/ScheduledTaskExecution'))),
+            new OA\Response(response: 401, ref: '#/components/responses/401'),
+            new OA\Response(response: 404, ref: '#/components/responses/404'),
+            new OA\Response(response: 422, ref: '#/components/responses/422'),
+        ]
+    )]
+    public function kubernetesTaskExecutions(Request $request): JsonResponse
+    {
+        return $this->getExecutions($request, $this->kubernetesWorkload($request));
+    }
+
+    #[OA\Post(
+        summary: 'Run a scheduled task',
+        description: 'Runs the task now.',
+        path: '/kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}/execute',
+        operationId: 'execute-kubernetes-application-scheduled-task',
+        security: [['bearerAuth' => []]],
+        tags: ['Kubernetes'],
+        parameters: [
+            new OA\Parameter(name: 'uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'task_uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'The run was queued.', content: new OA\JsonContent(properties: [new OA\Property(property: 'message', type: 'string')])),
+            new OA\Response(response: 401, ref: '#/components/responses/401'),
+            new OA\Response(response: 404, ref: '#/components/responses/404'),
+            new OA\Response(response: 422, ref: '#/components/responses/422'),
+        ]
+    )]
+    public function executeKubernetesTask(Request $request): JsonResponse
+    {
+        return $this->executeTask($request, $this->kubernetesWorkload($request, 'deploy'));
     }
 }

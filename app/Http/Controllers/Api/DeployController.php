@@ -12,6 +12,7 @@ use App\Actions\Node\PrepareNodeWorkloadRevision;
 use App\Actions\Service\StartService;
 use App\Enums\ApplicationDeploymentStatus;
 use App\Enums\CancelPreviousDeployments;
+use App\Http\Controllers\Api\Concerns\DeploysKubernetesWorkloads;
 use App\Http\Controllers\Controller;
 use App\Jobs\DeployNodeWorkloadJob;
 use App\Jobs\SyncGithubDeploymentJob;
@@ -33,6 +34,8 @@ use Throwable;
 
 class DeployController extends Controller
 {
+    use DeploysKubernetesWorkloads;
+
     private function removeSensitiveData($deployment)
     {
         if (request()->attributes->get('can_read_sensitive', false) === false) {
@@ -97,7 +100,9 @@ class DeployController extends Controller
             return $this->removeSensitiveData($deployment);
         });
 
-        return response()->json($deployments_per_server);
+        $kubernetes = $this->activeKubernetesDeployments((int) $teamId);
+
+        return response()->json($kubernetes->isEmpty() ? $deployments_per_server : $deployments_per_server->values()->concat($kubernetes));
     }
 
     #[OA\Get(
@@ -149,6 +154,9 @@ class DeployController extends Controller
             return response()->json(['message' => 'UUID is required.'], 400);
         }
         $deployment = ApplicationDeploymentQueue::where('deployment_uuid', $uuid)->first();
+        if (! $deployment && ($kubernetes = $this->kubernetesDeployment($uuid, (int) $teamId))) {
+            return response()->json($this->kubernetesDeploymentReport($kubernetes));
+        }
         if (! $deployment) {
             return response()->json(['message' => 'Deployment not found.'], 404);
         }
@@ -241,6 +249,10 @@ class DeployController extends Controller
 
         // Find the deployment by UUID
         $deployment = ApplicationDeploymentQueue::where('deployment_uuid', $uuid)->first();
+
+        if (! $deployment && ($kubernetes = $this->kubernetesDeployment($uuid, (int) $teamId))) {
+            return $this->cancelKubernetesDeployment($kubernetes);
+        }
         if (! $deployment) {
             return response()->json(['message' => 'Deployment not found.'], 404);
         }
@@ -456,6 +468,12 @@ class DeployController extends Controller
 
                 continue;
             }
+            if ($resource === null && ($workload = $this->kubernetesWorkload($uuid, $teamId))) {
+                $result = $this->deployKubernetesWorkload($workload, $force, $pr, $dockerTag, $cancelPrevious);
+                $deployments->push(array_filter(['message' => $result['message'], 'resource_uuid' => $uuid, 'deployment_uuid' => $result['deployment_uuid']]));
+
+                continue;
+            }
             if ($resource) {
                 $dockerTagForResource = $dockerTag;
                 $preview = null;
@@ -524,7 +542,8 @@ class DeployController extends Controller
             }
             $applications = $found_tag->applications()->whereRelation('environment.project', 'team_id', $team_id)->get();
             $services = $found_tag->services()->whereRelation('environment.project', 'team_id', $team_id)->get();
-            if ($applications->count() === 0 && $services->count() === 0) {
+            $workloads = kubernetesEnabled() ? $found_tag->kubernetesWorkloads()->where('kubernetes_workloads.team_id', $team_id)->get() : collect();
+            if ($applications->count() === 0 && $services->count() === 0 && $workloads->isEmpty()) {
                 $message->push("No resources found for tag {$tag}.");
 
                 continue;
@@ -539,6 +558,13 @@ class DeployController extends Controller
                     $deployments->push(['resource_uuid' => $resource->uuid, 'deployment_uuid' => $deployment_uuid]);
                 }
                 $message = $message->merge($return_message);
+            }
+            foreach ($workloads as $workload) {
+                $result = $this->deployKubernetesWorkload($workload, $force, 0, null, $cancelPrevious);
+                if ($result['deployment_uuid']) {
+                    $deployments->push(['resource_uuid' => $workload->uuid, 'deployment_uuid' => $result['deployment_uuid']]);
+                }
+                $message->push($result['message']);
             }
             foreach ($services as $resource) {
                 ['message' => $return_message] = $this->deploy_resource($resource, $force);
@@ -868,6 +894,9 @@ class DeployController extends Controller
         }
 
         $application = Application::ownedByCurrentTeamAPI($teamId)->where('uuid', $app_uuid)->first();
+        if ($application === null && ($workload = $this->kubernetesWorkload((string) $app_uuid, (int) $teamId))) {
+            return response()->json($this->kubernetesDeployments($workload, (int) $skip, (int) $take));
+        }
 
         if (is_null($application)) {
             return response()->json(['message' => 'Application not found'], 404);

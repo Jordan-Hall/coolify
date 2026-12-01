@@ -362,6 +362,10 @@ it('runs a command and gives its exact bytes', function (string $kind) {
     expect($run(['cat'], $bytes)->output)->toBe($bytes)
         ->and($run(['cat'])->output)->toBe('')
         ->and($run(['true'])->successful())->toBeTrue();
+    // A command has the time that its caller gives, whether that is less or more than the usual minute.
+    $timed = fn (int $seconds, string $sleep) => $world->gateway->run($world->cluster, $container, ['sleep', $sleep], seconds: $seconds);
+    expect(refusal(fn () => $timed(2, '30')))->not->toBeNull()
+        ->and($timed(120, '70')->successful())->toBeTrue();
     $failed = $run(['sh', '-c', 'echo out; echo wrong >&2; exit 3']);
     expect([$failed->exitCode, $failed->output, trim($failed->error), $failed->successful()])->toBe([3, "out\n", 'wrong', false])
         ->and(refusal(fn () => $run([]))?->reason)->toBe(ErrorCode::Invalid)
