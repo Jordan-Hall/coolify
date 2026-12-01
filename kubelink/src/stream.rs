@@ -34,6 +34,8 @@ const BUFFER: usize = 64 * 1024;
 const MAX_INPUT: usize = 1024 * 1024;
 const MAX_OUTPUT: usize = 4 * 1024 * 1024;
 const MAX_ERROR: usize = 64 * 1024;
+/// The largest file or archive that a copy moves.
+const MAX_COPY: u64 = 1024 * 1024 * 1024;
 const RUN_TIME: Duration = Duration::from_secs(60);
 /// The time that the exit status may take after the output ended.
 const STATUS_TIME: Duration = Duration::from_secs(5);
@@ -545,6 +547,10 @@ async fn gather(
         all = collect(stdout, stderr) => all,
         all = feed => all,
     };
+    ran(all, status).await
+}
+
+async fn ran(all: Collected, status: Option<impl Future<Output = Option<Status>>>) -> Ran {
     // A command that was stopped has no exit code of its own.
     let exit_code = if all.truncated {
         -1
@@ -557,6 +563,209 @@ async fn gather(
         error: String::from_utf8_lossy(&all.error).into_owned(),
         truncated: all.truncated,
     }
+}
+
+/// What a command writes, as it comes. Ends with a failure when the command failed, so that a part of a
+/// file never looks like all of it. A command that fails before it writes anything is refused.
+pub async fn copy_out(
+    session: &Session,
+    request: Exec,
+    place: Place,
+    limits: Limits,
+) -> Result<impl Stream<Item = Result<Bytes, std::io::Error>> + use<>, Error> {
+    check_command(&request.command)?;
+    let end = Instant::now() + limits.follow;
+    let how = copy_params(false);
+    let mut process = attach(session, &request.container, &request.command, how).await?;
+    let (Some(stdout), Some(stderr)) = (process.stdout(), process.stderr()) else {
+        return Err(no_output());
+    };
+    let status = process.take_status();
+    let open = (Attached(process), place);
+    let stream = outgoing(stdout, stderr, status, end).await?;
+    Ok(stream.map(move |data| {
+        let _open = &open;
+        data
+    }))
+}
+
+/// Gives the command a body as its input, as it comes, and its answer at the end.
+pub async fn copy_in(
+    session: &Session,
+    request: Exec,
+    body: impl Stream<Item = Result<Bytes, axum::Error>>,
+    limits: Limits,
+) -> Result<Ran, Error> {
+    check_command(&request.command)?;
+    let end = Instant::now() + limits.follow;
+    let how = copy_params(true);
+    let mut process = attach(session, &request.container, &request.command, how).await?;
+    let (Some(stdin), Some(stdout), Some(stderr)) =
+        (process.stdin(), process.stdout(), process.stderr())
+    else {
+        return Err(no_output());
+    };
+    let status = process.take_status();
+    // The process ends before its input closes: a command must not take a part as all of it.
+    let mut stdin = stdin;
+    let open = Attached(process);
+    let ended = within(
+        end,
+        incoming(&mut stdin, body, stdout, stderr, status, MAX_COPY),
+    )
+    .await;
+    drop(open);
+    ended
+}
+
+fn no_output() -> Error {
+    Error::new(Code::Refused, "The command gave no output.")
+}
+
+fn copy_params(stdin: bool) -> AttachParams {
+    AttachParams {
+        container: None,
+        stdin,
+        stdout: true,
+        stderr: true,
+        tty: false,
+        max_stdin_buf_size: Some(BUFFER),
+        max_stdout_buf_size: Some(BUFFER),
+        max_stderr_buf_size: Some(BUFFER),
+    }
+}
+
+/// Stops the connection to the command when nobody reads it any more.
+struct Attached(AttachedProcess);
+
+impl Drop for Attached {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+struct Outgoing<O, E, S> {
+    stdout: O,
+    stderr: E,
+    status: Option<S>,
+    error: Vec<u8>,
+    error_open: bool,
+}
+
+impl<O, E, S> Outgoing<O, E, S>
+where
+    O: AsyncRead + Unpin,
+    E: AsyncRead + Unpin,
+    S: Future<Output = Option<Status>>,
+{
+    /// The next part, or nothing when the command ended well.
+    async fn next(&mut self) -> Result<Option<Bytes>, Error> {
+        let (mut first, mut second) = (vec![0; BUFFER], vec![0; BUFFER]);
+        loop {
+            tokio::select! {
+                read = self.stdout.read(&mut first) => match read {
+                    Ok(length) if length > 0 => {
+                        first.truncate(length);
+                        return Ok(Some(first.into()));
+                    }
+                    _ => break,
+                },
+                read = self.stderr.read(&mut second), if self.error_open => match read {
+                    Ok(length) if length > 0 => {
+                        // More text is read and dropped, or it would block the command.
+                        keep(&mut self.error, &second[..length], MAX_ERROR);
+                    }
+                    _ => self.error_open = false,
+                },
+            }
+        }
+        let rest = async {
+            while self.error_open {
+                match self.stderr.read(&mut second).await {
+                    Ok(length) if length > 0 => {
+                        keep(&mut self.error, &second[..length], MAX_ERROR);
+                    }
+                    _ => self.error_open = false,
+                }
+            }
+        };
+        let _ = timeout(STATUS_TIME, rest).await;
+        match exit_of(self.status.take()).await {
+            0 => Ok(None),
+            code => {
+                let text = String::from_utf8_lossy(&self.error);
+                let text = match text.trim() {
+                    "" => format!("The command ended with code {code}."),
+                    text => text.to_owned(),
+                };
+                Err(Error::new(Code::Refused, text))
+            }
+        }
+    }
+}
+
+async fn outgoing(
+    stdout: impl AsyncRead + Unpin,
+    stderr: impl AsyncRead + Unpin,
+    status: Option<impl Future<Output = Option<Status>>>,
+    end: Instant,
+) -> Result<impl Stream<Item = Result<Bytes, std::io::Error>>, Error> {
+    let mut source = Outgoing {
+        stdout,
+        stderr,
+        status,
+        error: Vec::new(),
+        error_open: true,
+    };
+    let first = within(end, source.next()).await?;
+    let rest = futures::stream::try_unfold(
+        (source, first, false),
+        move |(mut source, first, begun)| async move {
+            let part = match (first, begun) {
+                (Some(first), _) => Some(first),
+                (None, false) => None,
+                (None, true) => within(end, source.next())
+                    .await
+                    .map_err(|e| std::io::Error::other(e.message))?,
+            };
+            Ok(part.map(|part| (part, (source, None, true))))
+        },
+    );
+    Ok(rest)
+}
+
+/// Writes the body and reads the output at the same time. The input ends only when all of it came.
+async fn incoming(
+    stdin: &mut (impl AsyncWrite + Unpin),
+    body: impl Stream<Item = Result<Bytes, axum::Error>>,
+    stdout: impl AsyncRead + Unpin,
+    stderr: impl AsyncRead + Unpin,
+    status: Option<impl Future<Output = Option<Status>>>,
+    limit: u64,
+) -> Result<Ran, Error> {
+    let feed = async {
+        let mut body = std::pin::pin!(body);
+        let mut size = 0;
+        while let Some(data) = body.next().await {
+            let data =
+                data.map_err(|_| Error::new(Code::Invalid, "The input ended before its end."))?;
+            size += data.len() as u64;
+            if size > limit {
+                return Err(Error::new(Code::TooLarge, "The input is too large."));
+            }
+            if stdin.write_all(&data).await.is_err() {
+                break;
+            }
+        }
+        let _ = stdin.shutdown().await;
+        // The command can need time after its input ended. Its output tells the end.
+        std::future::pending().await
+    };
+    let all = tokio::select! {
+        all = collect(stdout, stderr) => all,
+        failed = feed => return failed,
+    };
+    Ok(ran(all, status).await)
 }
 
 /// What the terminal sends as text. Its input is binary.
@@ -950,6 +1159,148 @@ mod tests {
 
     fn no_input() -> Option<(DuplexStream, Vec<u8>)> {
         None
+    }
+
+    fn later() -> Instant {
+        Instant::now() + Duration::from_secs(10)
+    }
+
+    fn failed(code: &str) -> serde_json::Value {
+        json!({"status": "Failure", "details": {"causes": [{"reason": "ExitCode", "message": code}]}})
+    }
+
+    #[tokio::test]
+    async fn gives_the_output_as_it_comes() {
+        let (stdout, mut out, stderr, err) = pipes();
+        let (go, wait) = tokio::sync::oneshot::channel::<()>();
+        tokio::spawn(async move {
+            out.write_all(b"one\0\xff").await.unwrap();
+            wait.await.unwrap();
+            out.write_all(b"two").await.unwrap();
+            drop(err);
+        });
+        let mut data = std::pin::pin!(outgoing(stdout, stderr, ok(), later()).await.unwrap());
+        assert_eq!(data.next().await.unwrap().unwrap(), &b"one\0\xff"[..]);
+        go.send(()).unwrap();
+        assert_eq!(data.next().await.unwrap().unwrap(), &b"two"[..]);
+        assert!(data.next().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn an_output_of_nothing_is_an_empty_file() {
+        let (stdout, out, stderr, err) = pipes();
+        drop((out, err));
+        let data = outgoing(stdout, stderr, ok(), later()).await.unwrap();
+        assert_eq!(data.collect::<Vec<_>>().await.len(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_copy_that_fails_before_its_first_byte_is_refused_with_its_reason() {
+        for (said, expected) in [
+            ("no such file\n", "no such file"),
+            ("", "The command ended with code 4."),
+        ] {
+            let (stdout, out, stderr, mut err) = pipes();
+            tokio::spawn(async move {
+                drop(out);
+                err.write_all(said.as_bytes()).await.unwrap();
+            });
+            let answer = outgoing(stdout, stderr, done(failed("4")), later()).await;
+            let error = answer.err().unwrap();
+            assert_eq!(
+                (error.code, error.message.as_str()),
+                (Code::Refused, expected)
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_copy_that_fails_later_never_looks_complete() {
+        let lost: Option<std::future::Ready<Option<Status>>> = Some(std::future::ready(None));
+        for status in [done(failed("1")), lost] {
+            let (stdout, mut out, stderr, err) = pipes();
+            tokio::spawn(async move {
+                out.write_all(b"half").await.unwrap();
+                drop(err);
+            });
+            let data = outgoing(stdout, stderr, status, later()).await.unwrap();
+            let data: Vec<_> = data.collect().await;
+            assert!(data[0].is_ok() && data[1].is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn an_error_text_without_end_does_not_block_a_copy() {
+        let (stdout, mut out, stderr, mut err) = pipes();
+        tokio::spawn(async move {
+            err.write_all(&vec![b'e'; MAX_ERROR * 3]).await.unwrap();
+            out.write_all(b"data").await.unwrap();
+        });
+        let data = outgoing(stdout, stderr, ok(), later()).await.unwrap();
+        let data: Vec<_> = data.collect().await;
+        assert!(data.len() == 1 && data[0].as_ref().unwrap() == &b"data"[..]);
+    }
+
+    #[tokio::test]
+    async fn a_copy_out_ends_with_a_failure_at_the_time() {
+        let (stdout, mut out, stderr, _err) = pipes();
+        out.write_all(b"half").await.unwrap();
+        let end = Instant::now() + Duration::from_millis(50);
+        let data = outgoing(stdout, stderr, ok(), end).await.unwrap();
+        let data: Vec<_> = data.collect().await;
+        assert!(data.len() == 2 && data[1].is_err());
+    }
+
+    type Parts = Vec<Result<Bytes, axum::Error>>;
+
+    /// What the command read, and whether it saw the end of it.
+    async fn given(body: Parts, limit: u64) -> (Result<Ran, Error>, Vec<u8>, bool) {
+        let (stdout, mut out, stderr, err) = pipes();
+        let (mut command_in, mut stdin) = tokio::io::duplex(1024);
+        let command = tokio::spawn(async move {
+            let (mut all, mut chunk) = (Vec::new(), [0; 700]);
+            let read = async {
+                loop {
+                    match command_in.read(&mut chunk).await.unwrap() {
+                        0 => break,
+                        length => all.extend_from_slice(&chunk[..length]),
+                    }
+                }
+            };
+            let ended = timeout(Duration::from_millis(300), read).await.is_ok();
+            let _ = out.write_all(b"stored").await;
+            drop((out, err));
+            (all, ended)
+        });
+        let body = futures::stream::iter(body);
+        let answer = incoming(&mut stdin, body, stdout, stderr, ok(), limit).await;
+        let (all, ended) = command.await.unwrap();
+        (answer, all, ended)
+    }
+
+    #[tokio::test]
+    async fn gives_a_command_the_body_and_its_end() {
+        let part = Bytes::from(vec![7; 100_000]);
+        let (answer, all, ended) = given(vec![Ok(part.clone()), Ok(part)], 200_000).await;
+        let answer = answer.unwrap();
+        assert_eq!((answer.exit_code, all.len(), ended), (0, 200_000, true));
+        assert_eq!(STANDARD.decode(answer.output).unwrap(), b"stored");
+    }
+
+    #[tokio::test]
+    async fn a_body_that_breaks_is_never_taken_as_complete() {
+        let broken = vec![
+            Ok(Bytes::from_static(b"half")),
+            Err(axum::Error::new(std::io::Error::other("x"))),
+        ];
+        let (answer, _, ended) = given(broken, 100).await;
+        assert_eq!((answer.unwrap_err().code, ended), (Code::Invalid, false));
+    }
+
+    #[tokio::test]
+    async fn a_body_over_the_limit_is_never_taken_as_complete() {
+        let (answer, _, ended) = given(vec![Ok(Bytes::from_static(b"12345"))], 4).await;
+        assert_eq!((answer.unwrap_err().code, ended), (Code::TooLarge, false));
     }
 
     #[tokio::test]

@@ -10,6 +10,7 @@ use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use subtle::ConstantTimeEq;
@@ -67,6 +68,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/v1/clusters/{id}/usage", get(usage))
         .route("/v1/clusters/{id}/log", post(log))
         .route("/v1/clusters/{id}/log/follow", post(follow))
+        .route("/v1/clusters/{id}/copy/out", post(copy_out))
+        .route("/v1/clusters/{id}/copy/in", post(copy_in))
         .route("/v1/clusters/{id}/exec", post(ticket))
         .route("/v1/clusters/{id}/run", post(run))
         .fallback(async || Error::new(Code::NotFound, "There is no such function."))
@@ -280,6 +283,33 @@ async fn run(State(app): Shared, Path(id): Path<String>, Body(request): Body<Run
     Ok(Json(stream::run(&session, request).await?))
 }
 
+async fn copy_out(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Body(request): Body<Exec>,
+) -> Result<Response, Error> {
+    let session = session(&app, &id)?;
+    let place = app.places.take(&id)?;
+    let data = stream::copy_out(&session, request, place, app.limits).await?;
+    let body = axum::body::Body::from_stream(data);
+    Ok(([("content-type", "application/octet-stream")], body).into_response())
+}
+
+/// The body is the input of the command, so the request itself is in a header.
+async fn copy_in(State(app): Shared, Path(id): Path<String>, request: Request) -> Answer<Ran> {
+    let session = session(&app, &id)?;
+    let header = request.headers().get("x-kubelink-request");
+    let exec: Exec = header
+        .and_then(|value| STANDARD.decode(value.as_bytes()).ok())
+        .and_then(|json| serde_json::from_slice(&json).ok())
+        .ok_or_else(|| Error::invalid("The request has a wrong, missing or unknown field."))?;
+    let _place = app.places.take(&id)?;
+    let body = request.into_body().into_data_stream();
+    Ok(Json(
+        stream::copy_in(&session, exec, body, app.limits).await?,
+    ))
+}
+
 async fn terminal(
     State(app): Shared,
     Path(name): Path<String>,
@@ -337,7 +367,7 @@ mod tests {
         send(app, method, path, body, Some(&format!("Bearer {TOKEN}"))).await
     }
 
-    const ROUTES: [(Method, &str); 16] = [
+    const ROUTES: [(Method, &str); 18] = [
         (Method::POST, "/v1/probe"),
         (Method::PUT, "/v1/clusters/1"),
         (Method::GET, "/v1/clusters/1"),
@@ -352,6 +382,8 @@ mod tests {
         (Method::GET, "/v1/clusters/1/usage"),
         (Method::POST, "/v1/clusters/1/log"),
         (Method::POST, "/v1/clusters/1/log/follow"),
+        (Method::POST, "/v1/clusters/1/copy/out"),
+        (Method::POST, "/v1/clusters/1/copy/in"),
         (Method::POST, "/v1/clusters/1/exec"),
         (Method::POST, "/v1/clusters/1/run"),
     ];
