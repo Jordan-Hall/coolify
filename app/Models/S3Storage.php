@@ -601,14 +601,14 @@ class S3Storage extends BaseModel
      * connect to the validated IP of the host, and WebDAV pins it, so a DNS change cannot send them to another address.
      * SFTP also checks the saved host key, and refuses to connect before testConnection() saved it.
      */
-    public function filesystem(int $timeout = self::REQUEST_TIMEOUT_SECONDS): FilesystemAdapter
+    public function filesystem(): FilesystemAdapter
     {
         if ($this->storageType() === BackupStorageType::Sftp) {
             $this->requireSftpHostKey();
         }
 
         return match ($this->storageType()) {
-            BackupStorageType::S3 => $this->s3Filesystem($timeout),
+            BackupStorageType::S3 => $this->s3Filesystem(self::REQUEST_TIMEOUT_SECONDS),
             BackupStorageType::Sftp => $this->sftpFilesystem(),
             BackupStorageType::Ftps => $this->adapterFilesystem(new FtpsFilesystemAdapter(
                 host: trim((string) parse_url((string) $this->endpoint, PHP_URL_HOST), '[]'),
@@ -620,6 +620,12 @@ class S3Storage extends BaseModel
             )),
             BackupStorageType::Webdav => $this->webdavFilesystem(),
         };
+    }
+
+    /** Like filesystem(), but an S3 request may take this long and tells why it failed. */
+    public function uploadFilesystem(int $timeout): FilesystemAdapter
+    {
+        return $this->storageType() === BackupStorageType::S3 ? $this->s3Filesystem($timeout) : $this->filesystem();
     }
 
     /**
@@ -705,7 +711,7 @@ class S3Storage extends BaseModel
             throw new \RuntimeException('The file cannot be read.');
         }
         try {
-            if (! $this->filesystem($timeout)->writeStream($key, $stream)) {
+            if (! $this->uploadFilesystem($timeout)->writeStream($key, $stream)) {
                 throw new \RuntimeException('The storage did not accept the file.');
             }
         } finally {

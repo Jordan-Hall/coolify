@@ -234,7 +234,7 @@ it('writes the file to the storage as a stream', function () {
     Storage::fake('target');
     Storage::disk('backups')->put('a.dmp', 'content');
     $storage = Mockery::mock(S3Storage::class)->makePartial();
-    $storage->shouldReceive('filesystem')->with(120)->andReturn(Storage::disk('target'));
+    $storage->shouldReceive('uploadFilesystem')->with(120)->andReturn(Storage::disk('target'));
 
     $storage->uploadFile(Storage::disk('backups')->path('a.dmp'), '/data/a.dmp', 120);
 
@@ -246,7 +246,7 @@ it('reports a storage that refuses the file', function () {
     $disk = Mockery::mock(FilesystemAdapter::class);
     $disk->shouldReceive('writeStream')->andReturn(false);
     $storage = Mockery::mock(S3Storage::class)->makePartial();
-    $storage->shouldReceive('filesystem')->andReturn($disk);
+    $storage->shouldReceive('uploadFilesystem')->andReturn($disk);
 
     $storage->uploadFile(Storage::disk('backups')->path('a.dmp'), '/a.dmp', 120);
 })->throws(RuntimeException::class, 'did not accept');
