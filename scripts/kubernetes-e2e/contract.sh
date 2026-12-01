@@ -20,4 +20,4 @@ pid=$!
 trap 'kill $pid 2>/dev/null || true' EXIT
 for _ in $(seq 50); do curl -fsS "http://$listen/health" >/dev/null 2>&1 && break; sleep 0.1; done
 KUBERNETES_CONTRACT_KUBECONFIG=$kubeconfig KUBERNETES_CONTRACT_KUBELINK=http://$listen KUBERNETES_CONTRACT_KEY=$key \
-    php -d memory_limit=-1 artisan test --compact tests/Feature/Kubernetes/GatewayContractTest.php tests/Feature/Kubernetes/InventoryContractTest.php tests/Feature/Kubernetes/DrainContractTest.php tests/Feature/Kubernetes/EditContractTest.php
+    php -d memory_limit=-1 artisan test --compact tests/Feature/Kubernetes/GatewayContractTest.php tests/Feature/Kubernetes/InventoryContractTest.php tests/Feature/Kubernetes/DrainContractTest.php tests/Feature/Kubernetes/EditContractTest.php tests/Feature/Kubernetes/DeployContractTest.php
