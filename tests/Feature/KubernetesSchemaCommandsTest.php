@@ -170,8 +170,8 @@ it('makes no backup when no migration is needed or the database is new', functio
 
     expect($order->getArrayCopy())->toBe(['migrate --force', 'db:seed --class=ProductionSeeder --force']);
 })->with([
-    'current' => [fn () => fn () => null],
-    'new' => [fn () => fn () => DB::table('migrations')->delete()],
+    'current' => [fn () => null],
+    'new' => [fn () => DB::table('migrations')->delete()],
 ]);
 
 it('clears the cache for a new version only', function () {

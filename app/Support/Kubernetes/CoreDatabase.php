@@ -20,6 +20,9 @@ final class CoreDatabase
     /** Below backup_dir() in records, and below the backups disk in the pod. */
     public const DIRECTORY = '/coolify/coolify-db';
 
+    /** The Coolify database in an archive of every database. */
+    private const CORE_DUMP = 'coolify.dump';
+
     /** @var array<string, mixed> */
     private array $connection;
 
@@ -55,12 +58,42 @@ final class CoreDatabase
         ]);
     }
 
-    /** Every database and role of the PostgreSQL server, compressed. */
+    /**
+     * Every database and role of the PostgreSQL server: an archive with one dump for each database.
+     * One script for all of them has no safe boundaries, because a text in one database can look like
+     * the start of another database.
+     */
     public function dumpAll(string $path, ?int $timeout = null): void
     {
-        $this->write($path, $timeout, fn (string $partial): array => [
-            'bash', '-o', 'pipefail', '-c', 'file=$1; shift; pg_dumpall "$@" | gzip > "$file"', 'dump', $partial, ...$this->address(),
-        ]);
+        $end = $timeout === null ? null : microtime(true) + $timeout;
+        $left = fn (): ?int => $end === null ? null : max(1, (int) floor($end - microtime(true)));
+        $directory = "{$path}.parts";
+        try {
+            File::deleteDirectory($directory);
+            File::ensureDirectoryExists($directory, 0700);
+            $names = json_decode($this->query(
+                'SELECT json_agg(datname ORDER BY datname) FROM pg_database WHERE datallowconn',
+                $left(),
+            ), true);
+            if (! is_array($names) || ! in_array($this->database(), $names, true)) {
+                throw new RuntimeException('The list of databases cannot be read.');
+            }
+            $this->write("{$directory}/globals.sql", $left(), fn (string $partial): array => [
+                'pg_dumpall', '--globals-only', ...$this->address(), '--file', $partial,
+            ]);
+            // The names are data, so they are in a list and never in a file name.
+            $files = [];
+            foreach ($names as $index => $name) {
+                $files[$file = $name === $this->database() ? self::CORE_DUMP : "database-{$index}.dump"] = $name;
+                $this->dump("{$directory}/{$file}", $name, $left());
+            }
+            File::put("{$directory}/databases.json", json_encode($files, JSON_THROW_ON_ERROR));
+            $this->write($path, $left(), fn (string $partial): array => [
+                'tar', '-czf', $partial, '-C', $directory, 'databases.json', 'globals.sql', ...array_keys($files),
+            ]);
+        } finally {
+            File::deleteDirectory($directory);
+        }
     }
 
     /**
@@ -70,17 +103,22 @@ final class CoreDatabase
     {
         $script = tempnam(sys_get_temp_dir(), 'restore');
         try {
+            $archive = $path;
             if (str_ends_with($path, '.gz')) {
-                $this->extractFromServerDump($path, $script);
-            } else {
-                $result = $this->process(null)->run(['pg_restore', '--no-owner', '--no-privileges', '--file', $script, $path]);
-                if ($result->failed()) {
-                    throw new RuntimeException(trim($result->errorOutput()) ?: 'The backup file cannot be read.');
-                }
+                $archive = "{$script}.dump";
+                $this->extractFromServerDump($path, $archive);
+            }
+            // In restricted mode psql refuses every command of its own that a backup could contain,
+            // such as a shell command. Only this key ends the mode.
+            $result = $this->process(null)->run([
+                'pg_restore', '--no-owner', '--no-privileges', '--restrict-key='.bin2hex(random_bytes(32)), '--file', $script, $archive,
+            ]);
+            if ($result->failed()) {
+                throw new RuntimeException(trim($result->errorOutput()) ?: 'The backup file cannot be read.');
             }
             $sql = $this->compatibleScript($script);
             $result = $this->process(null)->run([
-                'psql', ...$this->address(), '--dbname', $this->database(), '--no-psqlrc', '--quiet', '--output', '/dev/null',
+                'psql', ...$this->address(), '--dbname', $this->conninfo($this->database()), '--no-psqlrc', '--quiet', '--output', '/dev/null',
                 '--set', 'ON_ERROR_STOP=1', '--single-transaction',
                 '--command', 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;', '--file', $sql,
             ]);
@@ -88,7 +126,7 @@ final class CoreDatabase
                 throw new RuntimeException(trim($result->errorOutput()) ?: 'PostgreSQL refused the backup.');
             }
         } finally {
-            File::delete([$script, "{$script}.sql"]);
+            File::delete([$script, "{$script}.dump", "{$script}.sql"]);
         }
     }
 
@@ -96,15 +134,24 @@ final class CoreDatabase
     public function otherConnections(): int
     {
         DB::disconnect('pgsql');
-        $result = $this->process(60)->run([
-            'psql', ...$this->address(), '--dbname', $this->database(), '--no-psqlrc', '--tuples-only', '--no-align', '--command',
-            'SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()',
-        ]);
-        if ($result->failed() || ! ctype_digit($count = trim($result->output()))) {
-            throw new RuntimeException('The database does not answer: '.trim($result->errorOutput()));
+        $count = $this->query('SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()', 60);
+        if (! ctype_digit($count)) {
+            throw new RuntimeException("The database does not answer: {$count}");
         }
 
         return (int) $count;
+    }
+
+    private function query(string $sql, ?int $timeout): string
+    {
+        $result = $this->process($timeout)->run([
+            'psql', ...$this->address(), '--dbname', $this->conninfo($this->database()), '--no-psqlrc', '--tuples-only', '--no-align', '--command', $sql,
+        ]);
+        if ($result->failed()) {
+            throw new RuntimeException('The database does not answer: '.trim($result->errorOutput()));
+        }
+
+        return trim($result->output());
     }
 
     /** The file in the pod of a file name from a record. */
@@ -190,31 +237,15 @@ final class CoreDatabase
             : "dbname='".addcslashes($database, "\\'")."'";
     }
 
-    /** Copies the part of this database out of a dump of the complete server. */
-    private function extractFromServerDump(string $path, string $script): void
+    /** Takes the dump of the Coolify database out of an archive of the complete server. */
+    private function extractFromServerDump(string $path, string $dump): void
     {
-        $input = gzopen($path, 'r');
-        $output = fopen($script, 'w');
-        $names = [$this->database(), '"'.str_replace('"', '""', $this->database()).'"'];
-        $copying = $found = $complete = false;
-        while (($line = gzgets($input)) !== false) {
-            $text = rtrim($line, "\r\n");
-            // A line of data cannot start with one backslash and a word: COPY doubles the backslash.
-            if (preg_match('/^\\\\connect (.+)$/', $text, $match)) {
-                $copying = in_array(preg_replace("/^-reuse-previous=on \"dbname='(.*)'\"$/", '$1', $match[1]), $names, true);
-                $found = $found || $copying;
-
-                continue;
-            }
-            $complete = $complete || $text === '-- PostgreSQL database cluster dump complete';
-            if ($copying) {
-                fwrite($output, $line);
-            }
-        }
-        gzclose($input);
-        fclose($output);
-        if (! $found || ! $complete) {
-            throw new RuntimeException($found ? 'The backup file is not complete.' : 'The backup file does not contain the Coolify database.');
+        $result = $this->process(null)->run([
+            'bash', '-c', 'tar -xzOf "$1" "$2" > "$3"', 'extract', $path, self::CORE_DUMP, $dump,
+        ]);
+        clearstatcache(true, $dump);
+        if ($result->failed() || ! is_file($dump) || filesize($dump) === 0) {
+            throw new RuntimeException('The file is not a complete backup of every database. Use a dump of the Coolify database only.');
         }
     }
 
@@ -225,10 +256,14 @@ final class CoreDatabase
     {
         $input = fopen($script, 'r');
         $output = fopen("{$script}.sql", 'w');
+        $leaveOut = ['SET transaction_timeout = 0;', 'CREATE SCHEMA public;'];
         $data = false;
         while (($line = fgets($input)) !== false) {
             $text = rtrim($line, "\r\n");
-            if (! $data && in_array($text, ['SET transaction_timeout = 0;', 'CREATE SCHEMA public;'], true)) {
+            if (! $data && ($index = array_search($text, $leaveOut, true)) !== false) {
+                // A later line like this is text, such as the body of a function.
+                unset($leaveOut[$index]);
+
                 continue;
             }
             $data = $data ? $text !== '\.' : (bool) preg_match('/^COPY .* FROM stdin;$/', $text);

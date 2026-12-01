@@ -71,8 +71,8 @@ function fakeCoreDump(?string $dump = 'dump'): ArrayObject
         $ran[] = $process;
         $command = $process->command;
         $file = match ($command[0]) {
-            'pg_dump' => $command[array_search('--file', $command, true) + 1],
-            'bash' => $command[6],
+            'pg_dump', 'pg_dumpall' => $command[array_search('--file', $command, true) + 1],
+            'tar' => $command[2],
             default => null,
         };
         if ($dump === null) {
@@ -84,7 +84,7 @@ function fakeCoreDump(?string $dump = 'dump'): ArrayObject
             file_put_contents($file, $dump);
         }
 
-        return Process::result(output: '0');
+        return Process::result(output: $command[0] === 'psql' ? '["coolify","o\'x \\\\connect coolify","postgres"]' : '0');
     });
 
     return $ran;
@@ -129,8 +129,11 @@ it('dumps every database of the server, compressed', function () {
     (new DatabaseBackupJob($backup))->handle();
 
     expect($backup->executions()->sole()->filename)->toContain('/pg-dump-all-')->toEndWith('.gz')
-        ->and($ran[0]->command[4])->toBe('file=$1; shift; pg_dumpall "$@" | gzip > "$file"')
-        ->and(array_slice($ran[0]->command, 7))->toBe(['--no-password', '--host', 'db', '--port', '5432', '--username', 'coolify']);
+        ->and(collect($ran)->map(fn ($process) => $process->command[0])->all())->toBe(['psql', 'pg_dumpall', 'pg_dump', 'pg_dump', 'pg_dump', 'tar'])
+        ->and($ran[1]->command)->toContain('--globals-only')
+        ->and($ran[3]->command)->toContain("dbname='o\\'x \\\\connect coolify'")
+        ->and(array_slice($ran[5]->command, 5))->toBe(['databases.json', 'globals.sql', 'coolify.dump', 'database-1.dump', 'database-2.dump'])
+        ->and(Storage::disk('backups')->allFiles())->toHaveCount(1);
 });
 
 it('dumps the selected databases and quotes hostile names', function () {
@@ -353,7 +356,14 @@ function fakeRestore(string $connections = '0', string $script = '', bool $accep
         $file = ($index = array_search('--file', $command, true)) === false ? null : $command[$index + 1];
         if ($command[0] === 'pg_dump') {
             file_put_contents($file, 'safety');
+        } elseif ($command[0] === 'bash') {
+            // The real program: it must read the real archive.
+            exec(implode(' ', array_map(escapeshellarg(...), $command)).' 2>/dev/null', $output, $code);
+
+            return Process::result(exitCode: $code);
         } elseif ($command[0] === 'pg_restore') {
+            $seen['archive'] = file_get_contents(end($command));
+            $seen['restore'] = $command;
             file_put_contents($file, $script);
         } elseif ($file !== null) {
             $seen['sql'] = file_get_contents($file);
@@ -384,27 +394,61 @@ it('restores a backup in one transaction after a backup of the current state', f
         ->and(Cache::get('old'))->toBeNull();
 });
 
-it('restores the Coolify database from a dump of every database', function (string $connect) {
-    $sql = "CREATE ROLE coolify;\n\\connect template1\nSELECT 'template';\n{$connect}\nSELECT 'coolify';\n\\connect postgres\nSELECT 'postgres';\n-- PostgreSQL database cluster dump complete\n";
-    Storage::disk('backups')->put('coolify/coolify-db/a.gz', gzencode($sql));
-    $seen = fakeRestore();
+/** A tar.gz with the given files. */
+function serverDump(array $files): string
+{
+    $directory = sys_get_temp_dir().'/server-dump-'.bin2hex(random_bytes(4));
+    mkdir($directory);
+    foreach ($files as $name => $content) {
+        file_put_contents("{$directory}/{$name}", $content);
+    }
+    exec('tar -czf '.escapeshellarg("{$directory}.tgz").' -C '.escapeshellarg($directory).' '.implode(' ', array_map(escapeshellarg(...), array_keys($files))));
+
+    return file_get_contents("{$directory}.tgz");
+}
+
+it('restores the Coolify database from a dump of every database', function () {
+    Storage::disk('backups')->put('coolify/coolify-db/a.gz', serverDump([
+        'globals.sql' => "\\connect coolify\nSELECT 'evil';", 'database-0.dump' => "\\connect coolify\nevil", 'coolify.dump' => 'core',
+    ]));
+    $seen = fakeRestore(script: "SELECT 'coolify';\n");
 
     $this->artisan('kubernetes:restore', ['file' => backup_dir().'/coolify/coolify-db/a.gz'])->assertExitCode(0);
 
-    expect($seen['sql'])->toBe("SELECT 'coolify';\n");
-})->with(['\connect coolify', '\connect "coolify"', "\\connect -reuse-previous=on \"dbname='coolify'\""]);
+    expect($seen['archive'])->toBe('core')->and($seen['sql'])->toBe("SELECT 'coolify';\n");
+});
 
-it('refuses an unusable backup of every database', function (string $sql, string $message) {
-    Storage::disk('backups')->put('a.gz', gzencode($sql));
+it('refuses an unusable backup of every database', function (Closure $content) {
+    Storage::disk('backups')->put('a.gz', $content());
     $seen = fakeRestore();
 
-    $this->artisan('kubernetes:restore', ['file' => 'a.gz'])->expectsOutputToContain($message)->assertExitCode(1);
+    $this->artisan('kubernetes:restore', ['file' => 'a.gz'])->expectsOutputToContain('not a complete backup')->assertExitCode(1);
 
     expect($seen['sql'])->toBeNull();
 })->with([
-    ["\\connect coolify\nSELECT 1;\n", 'not complete'],
-    ["\\connect other\n-- PostgreSQL database cluster dump complete\n", 'does not contain'],
+    'one script for all databases' => [fn () => gzencode("\\connect coolify\nSELECT 1;\n-- PostgreSQL database cluster dump complete\n")],
+    'without Coolify' => [fn () => serverDump(['globals.sql' => 'x'])],
+    'cut off' => [fn () => substr(serverDump(['coolify.dump' => random_bytes(50000)]), 0, 20000)],
 ]);
+
+it('lets no psql command of a backup run', function () {
+    Storage::disk('backups')->put('a.dmp', 'x');
+    $seen = fakeRestore();
+    $this->artisan('kubernetes:restore', ['file' => 'a.dmp'])->assertExitCode(0);
+    $first = collect($seen['restore'])->first(fn ($part) => str_starts_with($part, '--restrict-key='));
+    $this->artisan('kubernetes:restore', ['file' => 'a.dmp']);
+
+    expect($first)->toMatch('/=[0-9a-f]{64}$/')->and($seen['restore'])->not->toContain($first);
+});
+
+it('changes text in the backup that looks like a setting never', function () {
+    Storage::disk('backups')->put('a.dmp', 'x');
+    $seen = fakeRestore(script: "SET transaction_timeout = 0;\nCREATE FUNCTION f() AS $$\nSET transaction_timeout = 0;\n$$;\n");
+
+    $this->artisan('kubernetes:restore', ['file' => 'a.dmp'])->assertExitCode(0);
+
+    expect($seen['sql'])->toBe("CREATE FUNCTION f() AS $$\nSET transaction_timeout = 0;\n$$;\n");
+});
 
 it('changes nothing when Coolify still runs or the file is wrong', function (string $file, string $connections, string $message) {
     Storage::disk('backups')->put('a.dmp', 'x');
