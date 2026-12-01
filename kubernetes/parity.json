@@ -3,7 +3,8 @@
         "0",
         "0b",
         "1",
-        "2"
+        "2",
+        "3"
     ],
     "answers": {
         "kubernetesworkload-with-the-same-form-and-action": {
@@ -14,7 +15,7 @@
         "cluster-and-server-pages-validate-label-cordon-d": {
             "for": "pods",
             "phase": "3",
-            "text": "Cluster and server pages: validate, label, cordon, drain, manage unmanaged workloads"
+            "text": "Servers of a cluster and what runs on them: look, label, cordon, drain and manage workloads that Coolify did not make"
         },
         "existing-dns-zones-and-records": {
             "for": "pods",
@@ -59,7 +60,7 @@
         "v5-nodes-unchanged-same-function-exists-for-kube": {
             "for": "pods",
             "phase": "3",
-            "text": "v5 Nodes unchanged; same function exists for Kubernetes clusters"
+            "text": "v5 Nodes unchanged; the servers and workloads of a Kubernetes cluster have the same functions"
         },
         "operator-or-statefulset-engine-settings-users-ss": {
             "for": "pods",
@@ -270,11 +271,61 @@
             "for": "pods",
             "phase": "3",
             "text": "Restart, scale, pause, evict, label, delete, cordon and drain, with a record of each"
+        },
+        "cluster-app-functions-for-a-kubernetes-app": {
+            "for": "pods",
+            "phase": "4",
+            "text": "What v5 cluster applications have, for an application on Kubernetes"
+        },
+        "cluster-stack-functions-for-a-kubernetes-stack": {
+            "for": "pods",
+            "phase": "5b",
+            "text": "What v5 cluster stacks have, for a stack on Kubernetes"
+        },
+        "cluster-database-functions-for-a-kubernetes-database": {
+            "for": "pods",
+            "phase": "6",
+            "text": "What v5 cluster databases have, for a database on Kubernetes"
+        },
+        "resource-logs-on-kubernetes": {
+            "for": "pods",
+            "phase": "4",
+            "text": "The logs of an application, with the settings that it has"
+        },
+        "application-files-and-terminal-on-kubernetes": {
+            "for": "pods",
+            "phase": "4",
+            "text": "The files and the terminal of an application, through its pods"
+        },
+        "destination-is-a-cluster-and-namespace": {
+            "for": "pods",
+            "phase": "4",
+            "text": "A destination is a cluster and a namespace; more than one server is for the scheduler"
+        },
+        "server-settings-and-agent-on-a-cluster-server": {
+            "for": "pods",
+            "phase": "8",
+            "text": "Create, set up and configure the servers of a cluster, with their agent, builds and network"
+        },
+        "attach-and-validate-servers": {
+            "for": "pods",
+            "phase": "8a",
+            "text": "Attach, validate and remove servers with SSH"
+        },
+        "ingress-network-and-policy-layers": {
+            "for": "pods",
+            "phase": "8b",
+            "text": "Ingress, firewall, network, pressure policy and image storage are layers of a cluster"
+        },
+        "failover-settings-of-a-cluster": {
+            "for": "pods",
+            "phase": "8d",
+            "text": "Failover, instead of the setting of a v5 cluster"
         }
     },
     "items": {
         "API DELETE api/v1/applications/{uuid}": "kubernetesworkload-with-the-same-form-and-action",
-        "API DELETE api/v1/applications/{uuid}/destinations/{destination_uuid}": "cluster-and-server-pages-validate-label-cordon-d",
+        "API DELETE api/v1/applications/{uuid}/destinations/{destination_uuid}": "destination-is-a-cluster-and-namespace",
         "API DELETE api/v1/applications/{uuid}/dns/{hostname}": "existing-dns-zones-and-records",
         "API DELETE api/v1/applications/{uuid}/envs/{env_uuid}": "configmap-and-secret-same-scopes-locks-and-redac",
         "API DELETE api/v1/applications/{uuid}/previews/{pull_request_id}": "preview-namespace-with-quota-domain-and-expiry",
@@ -284,26 +335,26 @@
         "API DELETE api/v1/applications/{uuid}/tags/{tag_uuid}": "same-tags-deploy-by-tag",
         "API DELETE api/v1/cloud-init-scripts/{uuid}": "existing-provider-creates-servers-for-a-new-k3s",
         "API DELETE api/v1/cloud-tokens/{uuid}": "existing-provider-creates-servers-for-a-new-k3s",
-        "API DELETE api/v1/cluster-applications/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-applications/{uuid}/envs/{env_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-applications/{uuid}/ports/{port_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-applications/{uuid}/scheduled-tasks/{task_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-applications/{uuid}/volume-backups/{backup_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-applications/{uuid}/volumes/{volume_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-databases/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-databases/{uuid}/backups/{backup_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-databases/{uuid}/envs/{env_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-databases/{uuid}/scheduled-tasks/{task_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-databases/{uuid}/volume-backups/{backup_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-databases/{uuid}/volumes/{volume_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-stacks/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-stacks/{uuid}/envs/{env_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-stacks/{uuid}/scheduled-tasks/{task_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-stacks/{uuid}/volume-backups/{backup_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/cluster-stacks/{uuid}/volumes/{volume_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/clusters/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/clusters/{uuid}/firewall-rules/{rule_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API DELETE api/v1/clusters/{uuid}/servers/{server_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
+        "API DELETE api/v1/cluster-applications/{uuid}": "cluster-app-functions-for-a-kubernetes-app",
+        "API DELETE api/v1/cluster-applications/{uuid}/envs/{env_uuid}": "cluster-app-functions-for-a-kubernetes-app",
+        "API DELETE api/v1/cluster-applications/{uuid}/ports/{port_uuid}": "cluster-app-functions-for-a-kubernetes-app",
+        "API DELETE api/v1/cluster-applications/{uuid}/scheduled-tasks/{task_uuid}": "cluster-app-functions-for-a-kubernetes-app",
+        "API DELETE api/v1/cluster-applications/{uuid}/volume-backups/{backup_uuid}": "cluster-app-functions-for-a-kubernetes-app",
+        "API DELETE api/v1/cluster-applications/{uuid}/volumes/{volume_uuid}": "cluster-app-functions-for-a-kubernetes-app",
+        "API DELETE api/v1/cluster-databases/{uuid}": "cluster-database-functions-for-a-kubernetes-database",
+        "API DELETE api/v1/cluster-databases/{uuid}/backups/{backup_uuid}": "cluster-database-functions-for-a-kubernetes-database",
+        "API DELETE api/v1/cluster-databases/{uuid}/envs/{env_uuid}": "cluster-database-functions-for-a-kubernetes-database",
+        "API DELETE api/v1/cluster-databases/{uuid}/scheduled-tasks/{task_uuid}": "cluster-database-functions-for-a-kubernetes-database",
+        "API DELETE api/v1/cluster-databases/{uuid}/volume-backups/{backup_uuid}": "cluster-database-functions-for-a-kubernetes-database",
+        "API DELETE api/v1/cluster-databases/{uuid}/volumes/{volume_uuid}": "cluster-database-functions-for-a-kubernetes-database",
+        "API DELETE api/v1/cluster-stacks/{uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API DELETE api/v1/cluster-stacks/{uuid}/envs/{env_uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API DELETE api/v1/cluster-stacks/{uuid}/scheduled-tasks/{task_uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API DELETE api/v1/cluster-stacks/{uuid}/volume-backups/{backup_uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API DELETE api/v1/cluster-stacks/{uuid}/volumes/{volume_uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API DELETE api/v1/clusters/{uuid}": "server-settings-and-agent-on-a-cluster-server",
+        "API DELETE api/v1/clusters/{uuid}/firewall-rules/{rule_uuid}": "ingress-network-and-policy-layers",
+        "API DELETE api/v1/clusters/{uuid}/servers/{server_uuid}": "server-settings-and-agent-on-a-cluster-server",
         "API DELETE api/v1/databases/{uuid}": "operator-or-statefulset-engine-settings-users-ss",
         "API DELETE api/v1/databases/{uuid}/backups/{scheduled_backup_uuid}": "dump-jobs-or-csi-snapshots-to-existing-destinati",
         "API DELETE api/v1/databases/{uuid}/backups/{scheduled_backup_uuid}/executions/{execution_uuid}": "dump-jobs-or-csi-snapshots-to-existing-destinati",
@@ -311,10 +362,10 @@
         "API DELETE api/v1/databases/{uuid}/storages/{storage_uuid}": "pvc-file-and-directory-mounts-browse-resize-clon",
         "API DELETE api/v1/databases/{uuid}/storages/{storage_uuid}/backups": "dump-jobs-or-csi-snapshots-to-existing-destinati",
         "API DELETE api/v1/databases/{uuid}/tags/{tag_uuid}": "operator-or-statefulset-engine-settings-users-ss",
-        "API DELETE api/v1/destinations/{uuid}": "cluster-and-server-pages-validate-label-cordon-d",
+        "API DELETE api/v1/destinations/{uuid}": "destination-is-a-cluster-and-namespace",
         "API DELETE api/v1/github-apps/{github_app_id}": "existing-git-sources-and-webhooks-used-by-build",
         "API DELETE api/v1/gitlab-apps/{gitlab_app_id}": "existing-git-sources-and-webhooks-used-by-build",
-        "API DELETE api/v1/nodes/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
+        "API DELETE api/v1/nodes/{uuid}": "server-settings-and-agent-on-a-cluster-server",
         "API DELETE api/v1/projects/{uuid}": "projects-and-creation-flows-take-kubernetes-resources",
         "API DELETE api/v1/projects/{uuid}/environments/{environment_name_or_uuid}": "projects-and-creation-flows-take-kubernetes-resources",
         "API DELETE api/v1/projects/{uuid}/environments/{environment_name_or_uuid}/envs/{env_id}": "projects-and-creation-flows-take-kubernetes-resources",
@@ -322,7 +373,7 @@
         "API DELETE api/v1/s3-storages/{uuid}": "dump-jobs-or-csi-snapshots-to-existing-destinati",
         "API DELETE api/v1/security/integration-tokens/{uuid}": "existing-providers-or-externalsecret",
         "API DELETE api/v1/security/keys/{uuid}": "shared-access-or-instance-function-policies-gain",
-        "API DELETE api/v1/servers/{uuid}": "cluster-and-server-pages-validate-label-cordon-d",
+        "API DELETE api/v1/servers/{uuid}": "attach-and-validate-servers",
         "API DELETE api/v1/servers/{uuid}/envs/{env_id}": "configmap-and-secret-same-scopes-locks-and-redac",
         "API DELETE api/v1/servers/{uuid}/registries/{registry}": "image-pull-secrets-and-registry-test",
         "API DELETE api/v1/services/{uuid}": "v5-stack-format-and-kubernetes-renderer",
@@ -339,10 +390,10 @@
         "API GET api/health": "shared-instance-function-unchanged",
         "API GET api/v1/applications": "kubernetesworkload-with-the-same-form-and-action",
         "API GET api/v1/applications/{uuid}": "kubernetesworkload-with-the-same-form-and-action",
-        "API GET api/v1/applications/{uuid}/destinations": "cluster-and-server-pages-validate-label-cordon-d",
+        "API GET api/v1/applications/{uuid}/destinations": "destination-is-a-cluster-and-namespace",
         "API GET api/v1/applications/{uuid}/dns": "existing-dns-zones-and-records",
         "API GET api/v1/applications/{uuid}/envs": "configmap-and-secret-same-scopes-locks-and-redac",
-        "API GET api/v1/applications/{uuid}/logs": "live-pod-logs-previous-container-search-and-down",
+        "API GET api/v1/applications/{uuid}/logs": "resource-logs-on-kubernetes",
         "API GET api/v1/applications/{uuid}/previews": "preview-namespace-with-quota-domain-and-expiry",
         "API GET api/v1/applications/{uuid}/previews/{pull_request_id}": "preview-namespace-with-quota-domain-and-expiry",
         "API GET api/v1/applications/{uuid}/previews/{pull_request_id}/logs": "preview-namespace-with-quota-domain-and-expiry",
@@ -360,42 +411,42 @@
         "API GET api/v1/cloud-init-scripts/{uuid}": "existing-provider-creates-servers-for-a-new-k3s",
         "API GET api/v1/cloud-tokens": "existing-provider-creates-servers-for-a-new-k3s",
         "API GET api/v1/cloud-tokens/{uuid}": "existing-provider-creates-servers-for-a-new-k3s",
-        "API GET api/v1/cluster-applications": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-applications/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-applications/{uuid}/envs": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-applications/{uuid}/logs": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-applications/{uuid}/ports": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-applications/{uuid}/previews": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-applications/{uuid}/revisions": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-applications/{uuid}/scheduled-tasks": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-applications/{uuid}/scheduled-tasks/{task_uuid}/executions": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-applications/{uuid}/volume-backups": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-applications/{uuid}/volume-backups/{backup_uuid}/executions": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-applications/{uuid}/volumes": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-databases": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-databases/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-databases/{uuid}/backups": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-databases/{uuid}/backups/{backup_uuid}/executions": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-databases/{uuid}/envs": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-databases/{uuid}/imports/{import_id}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-databases/{uuid}/scheduled-tasks": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-databases/{uuid}/scheduled-tasks/{task_uuid}/executions": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-databases/{uuid}/volume-backups": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-databases/{uuid}/volume-backups/{backup_uuid}/executions": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-databases/{uuid}/volumes": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-stacks": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-stacks/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-stacks/{uuid}/deployments": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-stacks/{uuid}/envs": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-stacks/{uuid}/scheduled-tasks": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-stacks/{uuid}/scheduled-tasks/{task_uuid}/executions": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-stacks/{uuid}/services": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-stacks/{uuid}/volume-backups": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-stacks/{uuid}/volume-backups/{backup_uuid}/executions": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/cluster-stacks/{uuid}/volumes": "v5-nodes-unchanged-same-function-exists-for-kube",
+        "API GET api/v1/cluster-applications": "cluster-app-functions-for-a-kubernetes-app",
+        "API GET api/v1/cluster-applications/{uuid}": "cluster-app-functions-for-a-kubernetes-app",
+        "API GET api/v1/cluster-applications/{uuid}/envs": "cluster-app-functions-for-a-kubernetes-app",
+        "API GET api/v1/cluster-applications/{uuid}/logs": "cluster-app-functions-for-a-kubernetes-app",
+        "API GET api/v1/cluster-applications/{uuid}/ports": "cluster-app-functions-for-a-kubernetes-app",
+        "API GET api/v1/cluster-applications/{uuid}/previews": "cluster-app-functions-for-a-kubernetes-app",
+        "API GET api/v1/cluster-applications/{uuid}/revisions": "cluster-app-functions-for-a-kubernetes-app",
+        "API GET api/v1/cluster-applications/{uuid}/scheduled-tasks": "cluster-app-functions-for-a-kubernetes-app",
+        "API GET api/v1/cluster-applications/{uuid}/scheduled-tasks/{task_uuid}/executions": "cluster-app-functions-for-a-kubernetes-app",
+        "API GET api/v1/cluster-applications/{uuid}/volume-backups": "cluster-app-functions-for-a-kubernetes-app",
+        "API GET api/v1/cluster-applications/{uuid}/volume-backups/{backup_uuid}/executions": "cluster-app-functions-for-a-kubernetes-app",
+        "API GET api/v1/cluster-applications/{uuid}/volumes": "cluster-app-functions-for-a-kubernetes-app",
+        "API GET api/v1/cluster-databases": "cluster-database-functions-for-a-kubernetes-database",
+        "API GET api/v1/cluster-databases/{uuid}": "cluster-database-functions-for-a-kubernetes-database",
+        "API GET api/v1/cluster-databases/{uuid}/backups": "cluster-database-functions-for-a-kubernetes-database",
+        "API GET api/v1/cluster-databases/{uuid}/backups/{backup_uuid}/executions": "cluster-database-functions-for-a-kubernetes-database",
+        "API GET api/v1/cluster-databases/{uuid}/envs": "cluster-database-functions-for-a-kubernetes-database",
+        "API GET api/v1/cluster-databases/{uuid}/imports/{import_id}": "cluster-database-functions-for-a-kubernetes-database",
+        "API GET api/v1/cluster-databases/{uuid}/scheduled-tasks": "cluster-database-functions-for-a-kubernetes-database",
+        "API GET api/v1/cluster-databases/{uuid}/scheduled-tasks/{task_uuid}/executions": "cluster-database-functions-for-a-kubernetes-database",
+        "API GET api/v1/cluster-databases/{uuid}/volume-backups": "cluster-database-functions-for-a-kubernetes-database",
+        "API GET api/v1/cluster-databases/{uuid}/volume-backups/{backup_uuid}/executions": "cluster-database-functions-for-a-kubernetes-database",
+        "API GET api/v1/cluster-databases/{uuid}/volumes": "cluster-database-functions-for-a-kubernetes-database",
+        "API GET api/v1/cluster-stacks": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API GET api/v1/cluster-stacks/{uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API GET api/v1/cluster-stacks/{uuid}/deployments": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API GET api/v1/cluster-stacks/{uuid}/envs": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API GET api/v1/cluster-stacks/{uuid}/scheduled-tasks": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API GET api/v1/cluster-stacks/{uuid}/scheduled-tasks/{task_uuid}/executions": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API GET api/v1/cluster-stacks/{uuid}/services": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API GET api/v1/cluster-stacks/{uuid}/volume-backups": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API GET api/v1/cluster-stacks/{uuid}/volume-backups/{backup_uuid}/executions": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API GET api/v1/cluster-stacks/{uuid}/volumes": "cluster-stack-functions-for-a-kubernetes-stack",
         "API GET api/v1/clusters": "v5-nodes-unchanged-same-function-exists-for-kube",
         "API GET api/v1/clusters/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API GET api/v1/clusters/{uuid}/firewall-rules": "v5-nodes-unchanged-same-function-exists-for-kube",
+        "API GET api/v1/clusters/{uuid}/firewall-rules": "ingress-network-and-policy-layers",
         "API GET api/v1/databases": "operator-or-statefulset-engine-settings-users-ss",
         "API GET api/v1/databases/{uuid}": "operator-or-statefulset-engine-settings-users-ss",
         "API GET api/v1/databases/{uuid}/backups": "dump-jobs-or-csi-snapshots-to-existing-destinati",
@@ -413,8 +464,8 @@
         "API GET api/v1/deployments": "deployment-queue-history-logs-force-and-cancel",
         "API GET api/v1/deployments/applications/{uuid}": "deployment-queue-history-logs-force-and-cancel",
         "API GET api/v1/deployments/{uuid}": "deployment-queue-history-logs-force-and-cancel",
-        "API GET api/v1/destinations": "cluster-and-server-pages-validate-label-cordon-d",
-        "API GET api/v1/destinations/{uuid}": "cluster-and-server-pages-validate-label-cordon-d",
+        "API GET api/v1/destinations": "destination-is-a-cluster-and-namespace",
+        "API GET api/v1/destinations/{uuid}": "destination-is-a-cluster-and-namespace",
         "API GET api/v1/digitalocean/images": "existing-provider-creates-servers-for-a-new-k3s",
         "API GET api/v1/digitalocean/regions": "existing-provider-creates-servers-for-a-new-k3s",
         "API GET api/v1/digitalocean/sizes": "existing-provider-creates-servers-for-a-new-k3s",
@@ -466,7 +517,7 @@
         "API GET api/v1/security/keys/{uuid}": "shared-access-or-instance-function-policies-gain",
         "API GET api/v1/servers": "cluster-and-server-pages-validate-label-cordon-d",
         "API GET api/v1/servers/import/check": "import-and-restore-jobs-new-target-by-default",
-        "API GET api/v1/servers/{server_uuid}/destinations": "cluster-and-server-pages-validate-label-cordon-d",
+        "API GET api/v1/servers/{server_uuid}/destinations": "destination-is-a-cluster-and-namespace",
         "API GET api/v1/servers/{uuid}": "cluster-and-server-pages-validate-label-cordon-d",
         "API GET api/v1/servers/{uuid}/cloudflare-tunnel": "cloudflared-deployment-and-existing-tunnel-token",
         "API GET api/v1/servers/{uuid}/docker-cleanup": "image-inventory-by-server-kubelet-garbage-collec",
@@ -480,7 +531,7 @@
         "API GET api/v1/servers/{uuid}/resources": "cluster-and-server-pages-validate-label-cordon-d",
         "API GET api/v1/servers/{uuid}/sentinel": "kubelink-health-version-and-logs-host-metrics-co",
         "API GET api/v1/servers/{uuid}/transfer": "move-or-clone-between-environments-and-clusters",
-        "API GET api/v1/servers/{uuid}/validate": "cluster-and-server-pages-validate-label-cordon-d",
+        "API GET api/v1/servers/{uuid}/validate": "attach-and-validate-servers",
         "API GET api/v1/services": "v5-stack-format-and-kubernetes-renderer",
         "API GET api/v1/services/{uuid}": "v5-stack-format-and-kubernetes-renderer",
         "API GET api/v1/services/{uuid}/applications": "v5-stack-format-and-kubernetes-renderer",
@@ -536,38 +587,38 @@
         "API PATCH api/v1/applications/{uuid}/storages": "pvc-file-and-directory-mounts-browse-resize-clon",
         "API PATCH api/v1/cloud-init-scripts/{uuid}": "existing-provider-creates-servers-for-a-new-k3s",
         "API PATCH api/v1/cloud-tokens/{uuid}": "existing-provider-creates-servers-for-a-new-k3s",
-        "API PATCH api/v1/cluster-applications/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-applications/{uuid}/domains": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-applications/{uuid}/envs": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-applications/{uuid}/envs/bulk": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-applications/{uuid}/resources": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-applications/{uuid}/scheduled-tasks/{task_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-applications/{uuid}/volume-backups/{backup_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-applications/{uuid}/volumes/{volume_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-databases/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-databases/{uuid}/backups/{backup_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-databases/{uuid}/envs": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-databases/{uuid}/envs/bulk": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-databases/{uuid}/scheduled-tasks/{task_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-databases/{uuid}/volume-backups/{backup_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-databases/{uuid}/volumes/{volume_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-stacks/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-stacks/{uuid}/envs": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-stacks/{uuid}/envs/bulk": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-stacks/{uuid}/scheduled-tasks/{task_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-stacks/{uuid}/volume-backups/{backup_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/cluster-stacks/{uuid}/volumes/{volume_uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/clusters/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
+        "API PATCH api/v1/cluster-applications/{uuid}": "cluster-app-functions-for-a-kubernetes-app",
+        "API PATCH api/v1/cluster-applications/{uuid}/domains": "cluster-app-functions-for-a-kubernetes-app",
+        "API PATCH api/v1/cluster-applications/{uuid}/envs": "cluster-app-functions-for-a-kubernetes-app",
+        "API PATCH api/v1/cluster-applications/{uuid}/envs/bulk": "cluster-app-functions-for-a-kubernetes-app",
+        "API PATCH api/v1/cluster-applications/{uuid}/resources": "cluster-app-functions-for-a-kubernetes-app",
+        "API PATCH api/v1/cluster-applications/{uuid}/scheduled-tasks/{task_uuid}": "cluster-app-functions-for-a-kubernetes-app",
+        "API PATCH api/v1/cluster-applications/{uuid}/volume-backups/{backup_uuid}": "cluster-app-functions-for-a-kubernetes-app",
+        "API PATCH api/v1/cluster-applications/{uuid}/volumes/{volume_uuid}": "cluster-app-functions-for-a-kubernetes-app",
+        "API PATCH api/v1/cluster-databases/{uuid}": "cluster-database-functions-for-a-kubernetes-database",
+        "API PATCH api/v1/cluster-databases/{uuid}/backups/{backup_uuid}": "cluster-database-functions-for-a-kubernetes-database",
+        "API PATCH api/v1/cluster-databases/{uuid}/envs": "cluster-database-functions-for-a-kubernetes-database",
+        "API PATCH api/v1/cluster-databases/{uuid}/envs/bulk": "cluster-database-functions-for-a-kubernetes-database",
+        "API PATCH api/v1/cluster-databases/{uuid}/scheduled-tasks/{task_uuid}": "cluster-database-functions-for-a-kubernetes-database",
+        "API PATCH api/v1/cluster-databases/{uuid}/volume-backups/{backup_uuid}": "cluster-database-functions-for-a-kubernetes-database",
+        "API PATCH api/v1/cluster-databases/{uuid}/volumes/{volume_uuid}": "cluster-database-functions-for-a-kubernetes-database",
+        "API PATCH api/v1/cluster-stacks/{uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API PATCH api/v1/cluster-stacks/{uuid}/envs": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API PATCH api/v1/cluster-stacks/{uuid}/envs/bulk": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API PATCH api/v1/cluster-stacks/{uuid}/scheduled-tasks/{task_uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API PATCH api/v1/cluster-stacks/{uuid}/volume-backups/{backup_uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API PATCH api/v1/cluster-stacks/{uuid}/volumes/{volume_uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API PATCH api/v1/clusters/{uuid}": "server-settings-and-agent-on-a-cluster-server",
         "API PATCH api/v1/databases/{uuid}": "operator-or-statefulset-engine-settings-users-ss",
         "API PATCH api/v1/databases/{uuid}/backups/{scheduled_backup_uuid}": "dump-jobs-or-csi-snapshots-to-existing-destinati",
         "API PATCH api/v1/databases/{uuid}/envs": "configmap-and-secret-same-scopes-locks-and-redac",
         "API PATCH api/v1/databases/{uuid}/envs/bulk": "configmap-and-secret-same-scopes-locks-and-redac",
         "API PATCH api/v1/databases/{uuid}/storages": "pvc-file-and-directory-mounts-browse-resize-clon",
-        "API PATCH api/v1/destinations/{uuid}": "cluster-and-server-pages-validate-label-cordon-d",
+        "API PATCH api/v1/destinations/{uuid}": "destination-is-a-cluster-and-namespace",
         "API PATCH api/v1/github-apps/{github_app_id}": "existing-git-sources-and-webhooks-used-by-build",
         "API PATCH api/v1/gitlab-apps/{gitlab_app_id}": "existing-git-sources-and-webhooks-used-by-build",
-        "API PATCH api/v1/nodes/{uuid}/builds": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API PATCH api/v1/nodes/{uuid}/roles": "v5-nodes-unchanged-same-function-exists-for-kube",
+        "API PATCH api/v1/nodes/{uuid}/builds": "server-settings-and-agent-on-a-cluster-server",
+        "API PATCH api/v1/nodes/{uuid}/roles": "server-settings-and-agent-on-a-cluster-server",
         "API PATCH api/v1/notifications/discord": "existing-channels-with-new-cluster-events",
         "API PATCH api/v1/notifications/email": "existing-channels-with-new-cluster-events",
         "API PATCH api/v1/notifications/pushover": "existing-channels-with-new-cluster-events",
@@ -581,7 +632,7 @@
         "API PATCH api/v1/s3-storages/{uuid}": "dump-jobs-or-csi-snapshots-to-existing-destinati",
         "API PATCH api/v1/security/integration-tokens/{uuid}": "existing-providers-or-externalsecret",
         "API PATCH api/v1/security/keys/{uuid}": "shared-access-or-instance-function-policies-gain",
-        "API PATCH api/v1/servers/{uuid}": "cluster-and-server-pages-validate-label-cordon-d",
+        "API PATCH api/v1/servers/{uuid}": "server-settings-and-agent-on-a-cluster-server",
         "API PATCH api/v1/servers/{uuid}/cloudflare-tunnel": "cloudflared-deployment-and-existing-tunnel-token",
         "API PATCH api/v1/servers/{uuid}/docker-cleanup": "image-inventory-by-server-kubelet-garbage-collec",
         "API PATCH api/v1/servers/{uuid}/envs/{env_id}": "configmap-and-secret-same-scopes-locks-and-redac",
@@ -610,7 +661,7 @@
         "API POST api/v1/applications/private-github-app": "kubernetesworkload-with-the-same-form-and-action",
         "API POST api/v1/applications/public": "kubernetesworkload-with-the-same-form-and-action",
         "API POST api/v1/applications/{uuid}/clone": "move-or-clone-between-environments-and-clusters",
-        "API POST api/v1/applications/{uuid}/destinations": "cluster-and-server-pages-validate-label-cordon-d",
+        "API POST api/v1/applications/{uuid}/destinations": "destination-is-a-cluster-and-namespace",
         "API POST api/v1/applications/{uuid}/dns": "existing-dns-zones-and-records",
         "API POST api/v1/applications/{uuid}/dns/replace": "existing-dns-zones-and-records",
         "API POST api/v1/applications/{uuid}/envs": "configmap-and-secret-same-scopes-locks-and-redac",
@@ -629,57 +680,57 @@
         "API POST api/v1/cloud-init-scripts": "existing-provider-creates-servers-for-a-new-k3s",
         "API POST api/v1/cloud-tokens": "existing-provider-creates-servers-for-a-new-k3s",
         "API POST api/v1/cloud-tokens/{uuid}/validate": "existing-provider-creates-servers-for-a-new-k3s",
-        "API POST api/v1/cluster-applications/docker-image": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/dockerfile": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/private-deploy-key": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/private-github-app": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/public": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/{uuid}/deploy": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/{uuid}/envs": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/{uuid}/move": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/{uuid}/ports": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/{uuid}/previews": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/{uuid}/restart": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/{uuid}/rollback": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/{uuid}/scheduled-tasks": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/{uuid}/scheduled-tasks/{task_uuid}/execute": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/{uuid}/start": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/{uuid}/stop": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/{uuid}/volume-backups": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/{uuid}/volume-backups/{backup_uuid}/run": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-applications/{uuid}/volumes": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-databases/{engine}": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-databases/{uuid}/backups": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-databases/{uuid}/backups/{backup_uuid}/run": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-databases/{uuid}/envs": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-databases/{uuid}/imports": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-databases/{uuid}/imports/uploads": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-databases/{uuid}/restart": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-databases/{uuid}/scheduled-tasks": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-databases/{uuid}/scheduled-tasks/{task_uuid}/execute": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-databases/{uuid}/start": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-databases/{uuid}/stop": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-databases/{uuid}/volume-backups": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-databases/{uuid}/volume-backups/{backup_uuid}/run": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-databases/{uuid}/volumes": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-stacks/git": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-stacks/template": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-stacks/{uuid}/deploy": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-stacks/{uuid}/envs": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-stacks/{uuid}/restart": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-stacks/{uuid}/scheduled-tasks": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-stacks/{uuid}/scheduled-tasks/{task_uuid}/execute": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-stacks/{uuid}/start": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-stacks/{uuid}/stop": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-stacks/{uuid}/volume-backups": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-stacks/{uuid}/volume-backups/{backup_uuid}/run": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/cluster-stacks/{uuid}/volumes": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/clusters": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/clusters/{uuid}/firewall-rules": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/clusters/{uuid}/network/reconcile": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "API POST api/v1/clusters/{uuid}/network/repair": "v5-nodes-unchanged-same-function-exists-for-kube",
+        "API POST api/v1/cluster-applications/docker-image": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/dockerfile": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/private-deploy-key": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/private-github-app": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/public": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/{uuid}/deploy": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/{uuid}/envs": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/{uuid}/move": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/{uuid}/ports": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/{uuid}/previews": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/{uuid}/restart": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/{uuid}/rollback": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/{uuid}/scheduled-tasks": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/{uuid}/scheduled-tasks/{task_uuid}/execute": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/{uuid}/start": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/{uuid}/stop": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/{uuid}/volume-backups": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/{uuid}/volume-backups/{backup_uuid}/run": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-applications/{uuid}/volumes": "cluster-app-functions-for-a-kubernetes-app",
+        "API POST api/v1/cluster-databases/{engine}": "cluster-database-functions-for-a-kubernetes-database",
+        "API POST api/v1/cluster-databases/{uuid}/backups": "cluster-database-functions-for-a-kubernetes-database",
+        "API POST api/v1/cluster-databases/{uuid}/backups/{backup_uuid}/run": "cluster-database-functions-for-a-kubernetes-database",
+        "API POST api/v1/cluster-databases/{uuid}/envs": "cluster-database-functions-for-a-kubernetes-database",
+        "API POST api/v1/cluster-databases/{uuid}/imports": "cluster-database-functions-for-a-kubernetes-database",
+        "API POST api/v1/cluster-databases/{uuid}/imports/uploads": "cluster-database-functions-for-a-kubernetes-database",
+        "API POST api/v1/cluster-databases/{uuid}/restart": "cluster-database-functions-for-a-kubernetes-database",
+        "API POST api/v1/cluster-databases/{uuid}/scheduled-tasks": "cluster-database-functions-for-a-kubernetes-database",
+        "API POST api/v1/cluster-databases/{uuid}/scheduled-tasks/{task_uuid}/execute": "cluster-database-functions-for-a-kubernetes-database",
+        "API POST api/v1/cluster-databases/{uuid}/start": "cluster-database-functions-for-a-kubernetes-database",
+        "API POST api/v1/cluster-databases/{uuid}/stop": "cluster-database-functions-for-a-kubernetes-database",
+        "API POST api/v1/cluster-databases/{uuid}/volume-backups": "cluster-database-functions-for-a-kubernetes-database",
+        "API POST api/v1/cluster-databases/{uuid}/volume-backups/{backup_uuid}/run": "cluster-database-functions-for-a-kubernetes-database",
+        "API POST api/v1/cluster-databases/{uuid}/volumes": "cluster-database-functions-for-a-kubernetes-database",
+        "API POST api/v1/cluster-stacks/git": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/cluster-stacks/template": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/cluster-stacks/{uuid}/deploy": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/cluster-stacks/{uuid}/envs": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/cluster-stacks/{uuid}/restart": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/cluster-stacks/{uuid}/scheduled-tasks": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/cluster-stacks/{uuid}/scheduled-tasks/{task_uuid}/execute": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/cluster-stacks/{uuid}/start": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/cluster-stacks/{uuid}/stop": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/cluster-stacks/{uuid}/volume-backups": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/cluster-stacks/{uuid}/volume-backups/{backup_uuid}/run": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/cluster-stacks/{uuid}/volumes": "cluster-stack-functions-for-a-kubernetes-stack",
+        "API POST api/v1/clusters": "server-settings-and-agent-on-a-cluster-server",
+        "API POST api/v1/clusters/{uuid}/firewall-rules": "ingress-network-and-policy-layers",
+        "API POST api/v1/clusters/{uuid}/network/reconcile": "ingress-network-and-policy-layers",
+        "API POST api/v1/clusters/{uuid}/network/repair": "ingress-network-and-policy-layers",
         "API POST api/v1/clusters/{uuid}/sentinel/upgrade": "kubelink-health-version-and-logs-host-metrics-co",
-        "API POST api/v1/clusters/{uuid}/servers": "v5-nodes-unchanged-same-function-exists-for-kube",
+        "API POST api/v1/clusters/{uuid}/servers": "server-settings-and-agent-on-a-cluster-server",
         "API POST api/v1/databases/clickhouse": "operator-or-statefulset-engine-settings-users-ss",
         "API POST api/v1/databases/dragonfly": "operator-or-statefulset-engine-settings-users-ss",
         "API POST api/v1/databases/keydb": "operator-or-statefulset-engine-settings-users-ss",
@@ -712,7 +763,7 @@
         "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}/cancel": "cluster-actions-on-any-object",
         "API POST api/v1/mcp/disable": "shared-instance-function-unchanged",
         "API POST api/v1/mcp/enable": "shared-instance-function-unchanged",
-        "API POST api/v1/nodes/{uuid}/image-cleanup": "v5-nodes-unchanged-same-function-exists-for-kube",
+        "API POST api/v1/nodes/{uuid}/image-cleanup": "server-settings-and-agent-on-a-cluster-server",
         "API POST api/v1/nodes/{uuid}/sentinel/upgrade": "kubelink-health-version-and-logs-host-metrics-co",
         "API POST api/v1/projects": "projects-and-creation-flows-take-kubernetes-resources",
         "API POST api/v1/projects/{uuid}/environments": "projects-and-creation-flows-take-kubernetes-resources",
@@ -725,13 +776,13 @@
         "API POST api/v1/security/keys": "shared-access-or-instance-function-policies-gain",
         "API POST api/v1/sentinel/control/assignment": "kubelink-health-version-and-logs-host-metrics-co",
         "API POST api/v1/sentinel/push": "kubelink-health-version-and-logs-host-metrics-co",
-        "API POST api/v1/servers": "cluster-and-server-pages-validate-label-cordon-d",
+        "API POST api/v1/servers": "attach-and-validate-servers",
         "API POST api/v1/servers/digitalocean": "existing-provider-creates-servers-for-a-new-k3s",
         "API POST api/v1/servers/hetzner": "existing-provider-creates-servers-for-a-new-k3s",
         "API POST api/v1/servers/hostinger": "existing-provider-creates-servers-for-a-new-k3s",
         "API POST api/v1/servers/import": "import-and-restore-jobs-new-target-by-default",
         "API POST api/v1/servers/vultr": "existing-provider-creates-servers-for-a-new-k3s",
-        "API POST api/v1/servers/{server_uuid}/destinations": "cluster-and-server-pages-validate-label-cordon-d",
+        "API POST api/v1/servers/{server_uuid}/destinations": "destination-is-a-cluster-and-namespace",
         "API POST api/v1/servers/{uuid}/cloudflare-tunnel/disable": "cloudflared-deployment-and-existing-tunnel-token",
         "API POST api/v1/servers/{uuid}/cloudflare-tunnel/enable": "cloudflared-deployment-and-existing-tunnel-token",
         "API POST api/v1/servers/{uuid}/docker-cleanup/run": "image-inventory-by-server-kubelet-garbage-collec",
@@ -742,7 +793,7 @@
         "API POST api/v1/servers/{uuid}/registries": "image-pull-secrets-and-registry-test",
         "API POST api/v1/servers/{uuid}/registries/{registry}/check": "image-pull-secrets-and-registry-test",
         "API POST api/v1/servers/{uuid}/transfer/complete": "move-or-clone-between-environments-and-clusters",
-        "API POST api/v1/servers/{uuid}/validate": "cluster-and-server-pages-validate-label-cordon-d",
+        "API POST api/v1/servers/{uuid}/validate": "attach-and-validate-servers",
         "API POST api/v1/services": "v5-stack-format-and-kubernetes-renderer",
         "API POST api/v1/services/{uuid}/applications/{app_uuid}/logs": "v5-stack-format-and-kubernetes-renderer",
         "API POST api/v1/services/{uuid}/applications/{app_uuid}/restart": "v5-stack-format-and-kubernetes-renderer",
@@ -815,7 +866,7 @@
         "App setting is_gpu_enabled": "gpu-request-and-node-selector-through-the-device",
         "App setting is_gzip_enabled": "ingress-and-traefik-middleware",
         "App setting is_image_scan_enabled": "grype-and-syft-jobs-by-running-digest-policies-i",
-        "App setting is_include_timestamps": "live-pod-logs-previous-container-search-and-down",
+        "App setting is_include_timestamps": "resource-logs-on-kubernetes",
         "App setting is_log_drain_enabled": "alloy-or-fluent-bit-collector-for-the-same-desti",
         "App setting is_permanent_redirect_enabled": "ingress-and-traefik-middleware",
         "App setting is_pr_deployments_public_enabled": "preview-namespace-with-quota-domain-and-expiry",
@@ -847,7 +898,7 @@
         "MCP GetDatabase": "operator-or-statefulset-engine-settings-users-ss",
         "MCP GetDatabaseImport": "import-and-restore-jobs-new-target-by-default",
         "MCP GetDeployment": "deployment-queue-history-logs-force-and-cancel",
-        "MCP GetDestination": "cluster-and-server-pages-validate-label-cordon-d",
+        "MCP GetDestination": "destination-is-a-cluster-and-namespace",
         "MCP GetEnvValues": "configmap-and-secret-same-scopes-locks-and-redac",
         "MCP GetEnvironment": "configmap-and-secret-same-scopes-locks-and-redac",
         "MCP GetInfrastructureOverview": "pods-owners-and-stacks-become-first-class-resour",
@@ -869,7 +920,7 @@
         "MCP ListDatabaseBackups": "dump-jobs-or-csi-snapshots-to-existing-destinati",
         "MCP ListDatabases": "operator-or-statefulset-engine-settings-users-ss",
         "MCP ListDeployments": "deployment-queue-history-logs-force-and-cancel",
-        "MCP ListDestinations": "cluster-and-server-pages-validate-label-cordon-d",
+        "MCP ListDestinations": "destination-is-a-cluster-and-namespace",
         "MCP ListEnvKeys": "configmap-and-secret-same-scopes-locks-and-redac",
         "MCP ListGithubApps": "existing-git-sources-and-webhooks-used-by-build",
         "MCP ListGithubBranches": "existing-git-sources-and-webhooks-used-by-build",
@@ -895,7 +946,7 @@
         "MCP ManageBackup": "dump-jobs-or-csi-snapshots-to-existing-destinati",
         "MCP ManageCloudflareTunnel": "cloudflared-deployment-and-existing-tunnel-token",
         "MCP ManageDatabase": "operator-or-statefulset-engine-settings-users-ss",
-        "MCP ManageDestination": "cluster-and-server-pages-validate-label-cordon-d",
+        "MCP ManageDestination": "destination-is-a-cluster-and-namespace",
         "MCP ManageDns": "existing-dns-zones-and-records",
         "MCP ManageEnv": "configmap-and-secret-same-scopes-locks-and-redac",
         "MCP ManageGitSource": "existing-git-sources-and-webhooks-used-by-build",
@@ -911,7 +962,7 @@
         "MCP ManageS3Storage": "dump-jobs-or-csi-snapshots-to-existing-destinati",
         "MCP ManageScheduledTask": "cronjob-or-exec-task-with-history",
         "MCP ManageSecretManager": "existing-providers-or-externalsecret",
-        "MCP ManageServer": "cluster-and-server-pages-validate-label-cordon-d",
+        "MCP ManageServer": "server-settings-and-agent-on-a-cluster-server",
         "MCP ManageService": "v5-stack-format-and-kubernetes-renderer",
         "MCP ManageSharedEnv": "configmap-and-secret-same-scopes-locks-and-redac",
         "MCP ManageStorage": "pvc-file-and-directory-mounts-browse-resize-clon",
@@ -996,15 +1047,15 @@
         "Screen DeploymentsIndicator::deploymentCount": "deployment-queue-history-logs-force-and-cancel",
         "Screen DeploymentsIndicator::deployments": "deployment-queue-history-logs-force-and-cancel",
         "Screen DeploymentsIndicator::isOnlyCurrentApplicationDeploying": "deployment-queue-history-logs-force-and-cancel",
-        "Screen Destination/Index": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Destination/New/Docker": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Destination/New/Docker::generateName": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Destination/New/Docker::submit": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Destination/Resources": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Destination/Resources::loadResources": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Destination/Show": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Destination/Show::delete": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Destination/Show::submit": "cluster-and-server-pages-validate-label-cordon-d",
+        "Screen Destination/Index": "destination-is-a-cluster-and-namespace",
+        "Screen Destination/New/Docker": "destination-is-a-cluster-and-namespace",
+        "Screen Destination/New/Docker::generateName": "destination-is-a-cluster-and-namespace",
+        "Screen Destination/New/Docker::submit": "destination-is-a-cluster-and-namespace",
+        "Screen Destination/Resources": "destination-is-a-cluster-and-namespace",
+        "Screen Destination/Resources::loadResources": "destination-is-a-cluster-and-namespace",
+        "Screen Destination/Show": "destination-is-a-cluster-and-namespace",
+        "Screen Destination/Show::delete": "destination-is-a-cluster-and-namespace",
+        "Screen Destination/Show::submit": "destination-is-a-cluster-and-namespace",
         "Screen Dev/LivewireRequestFailurePreview": "shared-instance-function-unchanged",
         "Screen Dev/LivewireRequestFailurePreview::fail": "shared-instance-function-unchanged",
         "Screen Fleet/Metrics": "metrics-api-prometheus-and-traefik-traffic",
@@ -1204,51 +1255,51 @@
         "Screen Node/Onboarding::retry": "first-server-or-cluster-setup-with-kubernetes-ch",
         "Screen Node/Onboarding::saveImageStorage": "first-server-or-cluster-setup-with-kubernetes-ch",
         "Screen Node/Show": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::cleanupImages": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::deleteNode": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::deployRevision": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::fluxCertificateValidUntil": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::forceDeleteNode": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::installSentinel": "v5-nodes-unchanged-same-function-exists-for-kube",
+        "Screen Node/Show::cleanupImages": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::deleteNode": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::deployRevision": "cluster-app-functions-for-a-kubernetes-app",
+        "Screen Node/Show::fluxCertificateValidUntil": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::forceDeleteNode": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::installSentinel": "server-settings-and-agent-on-a-cluster-server",
         "Screen Node/Show::manageWorkload": "v5-nodes-unchanged-same-function-exists-for-kube",
         "Screen Node/Show::moveWorkload": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::pollFluxConnection": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::pollSentinelUpgrade": "v5-nodes-unchanged-same-function-exists-for-kube",
+        "Screen Node/Show::pollFluxConnection": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::pollSentinelUpgrade": "server-settings-and-agent-on-a-cluster-server",
         "Screen Node/Show::refreshContainers": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::refreshFluxConnection": "v5-nodes-unchanged-same-function-exists-for-kube",
+        "Screen Node/Show::refreshFluxConnection": "server-settings-and-agent-on-a-cluster-server",
         "Screen Node/Show::refreshInformation": "v5-nodes-unchanged-same-function-exists-for-kube",
         "Screen Node/Show::refreshWorkloads": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::renewFluxCertificate": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::repairFluxTrust": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::restartSentinel": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::rotateSentinelToken": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::saveBuildLimits": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::saveConnection": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::saveGpu": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::saveImageCleanup": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::saveWorkloadDnsName": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::testFluxConnection": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::upgradeSentinel": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen Node/Show::validateNode": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Index": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Index::createCluster": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::addFirewallRule": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::assignNode": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::createFirewallRule": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::deleteCluster": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::reconcileNetwork": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::removeFirewallRule": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::removeNode": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::repairNetwork": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::rotateIngressTlsKey": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::saveFailover": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::saveImageStorage": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::savePressurePolicy": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::saveSettings": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::setBuilder": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::setIngress": "v5-nodes-unchanged-same-function-exists-for-kube",
-        "Screen NodeCluster/Show::upgradeClusterSentinel": "v5-nodes-unchanged-same-function-exists-for-kube",
+        "Screen Node/Show::renewFluxCertificate": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::repairFluxTrust": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::restartSentinel": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::rotateSentinelToken": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::saveBuildLimits": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::saveConnection": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::saveGpu": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::saveImageCleanup": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::saveWorkloadDnsName": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::testFluxConnection": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::upgradeSentinel": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Node/Show::validateNode": "server-settings-and-agent-on-a-cluster-server",
+        "Screen NodeCluster/Index": "server-settings-and-agent-on-a-cluster-server",
+        "Screen NodeCluster/Index::createCluster": "server-settings-and-agent-on-a-cluster-server",
+        "Screen NodeCluster/Show": "server-settings-and-agent-on-a-cluster-server",
+        "Screen NodeCluster/Show::addFirewallRule": "ingress-network-and-policy-layers",
+        "Screen NodeCluster/Show::assignNode": "server-settings-and-agent-on-a-cluster-server",
+        "Screen NodeCluster/Show::createFirewallRule": "ingress-network-and-policy-layers",
+        "Screen NodeCluster/Show::deleteCluster": "server-settings-and-agent-on-a-cluster-server",
+        "Screen NodeCluster/Show::reconcileNetwork": "ingress-network-and-policy-layers",
+        "Screen NodeCluster/Show::removeFirewallRule": "ingress-network-and-policy-layers",
+        "Screen NodeCluster/Show::removeNode": "server-settings-and-agent-on-a-cluster-server",
+        "Screen NodeCluster/Show::repairNetwork": "ingress-network-and-policy-layers",
+        "Screen NodeCluster/Show::rotateIngressTlsKey": "ingress-network-and-policy-layers",
+        "Screen NodeCluster/Show::saveFailover": "failover-settings-of-a-cluster",
+        "Screen NodeCluster/Show::saveImageStorage": "ingress-network-and-policy-layers",
+        "Screen NodeCluster/Show::savePressurePolicy": "ingress-network-and-policy-layers",
+        "Screen NodeCluster/Show::saveSettings": "server-settings-and-agent-on-a-cluster-server",
+        "Screen NodeCluster/Show::setBuilder": "server-settings-and-agent-on-a-cluster-server",
+        "Screen NodeCluster/Show::setIngress": "ingress-network-and-policy-layers",
+        "Screen NodeCluster/Show::upgradeClusterSentinel": "server-settings-and-agent-on-a-cluster-server",
         "Screen Notifications/Discord": "existing-channels-with-new-cluster-events",
         "Screen Notifications/Discord::instantSave": "existing-channels-with-new-cluster-events",
         "Screen Notifications/Discord::instantSaveDiscordEnabled": "existing-channels-with-new-cluster-events",
@@ -1984,14 +2035,14 @@
         "Screen Project/Service/EditCompose::refreshEnvs": "v5-stack-format-and-kubernetes-renderer",
         "Screen Project/Service/EditCompose::saveEditedCompose": "v5-stack-format-and-kubernetes-renderer",
         "Screen Project/Service/EditCompose::validateCompose": "v5-stack-format-and-kubernetes-renderer",
-        "Screen Project/Service/FileStorage": "file-browser-through-exec-and-streaming-copy-rea",
-        "Screen Project/Service/FileStorage::convertToDirectory": "file-browser-through-exec-and-streaming-copy-rea",
-        "Screen Project/Service/FileStorage::convertToFile": "file-browser-through-exec-and-streaming-copy-rea",
-        "Screen Project/Service/FileStorage::delete": "file-browser-through-exec-and-streaming-copy-rea",
-        "Screen Project/Service/FileStorage::instantSave": "file-browser-through-exec-and-streaming-copy-rea",
-        "Screen Project/Service/FileStorage::loadStorageOnServer": "file-browser-through-exec-and-streaming-copy-rea",
-        "Screen Project/Service/FileStorage::refreshBackupStatus": "file-browser-through-exec-and-streaming-copy-rea",
-        "Screen Project/Service/FileStorage::submit": "file-browser-through-exec-and-streaming-copy-rea",
+        "Screen Project/Service/FileStorage": "application-files-and-terminal-on-kubernetes",
+        "Screen Project/Service/FileStorage::convertToDirectory": "application-files-and-terminal-on-kubernetes",
+        "Screen Project/Service/FileStorage::convertToFile": "application-files-and-terminal-on-kubernetes",
+        "Screen Project/Service/FileStorage::delete": "application-files-and-terminal-on-kubernetes",
+        "Screen Project/Service/FileStorage::instantSave": "application-files-and-terminal-on-kubernetes",
+        "Screen Project/Service/FileStorage::loadStorageOnServer": "application-files-and-terminal-on-kubernetes",
+        "Screen Project/Service/FileStorage::refreshBackupStatus": "application-files-and-terminal-on-kubernetes",
+        "Screen Project/Service/FileStorage::submit": "application-files-and-terminal-on-kubernetes",
         "Screen Project/Service/Heading": "v5-stack-format-and-kubernetes-renderer",
         "Screen Project/Service/Heading::checkDeployments": "v5-stack-format-and-kubernetes-renderer",
         "Screen Project/Service/Heading::checkStatus": "v5-stack-format-and-kubernetes-renderer",
@@ -2073,15 +2124,15 @@
         "Screen Project/Shared/Danger::delete": "projects-and-creation-flows-take-kubernetes-resources",
         "Screen Project/Shared/Danger::deleteFromCoolifyOnly": "projects-and-creation-flows-take-kubernetes-resources",
         "Screen Project/Shared/Danger::flush": "projects-and-creation-flows-take-kubernetes-resources",
-        "Screen Project/Shared/Destination": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Project/Shared/Destination::addServer": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Project/Shared/Destination::ignoreStaleTeamChannelEvent": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Project/Shared/Destination::loadData": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Project/Shared/Destination::promote": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Project/Shared/Destination::redeploy": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Project/Shared/Destination::refreshServers": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Project/Shared/Destination::removeServer": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Project/Shared/Destination::stop": "cluster-and-server-pages-validate-label-cordon-d",
+        "Screen Project/Shared/Destination": "destination-is-a-cluster-and-namespace",
+        "Screen Project/Shared/Destination::addServer": "destination-is-a-cluster-and-namespace",
+        "Screen Project/Shared/Destination::ignoreStaleTeamChannelEvent": "destination-is-a-cluster-and-namespace",
+        "Screen Project/Shared/Destination::loadData": "destination-is-a-cluster-and-namespace",
+        "Screen Project/Shared/Destination::promote": "destination-is-a-cluster-and-namespace",
+        "Screen Project/Shared/Destination::redeploy": "destination-is-a-cluster-and-namespace",
+        "Screen Project/Shared/Destination::refreshServers": "destination-is-a-cluster-and-namespace",
+        "Screen Project/Shared/Destination::removeServer": "destination-is-a-cluster-and-namespace",
+        "Screen Project/Shared/Destination::stop": "destination-is-a-cluster-and-namespace",
         "Screen Project/Shared/EnvironmentVariable/Add": "configmap-and-secret-same-scopes-locks-and-redac",
         "Screen Project/Shared/EnvironmentVariable/Add::availableSharedVariables": "configmap-and-secret-same-scopes-locks-and-redac",
         "Screen Project/Shared/EnvironmentVariable/Add::clear": "configmap-and-secret-same-scopes-locks-and-redac",
@@ -2167,7 +2218,7 @@
         "Screen Project/Shared/GetLogs::copyLogs": "live-pod-logs-previous-container-search-and-down",
         "Screen Project/Shared/GetLogs::downloadAllLogs": "live-pod-logs-previous-container-search-and-down",
         "Screen Project/Shared/GetLogs::getLogs": "live-pod-logs-previous-container-search-and-down",
-        "Screen Project/Shared/GetLogs::instantSave": "live-pod-logs-previous-container-search-and-down",
+        "Screen Project/Shared/GetLogs::instantSave": "resource-logs-on-kubernetes",
         "Screen Project/Shared/GetLogs::showAllLogs": "live-pod-logs-previous-container-search-and-down",
         "Screen Project/Shared/GetLogs::toggleStreamLogs": "live-pod-logs-previous-container-search-and-down",
         "Screen Project/Shared/GetLogs::toggleTimestamps": "live-pod-logs-previous-container-search-and-down",
@@ -2352,17 +2403,17 @@
         "Screen Security/RegistryCredentials::loadCredentials": "image-pull-secrets-and-registry-test",
         "Screen SelectTeam": "shared-instance-function-unchanged",
         "Screen SelectTeam::selectTeam": "shared-instance-function-unchanged",
-        "Screen Server/Advanced": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Advanced::instantSave": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Advanced::submit": "cluster-and-server-pages-validate-label-cordon-d",
+        "Screen Server/Advanced": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Advanced::instantSave": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Advanced::submit": "server-settings-and-agent-on-a-cluster-server",
         "Screen Server/Analytics/Show": "metrics-api-prometheus-and-traefik-traffic",
         "Screen Server/CaCertificate/Show": "traefik-and-ingress-controls-middleware-certific",
         "Screen Server/CaCertificate/Show::loadCaCertificate": "traefik-and-ingress-controls-middleware-certific",
         "Screen Server/CaCertificate/Show::regenerateCaCertificate": "traefik-and-ingress-controls-middleware-certific",
         "Screen Server/CaCertificate/Show::saveCaCertificate": "traefik-and-ingress-controls-middleware-certific",
         "Screen Server/CaCertificate/Show::toggleCertificate": "traefik-and-ingress-controls-middleware-certific",
-        "Screen Server/Canvas": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Canvas::saveListView": "cluster-and-server-pages-validate-label-cordon-d",
+        "Screen Server/Canvas": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Canvas::saveListView": "server-settings-and-agent-on-a-cluster-server",
         "Screen Server/Charts": "metrics-api-prometheus-and-traefik-traffic",
         "Screen Server/Charts::loadData": "metrics-api-prometheus-and-traefik-traffic",
         "Screen Server/Charts::pollData": "metrics-api-prometheus-and-traefik-traffic",
@@ -2385,13 +2436,13 @@
         "Screen Server/CloudflareTunnel::selectAddedToken": "cloudflared-deployment-and-existing-tunnel-token",
         "Screen Server/CloudflareTunnel::toggleCloudflareTunnels": "cloudflared-deployment-and-existing-tunnel-token",
         "Screen Server/CloudflareTunnel::updateCloudflareTunnel": "cloudflared-deployment-and-existing-tunnel-token",
-        "Screen Server/Create": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/CreatePage": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Delete": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Delete::delete": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Destinations": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Destinations::add": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Destinations::scan": "cluster-and-server-pages-validate-label-cordon-d",
+        "Screen Server/Create": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/CreatePage": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Delete": "attach-and-validate-servers",
+        "Screen Server/Delete::delete": "attach-and-validate-servers",
+        "Screen Server/Destinations": "destination-is-a-cluster-and-namespace",
+        "Screen Server/Destinations::add": "destination-is-a-cluster-and-namespace",
+        "Screen Server/Destinations::scan": "destination-is-a-cluster-and-namespace",
         "Screen Server/DockerCleanup": "image-inventory-by-server-kubelet-garbage-collec",
         "Screen Server/DockerCleanup::instantSave": "image-inventory-by-server-kubelet-garbage-collec",
         "Screen Server/DockerCleanup::isCleanupStale": "image-inventory-by-server-kubelet-garbage-collec",
@@ -2442,21 +2493,21 @@
         "Screen Server/LogDrains": "alloy-or-fluent-bit-collector-for-the-same-desti",
         "Screen Server/LogDrains::submit": "alloy-or-fluent-bit-collector-for-the-same-desti",
         "Screen Server/LogDrains::toggleLogDrain": "alloy-or-fluent-bit-collector-for-the-same-desti",
-        "Screen Server/Navbar": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Navbar::checkProxy": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Navbar::checkProxyStatus": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Navbar::getHasPendingProxyConfigurationProperty": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Navbar::getHasTraefikOutdatedProperty": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Navbar::hideSentinelWarning": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Navbar::ignoreStaleTeamChannelEvent": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Navbar::loadProxyConfiguration": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Navbar::refreshAgentStatus": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Navbar::refreshSentinelStatus": "cluster-and-server-pages-validate-label-cordon-d",
+        "Screen Server/Navbar": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Navbar::checkProxy": "ingress-network-and-policy-layers",
+        "Screen Server/Navbar::checkProxyStatus": "ingress-network-and-policy-layers",
+        "Screen Server/Navbar::getHasPendingProxyConfigurationProperty": "ingress-network-and-policy-layers",
+        "Screen Server/Navbar::getHasTraefikOutdatedProperty": "ingress-network-and-policy-layers",
+        "Screen Server/Navbar::hideSentinelWarning": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Navbar::ignoreStaleTeamChannelEvent": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Navbar::loadProxyConfiguration": "ingress-network-and-policy-layers",
+        "Screen Server/Navbar::refreshAgentStatus": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Navbar::refreshSentinelStatus": "server-settings-and-agent-on-a-cluster-server",
         "Screen Server/Navbar::refreshServer": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Navbar::restart": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Navbar::showNotification": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Navbar::startProxy": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Navbar::stop": "cluster-and-server-pages-validate-label-cordon-d",
+        "Screen Server/Navbar::restart": "ingress-network-and-policy-layers",
+        "Screen Server/Navbar::showNotification": "ingress-network-and-policy-layers",
+        "Screen Server/Navbar::startProxy": "ingress-network-and-policy-layers",
+        "Screen Server/Navbar::stop": "ingress-network-and-policy-layers",
         "Screen Server/New/ByDigitalOcean": "existing-provider-creates-servers-for-a-new-k3s",
         "Screen Server/New/ByDigitalOcean::clearCloudInitScript": "existing-provider-creates-servers-for-a-new-k3s",
         "Screen Server/New/ByDigitalOcean::getAdvancedDigitalOceanOptionsSummaryProperty": "existing-provider-creates-servers-for-a-new-k3s",
@@ -2506,12 +2557,12 @@
         "Screen Server/New/ByHostinger::priceLabel": "existing-provider-creates-servers-for-a-new-k3s",
         "Screen Server/New/ByHostinger::resetSelection": "existing-provider-creates-servers-for-a-new-k3s",
         "Screen Server/New/ByHostinger::submit": "existing-provider-creates-servers-for-a-new-k3s",
-        "Screen Server/New/ByIp": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/New/ByIp::generatePrivateKey": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/New/ByIp::handlePrivateKeyCreated": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/New/ByIp::instantSave": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/New/ByIp::setPrivateKey": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/New/ByIp::submit": "cluster-and-server-pages-validate-label-cordon-d",
+        "Screen Server/New/ByIp": "attach-and-validate-servers",
+        "Screen Server/New/ByIp::generatePrivateKey": "attach-and-validate-servers",
+        "Screen Server/New/ByIp::handlePrivateKeyCreated": "attach-and-validate-servers",
+        "Screen Server/New/ByIp::instantSave": "attach-and-validate-servers",
+        "Screen Server/New/ByIp::setPrivateKey": "attach-and-validate-servers",
+        "Screen Server/New/ByIp::submit": "attach-and-validate-servers",
         "Screen Server/New/ByVultr": "existing-provider-creates-servers-for-a-new-k3s",
         "Screen Server/New/ByVultr::clearCloudInitScript": "existing-provider-creates-servers-for-a-new-k3s",
         "Screen Server/New/ByVultr::getAdvancedVultrOptionsSummaryProperty": "existing-provider-creates-servers-for-a-new-k3s",
@@ -2527,10 +2578,10 @@
         "Screen Server/New/ByVultr::resetSelection": "existing-provider-creates-servers-for-a-new-k3s",
         "Screen Server/New/ByVultr::selectToken": "existing-provider-creates-servers-for-a-new-k3s",
         "Screen Server/New/ByVultr::submit": "existing-provider-creates-servers-for-a-new-k3s",
-        "Screen Server/PrivateKey/Show": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/PrivateKey/Show::checkConnection": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/PrivateKey/Show::generatePrivateKey": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/PrivateKey/Show::setPrivateKey": "cluster-and-server-pages-validate-label-cordon-d",
+        "Screen Server/PrivateKey/Show": "attach-and-validate-servers",
+        "Screen Server/PrivateKey/Show::checkConnection": "attach-and-validate-servers",
+        "Screen Server/PrivateKey/Show::generatePrivateKey": "attach-and-validate-servers",
+        "Screen Server/PrivateKey/Show::setPrivateKey": "attach-and-validate-servers",
         "Screen Server/Proxy": "traefik-and-ingress-controls-middleware-certific",
         "Screen Server/Proxy/Certificates": "traefik-and-ingress-controls-middleware-certific",
         "Screen Server/Proxy/Certificates::deleteTraefikAcmeBackup": "traefik-and-ingress-controls-middleware-certific",
@@ -2645,45 +2696,45 @@
         "Screen Server/Sentinel::restoreDefaultConfiguration": "kubelink-health-version-and-logs-host-metrics-co",
         "Screen Server/Sentinel::submit": "kubelink-health-version-and-logs-host-metrics-co",
         "Screen Server/Show": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::checkDigitalOceanDropletStatus": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::checkHetznerServerStatus": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::checkHostingerVirtualMachineStatus": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::checkLocalhostConnection": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::checkVultrInstanceStatus": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::confirmServerRoleChange": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::enableManagement": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::handleSentinelRestarted": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::handleServerValidated": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::instantSave": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::limaStartCommand": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::linkToDigitalOcean": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::linkToHetzner": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::linkToHostinger": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::linkToVultr": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::loadDigitalOceanTokens": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::loadHetznerTokens": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::loadHostingerTokens": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::loadVultrTokens": "cluster-and-server-pages-validate-label-cordon-d",
+        "Screen Server/Show::checkDigitalOceanDropletStatus": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::checkHetznerServerStatus": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::checkHostingerVirtualMachineStatus": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::checkLocalhostConnection": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::checkVultrInstanceStatus": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::confirmServerRoleChange": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::enableManagement": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::handleSentinelRestarted": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::handleServerValidated": "attach-and-validate-servers",
+        "Screen Server/Show::instantSave": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::limaStartCommand": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::linkToDigitalOcean": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::linkToHetzner": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::linkToHostinger": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::linkToVultr": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::loadDigitalOceanTokens": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::loadHetznerTokens": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::loadHostingerTokens": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::loadVultrTokens": "server-settings-and-agent-on-a-cluster-server",
         "Screen Server/Show::refresh": "cluster-and-server-pages-validate-label-cordon-d",
         "Screen Server/Show::refreshServerMetadata": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::regenerateSentinelToken": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::requestServerRoleChange": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::restartSentinel": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::searchDigitalOceanDroplet": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::searchDigitalOceanDropletById": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::searchHetznerServer": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::searchHetznerServerById": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::searchHostingerVirtualMachine": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::searchHostingerVirtualMachineById": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::searchVultrInstance": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::searchVultrInstanceById": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::startDigitalOceanDroplet": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::startHetznerServer": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::startHostingerVirtualMachine": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::startVultrInstance": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::submit": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::timezones": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/Show::validateServer": "cluster-and-server-pages-validate-label-cordon-d",
+        "Screen Server/Show::regenerateSentinelToken": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::requestServerRoleChange": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::restartSentinel": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::searchDigitalOceanDroplet": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::searchDigitalOceanDropletById": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::searchHetznerServer": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::searchHetznerServerById": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::searchHostingerVirtualMachine": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::searchHostingerVirtualMachineById": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::searchVultrInstance": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::searchVultrInstanceById": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::startDigitalOceanDroplet": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::startHetznerServer": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::startHostingerVirtualMachine": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::startVultrInstance": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::submit": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::timezones": "server-settings-and-agent-on-a-cluster-server",
+        "Screen Server/Show::validateServer": "attach-and-validate-servers",
         "Screen Server/Swarm": "not-a-pod-function-swarm-settings-stay-on-docker",
         "Screen Server/Swarm::instantSave": "not-a-pod-function-swarm-settings-stay-on-docker",
         "Screen Server/SysboxStatus": "sysbox-runtimeclass-when-an-administrator-instal",
@@ -2710,15 +2761,15 @@
         "Screen Server/TransferFinish::markStepDone": "move-or-clone-between-environments-and-clusters",
         "Screen Server/TransferFinish::refreshSteps": "move-or-clone-between-environments-and-clusters",
         "Screen Server/TransferFinish::reloadServer": "move-or-clone-between-environments-and-clusters",
-        "Screen Server/ValidateAndInstall": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/ValidateAndInstall::init": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/ValidateAndInstall::retry": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/ValidateAndInstall::startValidatingAfterAsking": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/ValidateAndInstall::validateConnection": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/ValidateAndInstall::validateDockerEngine": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/ValidateAndInstall::validateDockerVersion": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/ValidateAndInstall::validateOS": "cluster-and-server-pages-validate-label-cordon-d",
-        "Screen Server/ValidateAndInstall::validatePrerequisites": "cluster-and-server-pages-validate-label-cordon-d",
+        "Screen Server/ValidateAndInstall": "attach-and-validate-servers",
+        "Screen Server/ValidateAndInstall::init": "attach-and-validate-servers",
+        "Screen Server/ValidateAndInstall::retry": "attach-and-validate-servers",
+        "Screen Server/ValidateAndInstall::startValidatingAfterAsking": "attach-and-validate-servers",
+        "Screen Server/ValidateAndInstall::validateConnection": "attach-and-validate-servers",
+        "Screen Server/ValidateAndInstall::validateDockerEngine": "attach-and-validate-servers",
+        "Screen Server/ValidateAndInstall::validateDockerVersion": "attach-and-validate-servers",
+        "Screen Server/ValidateAndInstall::validateOS": "attach-and-validate-servers",
+        "Screen Server/ValidateAndInstall::validatePrerequisites": "attach-and-validate-servers",
         "Screen Settings/Advanced": "shared-access-or-instance-function-policies-gain",
         "Screen Settings/Advanced::clearDomainConnectPrivateKey": "shared-access-or-instance-function-policies-gain",
         "Screen Settings/Advanced::instantSave": "shared-access-or-instance-function-policies-gain",
@@ -2956,8 +3007,118 @@
         "Screen VerifyEmail::again": "shared-instance-function-unchanged"
     },
     "tests": {
+        "API GET api/v1/audit-events": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record"
+        ],
+        "API GET api/v1/clusters": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "API GET api/v1/clusters/{uuid}": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "API GET api/v1/kubernetes": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the clusters with what the team sees of them"
+        ],
+        "API GET api/v1/kubernetes/{cluster_uuid}/objects": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the clusters with what the team sees of them"
+        ],
+        "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the clusters with what the team sees of them"
+        ],
+        "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/logs": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives logs without what looks like a secret"
+        ],
+        "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once"
+        ],
+        "API GET api/v1/nodes": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "API GET api/v1/nodes/{uuid}": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "API GET api/v1/servers": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "API GET api/v1/servers/{uuid}": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "API GET api/v1/servers/{uuid}/resources": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/actions/{action}": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it acts, and says how it went",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it needs the ability of the action with data set \"('restart', 'deploy')\"",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it needs the ability of the action with data set \"('pause', 'deploy')\"",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it needs the ability of the action with data set \"('resume', 'deploy')\"",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it needs the ability of the action with data set \"('scale', 'write')\"",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it needs the ability of the action with data set \"('label', 'write')\"",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it needs the ability of the action with data set \"('delete', 'delete')\""
+        ],
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}/cancel": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` \u2192 it cancels nothing of another object or team"
+        ],
+        "MCP Control": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents read logs without what looks like a secret with data set \"('kubernetes_pod')\"",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents read logs without what looks like a secret with data set \"('kubernetes_workload')\"",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents find and read objects",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents act, with a confirmation for what stops something",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents do nothing that their token or team may not"
+        ],
         "MCP GetInfrastructureOverview": [
             "Tests.Feature.Kubernetes.InventoryPagesTest::it finds clusters, workloads and pods with MCP, for the team of the token only"
+        ],
+        "MCP GetKubernetesObject": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents find and read objects"
+        ],
+        "MCP GetLogs": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents read logs without what looks like a secret with data set \"('kubernetes_pod')\"",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents read logs without what looks like a secret with data set \"('kubernetes_workload')\""
+        ],
+        "MCP GetServer": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents find and read objects"
+        ],
+        "MCP GetServerResources": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents find and read objects"
+        ],
+        "MCP ListAuditEvents": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record"
+        ],
+        "MCP ListKubernetesObjects": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents find and read objects"
+        ],
+        "MCP ListServers": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents find and read objects"
+        ],
+        "MCP ManageKubernetes": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents read logs without what looks like a secret with data set \"('kubernetes_pod')\"",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents read logs without what looks like a secret with data set \"('kubernetes_workload')\"",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents find and read objects",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents act, with a confirmation for what stops something",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents do nothing that their token or team may not"
+        ],
+        "MCP RestActionTool": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents read logs without what looks like a secret with data set \"('kubernetes_pod')\"",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents read logs without what looks like a secret with data set \"('kubernetes_workload')\"",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents find and read objects",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents act, with a confirmation for what stops something",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents do nothing that their token or team may not"
         ],
         "MCP SearchResources": [
             "Tests.Feature.Kubernetes.InventoryPagesTest::it finds clusters, workloads and pods with MCP, for the team of the token only"
@@ -2978,19 +3139,230 @@
             "Tests.Feature.Kubernetes.InventoryPagesTest::it finds clusters and workloads with the search, and not what belongs to others"
         ],
         "Screen KubernetesCluster/Access": [
-            "Tests.Feature.Kubernetes.AccessPageTest::it is only for admins of the team of the cluster with data set \"a member\""
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('write', 'deployments')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('terminal', 'pods')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('kube-system')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('coolify-access')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('unknown')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('old')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it is only for admins of the team of the cluster with data set \"dataset \"a member\"\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it is only for admins of the team of the cluster with data set \"dataset \"a guest team\"\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it allows changes and terminals in a namespace, and takes them back",
+            "Tests.Feature.Kubernetes.AccessPageTest::it says when the cluster does not answer, and changes nothing",
+            "Tests.Feature.Kubernetes.AccessPageTest::it gives a namespace to another team of the user, with only known abilities",
+            "Tests.Feature.Kubernetes.AccessPageTest::it gives nothing to a team that the user is not in, or to the own team",
+            "Tests.Feature.Kubernetes.AccessPageTest::it revokes also what was given to a team that the user is not in",
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not let a page that is open change anything after the user lost the role",
+            "Tests.Feature.Kubernetes.AccessPageTest::it forgets what was allowed when a namespace is deleted, also when another one has its name",
+            "Tests.Feature.Kubernetes.AccessPageTest::it checks the login for servers",
+            "Tests.Feature.Kubernetes.AccessPageTest::it links from the page of the cluster",
+            "Tests.Feature.Kubernetes.AccessPageTest::it binds the roles only in the namespace, and only to the login that Coolify has",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"owner\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"admin\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member who deploys\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member who writes\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member who deletes\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member of one project\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets nobody write or open a terminal until an admin allows it in the namespace with data set \"dataset \"nothing\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets nobody write or open a terminal until an admin allows it in the namespace with data set \"dataset \"write\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets nobody write or open a terminal until an admin allows it in the namespace with data set \"dataset \"terminal\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('kube-system', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('kube-public', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('kube-node-lease', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('coolify', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('coolify-system', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('coolify-access', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"dataset \"a pod of the kubelet\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"dataset \"in no namespace\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"look\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"logs\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"write\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"terminal\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"all\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it limits a token to what it was made for with data set \"dataset \"read\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it limits a token to what it was made for with data set \"dataset \"deploy\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('another uid')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('both for a moment')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('gone')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('never seen')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it only looks in a namespace that nobody decided about",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets only admins of the cluster work with its servers",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it shows another team nothing without a grant",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it does not let a grant open what the namespace keeps closed",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it asks for two-factor authentication before a terminal when the team wants it",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it forgets its settings with the cluster and its grants with the team",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it forgets what was decided about the earlier namespace when an admin decides again"
         ],
         "Screen KubernetesCluster/Access::checkServers": [
-            "Tests.Feature.Kubernetes.AccessPageTest::it checks the login for servers"
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('write', 'deployments')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('terminal', 'pods')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('kube-system')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('coolify-access')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('unknown')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('old')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it is only for admins of the team of the cluster with data set \"dataset \"a member\"\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it is only for admins of the team of the cluster with data set \"dataset \"a guest team\"\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it allows changes and terminals in a namespace, and takes them back",
+            "Tests.Feature.Kubernetes.AccessPageTest::it says when the cluster does not answer, and changes nothing",
+            "Tests.Feature.Kubernetes.AccessPageTest::it gives a namespace to another team of the user, with only known abilities",
+            "Tests.Feature.Kubernetes.AccessPageTest::it gives nothing to a team that the user is not in, or to the own team",
+            "Tests.Feature.Kubernetes.AccessPageTest::it revokes also what was given to a team that the user is not in",
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not let a page that is open change anything after the user lost the role",
+            "Tests.Feature.Kubernetes.AccessPageTest::it forgets what was allowed when a namespace is deleted, also when another one has its name",
+            "Tests.Feature.Kubernetes.AccessPageTest::it checks the login for servers",
+            "Tests.Feature.Kubernetes.AccessPageTest::it links from the page of the cluster",
+            "Tests.Feature.Kubernetes.AccessPageTest::it binds the roles only in the namespace, and only to the login that Coolify has"
         ],
         "Screen KubernetesCluster/Access::grant": [
-            "Tests.Feature.Kubernetes.AccessPageTest::it gives a namespace to another team of the user, with only known abilities"
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"owner\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"admin\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member who deploys\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member who writes\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member who deletes\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member of one project\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets nobody write or open a terminal until an admin allows it in the namespace with data set \"dataset \"nothing\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets nobody write or open a terminal until an admin allows it in the namespace with data set \"dataset \"write\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets nobody write or open a terminal until an admin allows it in the namespace with data set \"dataset \"terminal\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('kube-system', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('kube-public', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('kube-node-lease', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('coolify', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('coolify-system', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('coolify-access', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"dataset \"a pod of the kubelet\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"dataset \"in no namespace\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"look\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"logs\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"write\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"terminal\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"all\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it limits a token to what it was made for with data set \"dataset \"read\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it limits a token to what it was made for with data set \"dataset \"deploy\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('another uid')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('both for a moment')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('gone')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('never seen')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it only looks in a namespace that nobody decided about",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets only admins of the cluster work with its servers",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it shows another team nothing without a grant",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it does not let a grant open what the namespace keeps closed",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it asks for two-factor authentication before a terminal when the team wants it",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it forgets its settings with the cluster and its grants with the team",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it forgets what was decided about the earlier namespace when an admin decides again"
         ],
         "Screen KubernetesCluster/Access::revoke": [
-            "Tests.Feature.Kubernetes.AccessPageTest::it revokes also what was given to a team that the user is not in"
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('write', 'deployments')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('terminal', 'pods')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('kube-system')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('coolify-access')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('unknown')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('old')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it is only for admins of the team of the cluster with data set \"dataset \"a member\"\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it is only for admins of the team of the cluster with data set \"dataset \"a guest team\"\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it allows changes and terminals in a namespace, and takes them back",
+            "Tests.Feature.Kubernetes.AccessPageTest::it says when the cluster does not answer, and changes nothing",
+            "Tests.Feature.Kubernetes.AccessPageTest::it gives a namespace to another team of the user, with only known abilities",
+            "Tests.Feature.Kubernetes.AccessPageTest::it gives nothing to a team that the user is not in, or to the own team",
+            "Tests.Feature.Kubernetes.AccessPageTest::it revokes also what was given to a team that the user is not in",
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not let a page that is open change anything after the user lost the role",
+            "Tests.Feature.Kubernetes.AccessPageTest::it forgets what was allowed when a namespace is deleted, also when another one has its name",
+            "Tests.Feature.Kubernetes.AccessPageTest::it checks the login for servers",
+            "Tests.Feature.Kubernetes.AccessPageTest::it links from the page of the cluster",
+            "Tests.Feature.Kubernetes.AccessPageTest::it binds the roles only in the namespace, and only to the login that Coolify has",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"owner\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"admin\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member who deploys\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member who writes\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member who deletes\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member of one project\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets nobody write or open a terminal until an admin allows it in the namespace with data set \"dataset \"nothing\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets nobody write or open a terminal until an admin allows it in the namespace with data set \"dataset \"write\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets nobody write or open a terminal until an admin allows it in the namespace with data set \"dataset \"terminal\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('kube-system', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('kube-public', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('kube-node-lease', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('coolify', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('coolify-system', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('coolify-access', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"dataset \"a pod of the kubelet\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"dataset \"in no namespace\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"look\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"logs\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"write\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"terminal\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"all\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it limits a token to what it was made for with data set \"dataset \"read\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it limits a token to what it was made for with data set \"dataset \"deploy\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('another uid')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('both for a moment')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('gone')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('never seen')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it only looks in a namespace that nobody decided about",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets only admins of the cluster work with its servers",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it shows another team nothing without a grant",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it does not let a grant open what the namespace keeps closed",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it asks for two-factor authentication before a terminal when the team wants it",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it forgets its settings with the cluster and its grants with the team",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it forgets what was decided about the earlier namespace when an admin decides again"
         ],
         "Screen KubernetesCluster/Access::set": [
-            "Tests.Feature.Kubernetes.AccessPageTest::it allows changes and terminals in a namespace, and takes them back"
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('write', 'deployments')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('terminal', 'pods')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('kube-system')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('coolify-access')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('unknown')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('old')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it is only for admins of the team of the cluster with data set \"dataset \"a member\"\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it is only for admins of the team of the cluster with data set \"dataset \"a guest team\"\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it allows changes and terminals in a namespace, and takes them back",
+            "Tests.Feature.Kubernetes.AccessPageTest::it says when the cluster does not answer, and changes nothing",
+            "Tests.Feature.Kubernetes.AccessPageTest::it gives a namespace to another team of the user, with only known abilities",
+            "Tests.Feature.Kubernetes.AccessPageTest::it gives nothing to a team that the user is not in, or to the own team",
+            "Tests.Feature.Kubernetes.AccessPageTest::it revokes also what was given to a team that the user is not in",
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not let a page that is open change anything after the user lost the role",
+            "Tests.Feature.Kubernetes.AccessPageTest::it forgets what was allowed when a namespace is deleted, also when another one has its name",
+            "Tests.Feature.Kubernetes.AccessPageTest::it checks the login for servers",
+            "Tests.Feature.Kubernetes.AccessPageTest::it links from the page of the cluster",
+            "Tests.Feature.Kubernetes.AccessPageTest::it binds the roles only in the namespace, and only to the login that Coolify has",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"owner\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"admin\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member who deploys\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member who writes\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member who deletes\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives each role what it has for servers with data set \"dataset \"member of one project\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets nobody write or open a terminal until an admin allows it in the namespace with data set \"dataset \"nothing\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets nobody write or open a terminal until an admin allows it in the namespace with data set \"dataset \"write\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets nobody write or open a terminal until an admin allows it in the namespace with data set \"dataset \"terminal\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('kube-system', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('kube-public', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('kube-node-lease', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('coolify', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('coolify-system', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"('coolify-access', [])\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"dataset \"a pod of the kubelet\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it protects what the cluster needs also from an owner with data set \"dataset \"in no namespace\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"look\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"logs\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"write\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"terminal\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives another team what was granted to it, in that namespace only with data set \"dataset \"all\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it limits a token to what it was made for with data set \"dataset \"read\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it limits a token to what it was made for with data set \"dataset \"deploy\"\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('another uid')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('both for a moment')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('gone')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it gives nothing in a namespace that came after the one an admin decided about with data set \"('never seen')\"",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it only looks in a namespace that nobody decided about",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it lets only admins of the cluster work with its servers",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it shows another team nothing without a grant",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it does not let a grant open what the namespace keeps closed",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it asks for two-factor authentication before a terminal when the team wants it",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it forgets its settings with the cluster and its grants with the team",
+            "Tests.Feature.Kubernetes.NamespaceAccessTest::it forgets what was decided about the earlier namespace when an admin decides again"
         ],
         "Screen KubernetesCluster/Attach": [
             "Tests.Feature.Kubernetes.KubernetesClusterPagesTest::it opens each page in the layout"
@@ -3004,6 +3376,140 @@
         "Screen KubernetesCluster/Index": [
             "Tests.Feature.Kubernetes.KubernetesClusterPagesTest::it lists the clusters on the Servers page only while Kubernetes is on"
         ],
+        "Screen KubernetesCluster/ObjectFiles": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::_finishUpload": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it does not replace a file with a part of the upload",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it leaves a file as it was when the upload breaks off"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::_removeUpload": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it does not replace a file with a part of the upload",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it leaves a file as it was when the upload breaks off"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::_startUpload": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it does not replace a file with a part of the upload",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it leaves a file as it was when the upload breaks off"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::_uploadErrored": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it does not replace a file with a part of the upload",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it leaves a file as it was when the upload breaks off"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::breadcrumbs": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::checkDebug": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it asks for a debug container when the image has no shell, and reads through it"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::checkDownloads": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it downloads a file and a folder exactly, once and for this user",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it puts a download in the storage, after it asked again"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::chmodEntry": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::closeEditor": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::createDirectory": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::createFile": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::deleteEntry": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::download": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it downloads a file and a folder exactly, once and for this user",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it puts a download in the storage, after it asked again"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::goTo": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::loadFiles": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::open": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::openEditor": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::refresh": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::renameEntry": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::saveEditor": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::selectContainer": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::startDebug": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it asks for a debug container when the image has no shell, and reads through it"
+        ],
+        "Screen KubernetesCluster/ObjectFiles::uploadFile": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it does not replace a file with a part of the upload",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it leaves a file as it was when the upload breaks off"
+        ],
+        "Screen KubernetesCluster/ObjectLogs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen KubernetesCluster/ObjectLogs::copyLogs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen KubernetesCluster/ObjectLogs::downloadAllLogs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen KubernetesCluster/ObjectLogs::getLogs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen KubernetesCluster/ObjectLogs::showAllLogs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen KubernetesCluster/ObjectLogs::toggleStreamLogs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen KubernetesCluster/ObjectLogs::toggleTimestamps": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
         "Screen KubernetesCluster/ObjectShow": [
             "Tests.Feature.Kubernetes.InventoryPagesTest::it shows a pod: how it is, its containers, its owner and what happened"
         ],
@@ -3011,13 +3517,36 @@
             "Tests.Feature.Kubernetes.ObjectActionsTest::it restarts, scales, pauses and resumes from the page, with a record of each"
         ],
         "Screen KubernetesCluster/ObjectShow::cancel": [
-            "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` \u2192 it stops when it is cancelled, and after an hour"
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` \u2192 it cancels nothing of another object or team"
         ],
         "Screen KubernetesCluster/ObjectShow::deleteObject": [
             "Tests.Feature.Kubernetes.ObjectActionsTest::it deletes after the password, with or without what it owns"
         ],
         "Screen KubernetesCluster/ObjectShow::setLabel": [
             "Tests.Feature.Kubernetes.ObjectActionsTest::it sets and removes labels"
+        ],
+        "Screen KubernetesCluster/ObjectTerminal": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens a shell with a ticket that only this request got",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
+        ],
+        "Screen KubernetesCluster/ObjectTerminal::checkDebug": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it adds a debug container, waits for it and opens it"
+        ],
+        "Screen KubernetesCluster/ObjectTerminal::connectToContainer": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens a shell with a ticket that only this request got",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
+        ],
+        "Screen KubernetesCluster/ObjectTerminal::connectToServer": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens a shell with a ticket that only this request got",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
+        ],
+        "Screen KubernetesCluster/ObjectTerminal::loadContainers": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it lets the person choose when a workload has more pods",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
+        ],
+        "Screen KubernetesCluster/ObjectTerminal::startDebug": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it adds a debug container, waits for it and opens it"
         ],
         "Screen KubernetesCluster/Pods": [
             "Tests.Feature.Kubernetes.InventoryPagesTest::it lists every pod with who decides about it"
@@ -3070,6 +3599,443 @@
         "Screen KubernetesCluster/Show::sync": [
             "Tests.Feature.Kubernetes.InventoryPagesTest::it takes the changes of the cluster at once"
         ],
+        "Screen Node/Activity": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer"
+        ],
+        "Screen Node/Activity::clearFilters": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer"
+        ],
+        "Screen Node/Activity::goToPage": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer"
+        ],
+        "Screen Node/Activity::nextPage": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer"
+        ],
+        "Screen Node/Activity::previousPage": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer"
+        ],
+        "Screen Node/Activity::refreshActivity": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer"
+        ],
+        "Screen Node/Activity::retryOperation": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer"
+        ],
+        "Screen Node/Activity::toggleApplicationFilter": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer"
+        ],
+        "Screen Node/Activity::toggleStatusFilter": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer"
+        ],
+        "Screen Node/Logs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Node/Logs::pollLogs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Node/Logs::refreshLogs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Node/Logs::toggleAutoRefresh": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Node/Show": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Node/Show::manageWorkload": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it restarts, scales, pauses and resumes from the page, with a record of each"
+        ],
+        "Screen Node/Show::moveWorkload": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` \u2192 it cordons and uncordons",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` \u2192 it drains: no new pods first, then every pod that can run elsewhere",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('apps/v1', 'Deployment', 'shop', \u2026)\"",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('apps/v1', 'StatefulSet', 'shop', \u2026)\"",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('apps/v1', 'DaemonSet', 'shop', \u2026)\"",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('batch/v1', 'CronJob', 'shop', \u2026)\"",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('batch/v1', 'Job', 'shop', \u2026)\"",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('v1', 'Pod', 'shop', \u2026)\"",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('v1', 'ConfigMap', 'shop', \u2026)\"",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('v1', 'Node', null, \u2026)\""
+        ],
+        "Screen Node/Show::refreshContainers": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Node/Show::refreshInformation": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Node/Show::refreshWorkloads": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Project/Application/ServerStatusBadge": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Project/Application/ServerStatusBadge::ignoreStaleTeamChannelEvent": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Project/Application/ServerStatusBadge::refreshStatus": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Project/Shared/ExecuteContainerCommand": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens a shell with a ticket that only this request got",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
+        ],
+        "Screen Project/Shared/ExecuteContainerCommand::connectToContainer": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens a shell with a ticket that only this request got",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
+        ],
+        "Screen Project/Shared/ExecuteContainerCommand::connectToServer": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens a shell with a ticket that only this request got",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
+        ],
+        "Screen Project/Shared/ExecuteContainerCommand::loadContainers": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it lets the person choose when a workload has more pods",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
+        ],
+        "Screen Project/Shared/FileBrowser": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::_finishUpload": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it does not replace a file with a part of the upload",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it leaves a file as it was when the upload breaks off"
+        ],
+        "Screen Project/Shared/FileBrowser::_removeUpload": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it does not replace a file with a part of the upload",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it leaves a file as it was when the upload breaks off"
+        ],
+        "Screen Project/Shared/FileBrowser::_startUpload": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it does not replace a file with a part of the upload",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it leaves a file as it was when the upload breaks off"
+        ],
+        "Screen Project/Shared/FileBrowser::_uploadErrored": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it does not replace a file with a part of the upload",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it leaves a file as it was when the upload breaks off"
+        ],
+        "Screen Project/Shared/FileBrowser::breadcrumbs": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::checkDownloads": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it downloads a file and a folder exactly, once and for this user",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it puts a download in the storage, after it asked again"
+        ],
+        "Screen Project/Shared/FileBrowser::chmodEntry": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::closeEditor": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::createDirectory": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::createFile": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::deleteEntry": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::download": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it downloads a file and a folder exactly, once and for this user",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it puts a download in the storage, after it asked again"
+        ],
+        "Screen Project/Shared/FileBrowser::goTo": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::loadFiles": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::open": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::openEditor": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::refresh": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::renameEntry": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::saveEditor": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::selectContainer": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes"
+        ],
+        "Screen Project/Shared/FileBrowser::uploadFile": [
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it makes, edits, renames, uploads and deletes files, and keeps the permissions of what it changes",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it does not replace a file with a part of the upload",
+            "Tests.Feature.Kubernetes.ObjectFilesTest::it leaves a file as it was when the upload breaks off"
+        ],
+        "Screen Project/Shared/GetLogs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Project/Shared/GetLogs::copyLogs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Project/Shared/GetLogs::downloadAllLogs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Project/Shared/GetLogs::getLogs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Project/Shared/GetLogs::showAllLogs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Project/Shared/GetLogs::toggleStreamLogs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Project/Shared/GetLogs::toggleTimestamps": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Project/Shared/Logs": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Project/Shared/Logs::ignoreStaleTeamChannelEvent": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Project/Shared/Logs::loadAllContainers": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Project/Shared/Logs::syncLogSelection": [
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
+            "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+        ],
+        "Screen Project/Shared/Terminal": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens a shell with a ticket that only this request got",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
+        ],
+        "Screen Project/Shared/Terminal::keepTerminalPageAlive": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"terminals off\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"pod gone\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"cluster gone\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"user a member\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"user out of the team\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it keeps a terminal open while the cluster does not answer"
+        ],
+        "Screen Project/Shared/Terminal::markTerminalConnected": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"terminals off\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"pod gone\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"cluster gone\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"user a member\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"user out of the team\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it keeps a terminal open while the cluster does not answer"
+        ],
+        "Screen Project/Shared/Terminal::markTerminalDisconnected": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"terminals off\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"pod gone\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"cluster gone\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"user a member\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it ends a terminal that is no longer allowed with data set \"dataset \"user out of the team\"\"",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it keeps a terminal open while the cluster does not answer"
+        ],
+        "Screen Project/Shared/Terminal::resolveMode": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens a shell with a ticket that only this request got",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
+        ],
+        "Screen Project/Shared/Terminal::sendTerminalCommand": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens a shell with a ticket that only this request got",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
+        ],
+        "Screen Project/Shared/Terminal::setMode": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens a shell with a ticket that only this request got",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
+        ],
+        "Screen Server/Index": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Index::saveListView": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Navbar::refreshServer": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources::getPage": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources::gotoPage": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources::ignoreStaleTeamChannelEvent": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources::loadManagedContainers": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources::loadUnmanagedContainers": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources::nextPage": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources::previousPage": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources::queryStringHandlesPagination": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources::refreshStatus": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources::resetPage": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources::restartUnmanaged": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it restarts, scales, pauses and resumes from the page, with a record of each"
+        ],
+        "Screen Server/Resources::saveListView": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources::setPage": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources::setSort": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Resources::startUnmanaged": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it restarts, scales, pauses and resumes from the page, with a record of each"
+        ],
+        "Screen Server/Resources::stopUnmanaged": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it restarts, scales, pauses and resumes from the page, with a record of each"
+        ],
+        "Screen Server/Security/TerminalAccess": [
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('write', 'deployments')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('terminal', 'pods')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('kube-system')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('coolify-access')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('unknown')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('old')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it is only for admins of the team of the cluster with data set \"dataset \"a member\"\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it is only for admins of the team of the cluster with data set \"dataset \"a guest team\"\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it allows changes and terminals in a namespace, and takes them back",
+            "Tests.Feature.Kubernetes.AccessPageTest::it says when the cluster does not answer, and changes nothing",
+            "Tests.Feature.Kubernetes.AccessPageTest::it gives a namespace to another team of the user, with only known abilities",
+            "Tests.Feature.Kubernetes.AccessPageTest::it gives nothing to a team that the user is not in, or to the own team",
+            "Tests.Feature.Kubernetes.AccessPageTest::it revokes also what was given to a team that the user is not in",
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not let a page that is open change anything after the user lost the role",
+            "Tests.Feature.Kubernetes.AccessPageTest::it forgets what was allowed when a namespace is deleted, also when another one has its name",
+            "Tests.Feature.Kubernetes.AccessPageTest::it checks the login for servers",
+            "Tests.Feature.Kubernetes.AccessPageTest::it links from the page of the cluster",
+            "Tests.Feature.Kubernetes.AccessPageTest::it binds the roles only in the namespace, and only to the login that Coolify has",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it lets a team in that was given terminals, and tells the owner who it was"
+        ],
+        "Screen Server/Security/TerminalAccess::toggleTerminal": [
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('write', 'deployments')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('terminal', 'pods')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('kube-system')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('coolify-access')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('unknown')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it refuses protected, unknown and gone namespaces with data set \"('old')\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it is only for admins of the team of the cluster with data set \"dataset \"a member\"\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it is only for admins of the team of the cluster with data set \"dataset \"a guest team\"\"",
+            "Tests.Feature.Kubernetes.AccessPageTest::it allows changes and terminals in a namespace, and takes them back",
+            "Tests.Feature.Kubernetes.AccessPageTest::it says when the cluster does not answer, and changes nothing",
+            "Tests.Feature.Kubernetes.AccessPageTest::it gives a namespace to another team of the user, with only known abilities",
+            "Tests.Feature.Kubernetes.AccessPageTest::it gives nothing to a team that the user is not in, or to the own team",
+            "Tests.Feature.Kubernetes.AccessPageTest::it revokes also what was given to a team that the user is not in",
+            "Tests.Feature.Kubernetes.AccessPageTest::it does not let a page that is open change anything after the user lost the role",
+            "Tests.Feature.Kubernetes.AccessPageTest::it forgets what was allowed when a namespace is deleted, also when another one has its name",
+            "Tests.Feature.Kubernetes.AccessPageTest::it checks the login for servers",
+            "Tests.Feature.Kubernetes.AccessPageTest::it links from the page of the cluster",
+            "Tests.Feature.Kubernetes.AccessPageTest::it binds the roles only in the namespace, and only to the login that Coolify has",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it lets a team in that was given terminals, and tells the owner who it was"
+        ],
+        "Screen Server/Show": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Show::refresh": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Server/Show::refreshServerMetadata": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
         "Screen Settings/Updates": [
             "Tests.Feature.KubernetesUpgradeTest::it saves the update settings without a server to write to with data set \"('submit')\"",
             "Tests.Feature.KubernetesUpgradeTest::it checks for a new version from the settings with data set \"('5.1.0', 'New version available!')\"",
@@ -3084,6 +4050,54 @@
         ],
         "Screen Settings/Updates::submit": [
             "Tests.Feature.KubernetesUpgradeTest::it saves the update settings without a server to write to with data set \"('submit')\""
+        ],
+        "Screen Team/AuditLog": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record"
+        ],
+        "Screen Team/AuditLog::getPage": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record"
+        ],
+        "Screen Team/AuditLog::gotoPage": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record"
+        ],
+        "Screen Team/AuditLog::nextPage": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record"
+        ],
+        "Screen Team/AuditLog::previousPage": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record"
+        ],
+        "Screen Team/AuditLog::queryStringHandlesPagination": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record"
+        ],
+        "Screen Team/AuditLog::resetPage": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record"
+        ],
+        "Screen Team/AuditLog::setPage": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record"
+        ],
+        "Screen Team/AuditLog::setSort": [
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record"
+        ],
+        "Screen Terminal/Index": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens a shell with a ticket that only this request got",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
+        ],
+        "Screen Terminal/Index::connectToContainer": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens a shell with a ticket that only this request got",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
+        ],
+        "Screen Terminal/Index::loadContainers": [
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it lets the person choose when a workload has more pods",
+            "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
         ],
         "Screen Upgrade": [
             "Tests.Feature.KubernetesUpgradeTest::it starts the upgrade from the button",
