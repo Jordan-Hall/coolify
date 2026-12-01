@@ -12,7 +12,7 @@ use App\Models\KubernetesRevision;
 use App\Models\PrivateKey;
 use App\Models\Server;
 use App\Models\Team;
-use App\Services\Kubernetes\Data\EditRoute;
+use App\Services\Kubernetes\Edit\EditRoute;
 use App\Services\Kubernetes\Edit\NodeShell;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
@@ -55,7 +55,7 @@ beforeEach(function () {
         return $this->cluster->objects()->where(['kind' => 'Namespace', 'name' => $this->namespace])->exists();
     }))->toBeTrue();
     AccessWorld::open($this->cluster, $this->namespace);
-    $this->kubectl = fn (string ...$command): string => trim($this->world->kubectl([...$command, '-n', $this->namespace]));
+    $this->kubectl = fn (string ...$command): string => trim($this->world->kubectl(['-n', $this->namespace, ...$command]));
     $this->get = fn (string $what, string $path): string => ($this->kubectl)('get', $what, '-o', "jsonpath={{$path}}");
     $this->edit = fn (KubernetesObject $object): EditObject => EditObject::for($this->user, $this->team->id, $object);
     $this->change = function (KubernetesObject $object, array $path, mixed $value): KubernetesOperation {
@@ -116,10 +116,11 @@ it('edits the parent of a pod that kubectl made', function () {
     $this->world->removePods(array_keys($this->world->pods()));
     ($this->kubectl)('rollout', 'status', 'deployment/web', '--timeout=180s');
     expect(($this->get)('pod', '.items[*].spec.containers[0].workingDir'))->toContain('/tmp');
+    $edit = ($this->last)();
     ($this->undo)(($this->known)('Deployment', 'web'));
     ($this->kubectl)('rollout', 'status', 'deployment/web', '--timeout=180s');
     expect(($this->get)('deployment/web', '.spec.template.spec.containers[0].workingDir'))->toBe('')
-        ->and(($this->code)(fn () => ($this->undo)(($this->known)('Deployment', 'web'))))->toBe(ErrorCode::Conflict);
+        ->and(($this->code)(fn () => ($this->edit)(($this->known)('Deployment', 'web'))->reviewUndo($edit)))->toBe(ErrorCode::Conflict);
 });
 
 it('edits a database through its operator, which takes it over once', function () {
@@ -223,7 +224,7 @@ it('changes what a GitOps controller deploys in its repository, and directly onl
         ['apiVersion' => 'v1', 'kind' => 'Service', 'metadata' => ['name' => 'git', 'namespace' => $this->namespace], 'spec' => ['selector' => ['app' => 'git'], 'ports' => [['port' => 80]]]],
     ]);
     ($this->kubectl)('wait', '--for=condition=Ready', 'pod/git', '--timeout=200s');
-    $push = fn (string $text): string => ($this->kubectl)('exec', 'git', '--', 'sh', '-c', 'mkdir -p /work/apps && cd /work && echo "$0" | base64 -d > apps/web.json && git add . && git -c user.name=t -c user.email=t@example.com commit -qm x && git push -q origin HEAD:main', base64_encode($text));
+    $push = fn (string $text): string => ($this->kubectl)('exec', 'git', '--', 'sh', '-c', 'mkdir -p /work/apps && cd /work && echo "$0" | base64 -d > apps/web.yaml && git add . && git -c user.name=t -c user.email=t@example.com commit -qm x && git push -q origin HEAD:main', base64_encode($text));
     $push($file(1));
     $name = $this->namespace;
     $isArgo = $controller === 'Argo CD';
@@ -261,20 +262,20 @@ it('changes what a GitOps controller deploys in its repository, and directly onl
         });
         GitWorld::app($this->team)->update(['html_url' => "http://$host"]);
         $github = FakeGithub::fake();
-        $github->put('apps/web.json', $file(1));
+        $github->put('apps/web.yaml', $file(1));
         $git = fn (): EditGit => EditGit::for($this->user, $this->team->id, $object);
-        expect(($this->edit)($object)->target()->route)->toBe(EditRoute::Git)->and([$git()->source->controller, $git()->source->isPaused, $git()->files()])->toBe([$controller, false, ['apps/web.json']]);
+        expect(($this->edit)($object)->target()->route)->toBe(EditRoute::Git)->and([$git()->source->controller, $git()->source->isPaused, $git()->files()])->toBe([$controller, false, ['apps/web.yaml']]);
         $other = Team::factory()->create();
         expect(($this->code)(fn () => EditGit::for(AccessWorld::user($other), $other->id, $object)))->toBe(ErrorCode::NotFound)
             ->and(($this->code)(fn () => ($this->change)($object, ['spec', 'replicas'], 3)))->toBe(ErrorCode::Refused)
-            ->and(($this->code)(fn () => $git()->review('apps/web.json', sha1('old'), $file(2))))->toBe(ErrorCode::Conflict);
+            ->and(($this->code)(fn () => $git()->review('apps/web.yaml', sha1('old'), $file(2))))->toBe(ErrorCode::Conflict);
 
         // A pull request changes nothing until it is merged, and then the controller takes it over once.
-        $seen = $git()->open('apps/web.json');
+        $seen = $git()->open('apps/web.yaml');
         $generation = (int) $live('.metadata.generation');
         expect($git()->propose($seen->path, $seen->sha, $file(2), '')->status)->toBe('finished')->and($live('.spec.replicas'))->toBe('1');
         $edit = ($this->last)();
-        $push($github->read($github->pulls[1]['head'], 'apps/web.json'));
+        $push($github->read($github->pulls[1]['head'], 'apps/web.yaml'));
         $github->merge(1);
         expect($becomes('.spec.replicas', '2'))->toBeTrue()->and((int) ($this->settled)('deployment/web', 15))->toBe($generation + 1);
         $this->world->removePods(array_filter(array_keys($this->world->pods()), fn (string $pod): bool => str_starts_with($pod, 'web-')));
@@ -291,7 +292,7 @@ it('changes what a GitOps controller deploys in its repository, and directly onl
         expect($becomes($folder, '/'))->toBeTrue();
 
         expect($git()->reviewUndo($edit))->toBe('revert')->and($git()->undo($edit)->status)->toBe('finished');
-        $push($github->read($github->pulls[2]['head'], 'apps/web.json'));
+        $push($github->read($github->pulls[2]['head'], 'apps/web.yaml'));
         expect($becomes('.spec.replicas', '1'))->toBeTrue();
     } finally {
         rescue(fn () => $this->world->kubectl(['delete', $kind, '-n', $home, '--ignore-not-found']), report: false);

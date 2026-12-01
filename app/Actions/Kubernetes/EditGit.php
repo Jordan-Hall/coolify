@@ -32,6 +32,9 @@ final class EditGit
     /** Files that run something when they change, instead of describing what runs. */
     private const string PIPELINES = '~(^|/)\.[^/]+/|(^|/)(\.[^/]+|azure-pipelines|bitbucket-pipelines|buildspec|cloudbuild|codefresh|appveyor|circle)\.(ya?ml|json)$~i';
 
+    /** What Kustomize and Helm know by its name. */
+    private const string KNOWN = '~(^|/)(kustomization|Chart|([^/]*[-._])?values([-._][^/]*)?)\.ya?ml$~';
+
     private const int MOST_LISTED = 500;
 
     private const int MOST_READ = 25;
@@ -122,9 +125,15 @@ final class EditGit
 
     public function open(string $path): GitFile
     {
-        $sha = $this->blobs()[$path] ?? throw new KubernetesException(ErrorCode::NotFound, "The branch has no file $path that can be edited.");
+        $blobs = $this->blobs();
+        $gone = new KubernetesException(ErrorCode::NotFound, "The branch has no file $path that can be edited.");
+        $sha = $blobs[$path] ?? throw $gone;
+        $text = $this->repository()->text($sha);
+        if (! self::isNamed($path, $blobs) && ! self::isManifest($text)) {
+            throw $gone;
+        }
 
-        return new GitFile($path, $sha, $this->repository()->text($sha));
+        return new GitFile($path, $sha, $text);
     }
 
     /** @return list<array{' '|'-'|'+', string}> What would change in the file. */
@@ -137,6 +146,9 @@ final class EditGit
         $text = self::text($text);
         if ($text === $file->text) {
             throw new KubernetesException(ErrorCode::Invalid, 'Nothing is different.');
+        }
+        if (self::isManifest($file->text) && ! self::isManifest($text)) {
+            throw new KubernetesException(ErrorCode::Invalid, 'Each part of the file needs to be valid YAML with an apiVersion and a kind.');
         }
         // A template is not YAML, before and after.
         if (self::isReadable($file->text) && ! self::isReadable($text)) {
@@ -311,6 +323,40 @@ final class EditGit
         }
 
         return false;
+    }
+
+    /** @param  array<string, string>  $blobs */
+    private static function isNamed(string $path, array $blobs): bool
+    {
+        if (preg_match(self::KNOWN, $path) === 1) {
+            return true;
+        }
+        // A template belongs to the chart that it is in.
+        $chart = preg_match('~^((?:.*/)?)templates/~U', $path, $match) === 1 ? $match[1] : null;
+
+        return $chart !== null && (isset($blobs["{$chart}Chart.yaml"]) || isset($blobs["{$chart}Chart.yml"]));
+    }
+
+    /** Many tools read YAML and JSON, so only what is certainly for the cluster is opened. */
+    private static function isManifest(string $text): bool
+    {
+        $found = false;
+        foreach (preg_split('/^---\s*$/m', $text) as $part) {
+            try {
+                $object = Yaml::parse($part, Yaml::PARSE_CUSTOM_TAGS);
+            } catch (ParseException) {
+                return false;
+            }
+            if ($object === null) {
+                continue;
+            }
+            if (! is_array($object) || ! is_string($object['apiVersion'] ?? null) || ! is_string($object['kind'] ?? null)) {
+                return false;
+            }
+            $found = true;
+        }
+
+        return $found;
     }
 
     private static function isReadable(string $text): bool

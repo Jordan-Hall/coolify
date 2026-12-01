@@ -17,10 +17,16 @@ final class GitWorld
         foreach (['argocd', 'flux-system', 'team-a'] as $namespace) {
             $cluster->put(['apiVersion' => 'v1', 'kind' => 'Namespace', 'metadata' => ['name' => $namespace]]);
         }
+        self::controller($cluster, 'argocd');
         $cluster->kind('argoproj.io/v1alpha1', 'applications', 'Application', true);
         $cluster->kind('kustomize.toolkit.fluxcd.io/v1', 'kustomizations', 'Kustomization', true);
         $cluster->kind('helm.toolkit.fluxcd.io/v2', 'helmreleases', 'HelmRelease', true);
         $cluster->kind('source.toolkit.fluxcd.io/v1', 'gitrepositories', 'GitRepository', true);
+    }
+
+    public static function controller(FakeCluster $cluster, string $namespace): void
+    {
+        $cluster->put(['apiVersion' => 'apps/v1', 'kind' => 'StatefulSet', 'metadata' => ['name' => 'argocd-application-controller', 'namespace' => $namespace], 'spec' => ['replicas' => 1]]);
     }
 
     /** A Deployment that Argo CD deploys. */

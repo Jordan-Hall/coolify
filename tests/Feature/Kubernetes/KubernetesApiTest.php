@@ -541,7 +541,7 @@ it('shows files of Git only to who may see values', function () {
     ($this->as)(['write'])->getJson("$url/file?path=apps/web/web.yaml")->assertForbidden();
     ($this->as)(['read', 'read:sensitive'])->getJson("$url/file?path=apps/web/web.yaml")->assertForbidden();
     $file = ($this->as)(['write', 'read:sensitive'])->getJson("$url/file?path=apps/web/web.yaml")->json();
-    ($this->as)(['write'])->postJson("$url/review", ['text' => "a: 1\n"] + $file)->assertOk()->assertJsonMissingPath('lines');
+    ($this->as)(['write'])->postJson("$url/review", ['text' => "apiVersion: v1\nkind: Pod\n"] + $file)->assertOk()->assertJsonMissingPath('lines');
     foreach ([['path' => ['x']] + $file, ['path' => $file['path'], 'text' => 'a: 1'], ['location' => 'x', 'text' => 'a: 1'] + $file, ['location' => -1, 'text' => 'a: 1'] + $file, ['app' => ['x'], 'text' => 'a: 1'] + $file] as $body) {
         ($this->as)(['write'])->postJson("$url/review", $body)->assertUnprocessable();
     }
@@ -565,7 +565,7 @@ it('lets agents propose a change in Git, with a confirmation', function () {
     $act = fn (string $action, array $data = [], array $more = []) => $call(ManageKubernetes::class, ['action' => $action, 'data' => $data, 'cluster_uuid' => $this->cluster->uuid, 'object_uid' => $this->web['metadata']['uid']] + $more);
     $act('git')->assertSee('acme/deploy');
     $act('git_file', ['path' => 'apps/web/web.yaml'])->assertSee('replicas');
-    $body = ['path' => 'apps/web/web.yaml', 'version' => sha1(GitWorld::FILE), 'text' => "a: 1\n"];
+    $body = ['path' => 'apps/web/web.yaml', 'version' => sha1(GitWorld::FILE), 'text' => "apiVersion: v1\nkind: Pod\n"];
     $act('review_git', $body)->assertSee('removed');
     $act('propose_git', $body);
     expect($github->pulls)->toBe([]);

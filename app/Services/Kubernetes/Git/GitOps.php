@@ -8,7 +8,6 @@ use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
 use App\Services\Kubernetes\OwnerResolver;
-use Illuminate\Database\Eloquent\Builder;
 
 /** What Argo CD or Flux does with an object. It is read from the cluster each time, because a pause can end at any moment. */
 final readonly class GitOps
@@ -49,35 +48,34 @@ final readonly class GitOps
     {
         // namespace_name when the application is not in the namespace of Argo CD itself.
         $name = explode(':', $tracking)[0];
-        [$namespace, $name] = str_contains($name, '_') ? explode('_', $name, 2) : [null, $name];
-        $known = $object->cluster->objects()->where('kind', 'Application')->where('api_version', 'like', 'argoproj.io/%')->where('name', $name)
-            ->when($namespace !== null, fn (Builder $objects) => $objects->where('namespace', $namespace))->limit(50)->get();
-        $found = [];
+        [$namespace, $name] = str_contains($name, '_') ? explode('_', $name, 2) : [self::home($object), $name];
+        // Anyone who may write an Application could say that it deploys this, so no other namespace is looked at.
+        $known = $namespace === null ? null : $object->cluster->objects()->where('kind', 'Application')->where('api_version', 'like', 'argoproj.io/%')->where(['name' => $name, 'namespace' => $namespace])->first();
+        $application = $known === null ? [] : self::read($object, $known->ref());
+        $spec = $application['spec'] ?? [];
+        $here = in_array($spec['destination']['server'] ?? null, ['https://kubernetes.default.svc', 'https://kubernetes.default.svc.cluster.local'], true) || ($spec['destination']['name'] ?? null) === 'in-cluster';
         $group = OwnerResolver::group($object->api_version);
-        foreach ($known as $one) {
-            $application = self::read($object, $one->ref());
-            $spec = $application['spec'] ?? [];
-            $here = in_array($spec['destination']['server'] ?? null, ['https://kubernetes.default.svc', 'https://kubernetes.default.svc.cluster.local'], true) || ($spec['destination']['name'] ?? null) === 'in-cluster';
-            $deploys = array_any($application['status']['resources'] ?? [], fn (array $resource): bool => ($resource['group'] ?? '') === $group
-                && [$resource['kind'] ?? null, $resource['name'] ?? null, ($resource['namespace'] ?? '') ?: null] === [$object->kind, $object->name, $object->namespace]);
-            if (! $here || ! $deploys) {
-                continue;
-            }
-            $automated = $spec['syncPolicy']['automated'] ?? null;
-            $sources = isset($spec['sources']) ? $spec['sources'] : [$spec['source'] ?? []];
-
-            $found[] = new self('Argo CD', "Application {$one->name}",
-                ($automated === null || ($automated['enabled'] ?? true) === false) && ($application['status']['operationState']['phase'] ?? null) !== 'Running',
-                array_values(array_map(fn (array $source): GitLocation => GitLocation::of($source['repoURL'], ($source['targetRevision'] ?? '') ?: 'HEAD', $source['path'] ?? ''),
-                    array_filter($sources, fn (array $source): bool => isset($source['repoURL']) && ! isset($source['chart'])))),
-                $object->ref());
+        $deploys = array_any($application['status']['resources'] ?? [], fn (array $resource): bool => ($resource['group'] ?? '') === $group
+            && [$resource['kind'] ?? null, $resource['name'] ?? null, ($resource['namespace'] ?? '') ?: null] === [$object->kind, $object->name, $object->namespace]);
+        if (! $here || ! $deploys) {
+            throw new KubernetesException(ErrorCode::Refused, 'Coolify cannot read the Application of Argo CD that deploys this, so it does not know if it is paused.');
         }
-        // Anyone who may write an Application could say that it deploys this.
-        if (count($found) > 1) {
-            throw new KubernetesException(ErrorCode::Refused, 'More than one Application of Argo CD says that it deploys this.');
-        }
+        $automated = $spec['syncPolicy']['automated'] ?? null;
+        $sources = isset($spec['sources']) ? $spec['sources'] : [$spec['source'] ?? []];
 
-        return $found[0] ?? throw new KubernetesException(ErrorCode::Refused, 'Coolify cannot read the Application of Argo CD that deploys this, so it does not know if it is paused.');
+        return new self('Argo CD', "Application $name",
+            ($automated === null || ($automated['enabled'] ?? true) === false) && ($application['status']['operationState']['phase'] ?? null) !== 'Running',
+            array_values(array_map(fn (array $source): GitLocation => GitLocation::of($source['repoURL'], ($source['targetRevision'] ?? '') ?: 'HEAD', $source['path'] ?? ''),
+                array_filter($sources, fn (array $source): bool => isset($source['repoURL']) && ! isset($source['chart'])))),
+            $object->ref());
+    }
+
+    /** The namespace of Argo CD itself, when only one can be it. */
+    private static function home(KubernetesObject $object): ?string
+    {
+        $found = $object->cluster->objects()->whereIn('kind', ['StatefulSet', 'Deployment'])->where('name', 'like', '%application-controller')->distinct()->limit(2)->pluck('namespace');
+
+        return $found->count() === 1 ? $found[0] : null;
     }
 
     private static function helmRelease(KubernetesObject $object, array $metadata): self

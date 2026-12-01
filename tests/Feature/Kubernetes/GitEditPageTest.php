@@ -43,7 +43,7 @@ beforeEach(function () {
     GitWorld::app($this->cluster->team);
     $this->github = FakeGithub::fake();
     $this->github->put('apps/web/web.yaml', GitWorld::FILE);
-    $this->github->put('apps/web/other.yaml', "a: 1\n");
+    $this->github->put('apps/web/other.yaml', "apiVersion: v1\nkind: Service\n");
     $this->at = ['cluster_uuid' => $this->cluster->uuid, 'object_uid' => $live['metadata']['uid']];
     $this->page = fn () => Livewire::test(GitEdit::class, $this->at);
     $this->new = str_replace('replicas: 1', 'replicas: 3', GitWorld::FILE);
@@ -59,7 +59,7 @@ it('proposes a change of a file and takes it back', function () {
 });
 
 it('opens other files', function () {
-    ($this->page)()->call('open', 'apps/web/other.yaml')->assertSet('text', "a: 1\n")->call('open', 'none.yaml')->assertDispatched('error')->assertSet('path', 'apps/web/other.yaml');
+    ($this->page)()->call('open', 'apps/web/other.yaml')->assertSet('text', "apiVersion: v1\nkind: Service\n")->call('open', 'none.yaml')->assertDispatched('error')->assertSet('path', 'apps/web/other.yaml');
     ($this->page)()->call('show', 'none')->assertNotFound();
     ($this->page)()->call('undo', 'none')->assertNotFound();
 });
@@ -71,7 +71,7 @@ it('opens another source', function () {
 });
 
 it('shows a problem of a review, of GitHub and of the source', function () {
-    $page = ($this->page)()->set('text', 'a: [')->call('show', 'review')->assertSee('no longer valid YAML')->assertDontSee('Open a pull request');
+    $page = ($this->page)()->set('text', 'a: [')->call('show', 'review')->assertSee('needs to be valid YAML')->assertDontSee('Open a pull request');
     $this->github->refuse = 'pulls';
     $page->set('text', $this->new)->call('show', 'review')->call('propose')->assertDispatched('error')->assertSet('tab', 'review')->assertSet('text', $this->new)->assertSet('pull', null);
     $this->cluster->objects()->where('kind', 'Application')->delete();
@@ -104,7 +104,7 @@ it('is found from the page that edits an object', function () {
 
 it('keeps the name of a file out of the scripts of the page', function () {
     $name = "apps/web/a'+alert(1)+'.yaml";
-    $this->github->put($name, "a: 1\n");
+    $this->github->put($name, "apiVersion: v1\nkind: Service\n");
     $html = html_entity_decode(($this->page)()->call('open', $name)->assertSet('path', $name)->html(), ENT_QUOTES);
     expect($html)->not->toContain("open('apps/web/a'+alert")->toContain('wire:click="open(');
 });

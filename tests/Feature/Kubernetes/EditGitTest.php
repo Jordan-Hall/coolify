@@ -220,7 +220,7 @@ it('refuses what it cannot propose', function (Closure $do, ErrorCode $code) {
     expect(($this->code)(fn () => $do->call($this, $file)))->toBe($code)->and($this->github->pulls)->toBe([])->and(KubernetesOperation::count())->toBe(0);
 })->with([
     'a stale file' => [function ($file) {
-        $this->github->put($file->path, 'a: 1');
+        $this->github->put($file->path, $this->new);
         ($this->git)()->propose($file->path, $file->sha, $this->new, '');
     }, ErrorCode::Conflict],
     'no change' => [fn ($file) => ($this->git)()->propose($file->path, $file->sha, $file->text, ''), ErrorCode::Invalid],
@@ -248,8 +248,9 @@ it('refuses what it cannot propose', function (Closure $do, ErrorCode $code) {
 ]);
 
 it('lets a template be no YAML', function () {
-    $this->github->put('apps/web/t.yaml', "a: {{ .b }}\n- c");
-    $file = ($this->git)()->open('apps/web/t.yaml');
+    $this->github->put('apps/web/Chart.yaml', "name: web\n");
+    $this->github->put('apps/web/templates/t.yaml', "a: {{ .b }}\n- c");
+    $file = ($this->git)()->open('apps/web/templates/t.yaml');
     expect(($this->git)()->propose($file->path, $file->sha, "a: {{ .c }}\n- c", '')->status)->toBe('finished');
 });
 
@@ -308,9 +309,27 @@ it('opens no file outside the directory of the source, and none of a pipeline', 
 
 it('opens no pipeline when the source is the whole repository', function (string $path, bool $isOpen) {
     ($this->application)(['spec' => ['source' => ['path' => '.']]]);
-    $this->github->put($path, "a: 1\n");
+    $this->github->put($path, GitWorld::FILE);
     expect(($this->code)(fn () => ($this->git)()->open($path)))->toBe($isOpen ? null : ErrorCode::NotFound);
 })->with([['.github/workflows/x.yml', false], ['.gitea/workflows/x.yaml', false], ['.gitlab-ci.yml', false], ['bitbucket-pipelines.yml', false], ['my-azure-pipelines.yml', true], ['web/a.yaml', true]]);
+
+it('opens only what is certainly for the cluster', function (string $path, string $text, bool $isOpen) {
+    $this->github->put('apps/web/chart/Chart.yaml', "name: web\n");
+    $this->github->put($path, $text);
+    expect(($this->code)(fn () => ($this->git)()->open($path)))->toBe($isOpen ? null : ErrorCode::NotFound);
+})->with([
+    ['apps/web/azure-pipelines-release.yml', "steps:\n- script: x\n", false], ['apps/web/package.json', '{"scripts": {"postinstall": "x"}}', false],
+    ['apps/web/Taskfile.yml', "version: 3\n", false], ['apps/web/action.yml', "runs: {}\n", false], ['apps/web/broken.yaml', "a: {{ .b }}\n- c", false], ['apps/web/empty.yaml', "# a\n---\n", false], ['apps/web/word.yaml', "word\n", false],
+    ['apps/web/mixed.yaml', GitWorld::FILE."---\nsteps: []\n", false], ['apps/web/no-kind.yaml', "apiVersion: v1\n", false], ['apps/web/no-version.yaml', "kind: Pod\n", false], ['apps/web/a/templates/x.yaml', "steps: []\n", false], ['apps/web/myvalues.yaml', "steps: []\n", false],
+    ['apps/web/two.yaml', "# first\n---\n".GitWorld::FILE."---\n".GitWorld::FILE, true], ['apps/web/a.json', '{"apiVersion": "v1", "kind": "ConfigMap"}', true],
+    ['apps/web/kustomization.yaml', "resources: []\n", true], ['apps/web/values.yaml', "a: 1\n", true], ['apps/web/values-prod.yaml', "a: 1\n", true], ['apps/web/prod.values.yml', "a: 1\n", true],
+    ['apps/web/chart/Chart.yaml', "name: web\n", true], ['apps/web/chart/templates/x.yaml', "a: {{ .b }}\n- c", true], ['apps/web/chart/templates/tests/_x.tpl', '{{ .b }}', true],
+]);
+
+it('lets a manifest only become a manifest', function () {
+    $file = ($this->git)()->open('apps/web/web.yaml');
+    expect(($this->code)(fn () => ($this->git)()->review($file->path, $file->sha, "steps: []\n")))->toBe(ErrorCode::Invalid);
+});
 
 it('lets only an admin change a repository', function () {
     $member = AccessWorld::user($this->cluster->team, 'member', [['scope' => 'team', 'levels' => ['read', 'write', 'deploy']]]);
@@ -320,10 +339,18 @@ it('lets only an admin change a repository', function () {
 
 it('trusts no application that only says that it deploys the object', function () {
     GitWorld::argo($this->fake, namespace: 'team-a');
+    ($this->application)(['spec' => ['source' => ['path' => 'real']]]);
+    ($this->sync)();
+    expect(($this->git)()->location()->path)->toBe('real');
+
+    // Not even when the real one does not know the object, or when nobody can tell which is real.
+    ($this->application)(['status' => ['resources' => [['name' => 'other']]]]);
+    expect(($this->code)(fn () => ($this->git)()))->toBe(ErrorCode::Refused);
+    ($this->application)(['status' => ['resources' => [['name' => 'web']]]]);
+    GitWorld::controller($this->fake, 'team-a');
     ($this->sync)();
     expect(($this->code)(fn () => ($this->git)()))->toBe(ErrorCode::Refused);
     $this->fake->change(new ObjectRef('apps/v1', 'Deployment', 'web', 'shop'), fn (array $live): array => array_replace_recursive($live, ['metadata' => ['annotations' => ['argocd.argoproj.io/tracking-id' => 'team-a_web:apps/Deployment:shop/web']]]));
-    ($this->application)(['spec' => ['source' => ['path' => 'real']]]);
     ($this->sync)();
     expect(($this->git)()->location()->path)->toBe('apps/web');
 });
