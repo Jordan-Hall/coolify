@@ -303,6 +303,31 @@ it('does not bring a password back that was changed', function () {
         ->and($world->get('Secret', 'web-auth')['data']['users'])->toBe($new);
 });
 
+it('keeps the guards that the domains had already, and the maintenance page does too', function (bool $isRefused) {
+    $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)], 'is_http_basic_auth_enabled' => true, 'http_basic_auth_username' => 'sam', 'http_basic_auth_password' => 'open sesame']);
+    $world->finish(($this->deploy)());
+    $world->workload->update(['http_basic_auth_password' => 'changed', 'ingress_allowed_ips' => ['10.1.0.0/16'], 'post_deployment_command' => 'true']);
+    $deployment = ($this->deploy)();
+    for ($i = 0; $i < 20 && $deployment->refresh()->stage->value !== 'done'; $i++) {
+        $world->pods();
+        $world->step($deployment);
+    }
+    $new = $world->get('Secret', 'web-auth')['data']['users'];
+    $isRefused && $world->fake->merge(['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'metadata' => ['name' => 'web', 'namespace' => 'shop'],
+        'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
+    DeployWorkload::cancel($deployment->refresh());
+    for ($i = 0; $i < 5 && $deployment->refresh()->status->isActive(); $i++) {
+        $world->step($deployment);
+        $world->pods();
+    }
+    $guards = fn (): array => [$world->get('Secret', 'web-auth')['data']['users'] ?? null, $world->get('Middleware', 'web-ips')['spec']['ipAllowList']['sourceRange'] ?? null];
+    expect($deployment->status)->toBe(Status::Cancelled)->and(password_verify('changed', explode(':', base64_decode($new), 2)[1]))->toBeTrue()
+        ->and($guards())->toBe([$new, ['10.1.0.0/16']]);
+    SwitchMaintenance::run($world->workload->refresh(), true);
+    SwitchMaintenance::run($world->workload->refresh(), false);
+    expect($guards())->toBe([$new, ['10.1.0.0/16']]);
+})->with(['the version before is back' => false, 'it could not be put back' => true]);
+
 it('serves no domain when its ingress cannot ask for the password that the later version has', function () {
     $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)]]);
     $world->cluster->forceFill(['ingress_class' => 'nginx'])->save();

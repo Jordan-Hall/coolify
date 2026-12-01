@@ -380,6 +380,8 @@ final class Rollout
         }
         // Nothing has changed before this.
         if ($before !== null && ! $this->deployment->stage->isBefore($this->workload->isAdopted() ? Stage::Start : Stage::Migrate)) {
+            // Its domains ask for what the later version asked for already.
+            $this->deployment->stage === Stage::Done && $this->keepGuards($before);
             $renderer = new WorkloadRenderer($before->workloadSpec());
             try {
                 $this->removeJob('pre');
@@ -401,6 +403,7 @@ final class Rollout
                 if (array_any($failed, $this->isTemporary(...)) && ! $this->isLate()) {
                     return true;
                 }
+                $this->keepGuards($before);
                 $failed === [] || $message .= ' Who reaches its pods could not be put back: '.$failed[0]->getMessage();
             }
         }
@@ -460,6 +463,14 @@ final class Rollout
         }
 
         return [...$failed, ...$this->attempt([fn () => $this->prune($before, $guarded)])];
+    }
+
+    /** Whatever renders the version from now on has the guards of the later one, and no domain where they cannot be. */
+    private function keepGuards(KubernetesDeployment $before): void
+    {
+        if (! $this->workload->isAdopted() && ($before->spec['ingress'] ?? null) !== null) {
+            $before->update(['spec' => ['ingress' => $this->guarded($before->workloadSpec())?->toArray()['ingress']] + $before->spec]);
+        }
     }
 
     /** The domains of one version with what the later one guards too, or null where the ingress cannot guard that. */
