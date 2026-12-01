@@ -447,11 +447,7 @@ fn summary(system: &dyn System, options: &Options, first: bool, ui: &Ui) {
         ));
     }
     if first && options.root_user.is_none() {
-        ui.print(&format!(
-            "
-{}",
-            root_account_hint()
-        ));
+        ui.print(&format!("\n{}", root_account_hint()));
     }
     ui.print("\n  ! Save the keys of this installation to a safe place outside this server:\n    coolifyctl recovery-kit --output FILE\n");
 }
