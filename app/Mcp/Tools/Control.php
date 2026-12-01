@@ -30,7 +30,7 @@ class Control extends Tool
 {
     protected string $name = 'control';
 
-    protected string $description = 'Start, stop, or restart an application, database, service, or a single service application or service database (service_uuid + uuid) owned by the authenticated team. Requires deploy ability. Stop requires confirm=true.';
+    protected string $description = 'Start, stop, or restart an application, database, service, or a single service application or service database (service_uuid + uuid), or restart a Kubernetes workload (cluster_uuid + uuid), owned by the authenticated team. Requires deploy ability. Stop requires confirm=true.';
 
     use BuildsResponse;
     use CallsRestApi;
@@ -58,14 +58,17 @@ class Control extends Tool
         $action = $request->get('action');
         $uuid = $request->get('uuid');
 
-        if (! is_string($resourceType) || ! in_array($resourceType, ['application', 'database', 'service', 'service_application', 'service_database'], true)) {
-            return $this->mcpError($request, 'resource must be application, database, service, service_application, or service_database.');
+        if (! is_string($resourceType) || ! in_array($resourceType, ['application', 'database', 'service', 'service_application', 'service_database', 'kubernetes_workload'], true)) {
+            return $this->mcpError($request, 'resource must be application, database, service, service_application, service_database, or kubernetes_workload.');
         }
         if (! is_string($action) || ! in_array($action, ['start', 'stop', 'restart'], true)) {
             return $this->mcpError($request, 'action must be start, stop, or restart.');
         }
         if (! is_string($uuid) || $uuid === '') {
             return $this->mcpError($request, 'uuid argument is required.');
+        }
+        if ($resourceType === 'kubernetes_workload') {
+            return $this->restartKubernetesWorkload($request, $action, $uuid);
         }
         if ($action === 'stop' && $error = $this->ensureConfirmed($request, 'stop')) {
             return $error;
@@ -250,13 +253,33 @@ class Control extends Tool
         ]), $context);
     }
 
+    private function restartKubernetesWorkload(Request $request, string $action, string $uuid): Response
+    {
+        if ($action !== 'restart') {
+            return $this->mcpError($request, 'A Kubernetes workload starts and stops with the number of its replicas: use manage_kubernetes with the action scale.', ['resource_uuid' => $uuid]);
+        }
+        $clusterUuid = $request->get('cluster_uuid');
+        try {
+            $result = $this->callRestApi('POST', 'kubernetes/{cluster_uuid}/objects/{uuid}/actions/restart', ['cluster_uuid' => $clusterUuid, 'uuid' => $uuid]);
+        } catch (\InvalidArgumentException $exception) {
+            return $this->mcpError($request, $exception->getMessage(), ['resource_uuid' => $uuid]);
+        }
+        $context = ['resource_uuid' => $uuid, 'cluster_uuid' => $clusterUuid, 'action' => $action, 'status' => $result['status']];
+        if ($result['status'] >= 400) {
+            return $this->mcpError($request, (string) ($result['body']['message'] ?? 'Request failed.'), $context);
+        }
+
+        return $this->mcpSuccess($request, $this->respond(['ok' => true, 'resource' => 'kubernetes_workload', 'uuid' => $uuid, 'action' => $action, 'message' => 'The workload is restarting.']), $context);
+    }
+
     public function schema(JsonSchema $schema): array
     {
         return [
-            'resource' => $schema->string()->description('application | database | service | service_application | service_database')->required(),
+            'resource' => $schema->string()->description('application | database | service | service_application | service_database | kubernetes_workload')->required(),
             'action' => $schema->string()->description('start | stop | restart')->required(),
             'uuid' => $schema->string()->description('Resource UUID. For service_application / service_database: the UUID of the service application or service database.')->required(),
             'service_uuid' => $schema->string()->description('Parent service UUID. Required when resource is service_application or service_database.'),
+            'cluster_uuid' => $schema->string()->description('Cluster UUID. Required when resource is kubernetes_workload.'),
             'confirm' => $schema->boolean()->description('Required true when action=stop.'),
         ];
     }

@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\HetznerController;
 use App\Http\Controllers\Api\HostingerController;
 use App\Http\Controllers\Api\InstanceEmailSettingsController;
 use App\Http\Controllers\Api\IntegrationTokensController;
+use App\Http\Controllers\Api\KubernetesController;
 use App\Http\Controllers\Api\NotificationsController;
 use App\Http\Controllers\Api\OtherController;
 use App\Http\Controllers\Api\ProjectController;
@@ -55,6 +56,7 @@ use App\Http\Controllers\Api\VolumeBackupsController;
 use App\Http\Controllers\Api\VulnerabilitiesController;
 use App\Http\Controllers\Api\VultrController;
 use App\Http\Middleware\ApiAllowed;
+use App\Http\Middleware\EnsureKubernetesEnabled;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', [OtherController::class, 'healthcheck']);
@@ -641,6 +643,19 @@ Route::group([
     Route::delete('/services/{uuid}/scheduled-tasks/{task_uuid}', [ScheduledTasksController::class, 'delete_scheduled_task_by_service_uuid'])->middleware(['api.ability:delete']);
     Route::get('/services/{uuid}/scheduled-tasks/{task_uuid}/executions', [ScheduledTasksController::class, 'executions_by_service_uuid'])->middleware(['api.ability:read']);
     Route::post('/services/{uuid}/scheduled-tasks/{task_uuid}/execute', [ScheduledTasksController::class, 'execute_scheduled_task_by_service_uuid'])->middleware(['api.ability:deploy']);
+});
+
+Route::group([
+    'middleware' => [EnsureKubernetesEnabled::class, 'auth:sanctum', 'api.token.team', ApiAllowed::class, 'api.sensitive'],
+    'prefix' => 'v1/kubernetes',
+], function () {
+    Route::get('/', [KubernetesController::class, 'clusters'])->middleware(['api.ability:read']);
+    Route::get('/{cluster_uuid}/objects', [KubernetesController::class, 'objects'])->middleware(['api.ability:read']);
+    Route::get('/{cluster_uuid}/objects/{object_uid}', [KubernetesController::class, 'object'])->middleware(['api.ability:read']);
+    Route::get('/{cluster_uuid}/objects/{object_uid}/logs', [KubernetesController::class, 'logs'])->middleware(['api.ability:read:sensitive']);
+    Route::post('/{cluster_uuid}/objects/{object_uid}/actions/{action}', [KubernetesController::class, 'act'])->middleware(['api.ability:deploy,write,delete']);
+    Route::get('/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}', [KubernetesController::class, 'operation'])->middleware(['api.ability:read']);
+    Route::post('/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}/cancel', [KubernetesController::class, 'cancel'])->middleware(['api.ability:deploy,write,delete']);
 });
 
 Route::group([

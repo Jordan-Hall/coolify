@@ -26,6 +26,8 @@ class ApiAbility extends CheckForAnyAbility
         'resources',
         'version',
         'vulnerabilities',
+        // A token for a part of the team finds no cluster there.
+        'kubernetes',
     ];
 
     public const SCOPED_ACCESS_DENIED_MESSAGE = 'This API token is limited to selected projects, environments, or resources, so it cannot use this endpoint.';

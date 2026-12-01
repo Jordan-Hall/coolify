@@ -15071,6 +15071,363 @@ paths:
       security:
         -
           bearerAuth: []
+  /kubernetes:
+    get:
+      tags:
+        - Kubernetes
+      summary: 'List clusters'
+      description: 'List the Kubernetes clusters where the team sees something.'
+      operationId: list-kubernetes-clusters
+      responses:
+        '200':
+          description: 'The clusters.'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  properties: { uuid: { type: string }, name: { type: string }, status: { type: string }, is_owned_by_team: { description: 'False when another team gave this team some namespaces.', type: boolean }, namespaces: { description: 'The namespaces that the team sees. Null when it sees all of them.', type: [array, 'null'], items: { type: string } } }
+                  type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '404':
+          $ref: '#/components/responses/404'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/{cluster_uuid}/objects':
+    get:
+      tags:
+        - Kubernetes
+      summary: 'List objects'
+      description: 'List the pods and workloads of a cluster that the team sees, also those that Coolify did not make.'
+      operationId: list-kubernetes-objects
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: type
+          in: query
+          schema:
+            type: string
+            enum:
+              - pods
+              - workloads
+        -
+          name: namespace
+          in: query
+          schema:
+            type: string
+        -
+          name: search
+          in: query
+          description: 'A part of the name.'
+          schema:
+            type: string
+            maxLength: 255
+        -
+          name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 200
+            minimum: 1
+        -
+          name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+      responses:
+        '200':
+          description: 'A page of objects.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/{cluster_uuid}/objects/{object_uid}':
+    get:
+      tags:
+        - Kubernetes
+      summary: 'Get object'
+      description: 'Get an object of a cluster, with its owners, events and what the token may do with it.'
+      operationId: get-kubernetes-object
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: object_uid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'The object.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '404':
+          $ref: '#/components/responses/404'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/{cluster_uuid}/objects/{object_uid}/logs':
+    get:
+      tags:
+        - Kubernetes
+      summary: 'Get logs'
+      description: 'Get the latest log lines of a pod, or of the newest pods of a workload. What looks like a secret is hidden, but not every secret can be recognised.'
+      operationId: get-kubernetes-object-logs
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: object_uid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: container
+          in: query
+          description: 'The main container when it is left out.'
+          schema:
+            type: string
+        -
+          name: lines
+          in: query
+          description: 'Lines for each pod.'
+          schema:
+            type: integer
+            default: 100
+            maximum: 10000
+            minimum: 1
+        -
+          name: previous
+          in: query
+          description: 'The container before its last restart.'
+          schema:
+            type: boolean
+            default: false
+        -
+          name: show_timestamps
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: 'The lines.'
+          content:
+            application/json:
+              schema:
+                properties:
+                  logs: { type: string }
+                  errors: { description: 'Why the lines of a pod are missing.', type: object }
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          description: 'Not allowed in this namespace.'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/{cluster_uuid}/objects/{object_uid}/actions/{action}':
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Act on object'
+      description: 'Restart, scale, pause, resume, label or delete a workload, evict a pod, or cordon, uncordon or drain a server. Scale and label need the write permission, delete the delete permission, and the others the deploy permission. Coolify must be allowed to write in the namespace.'
+      operationId: act-on-kubernetes-object
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: object_uid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: action
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - restart
+              - scale
+              - pause
+              - resume
+              - evict
+              - label
+              - delete
+              - cordon
+              - uncordon
+              - drain
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                replicas:
+                  description: 'For scale.'
+                  type: integer
+                  maximum: 1000
+                  minimum: 0
+                key:
+                  description: 'For label.'
+                  type: string
+                value:
+                  description: 'For label. Null removes it.'
+                  type: [string, 'null']
+                orphan:
+                  description: 'For delete. Keeps the pods of a workload.'
+                  type: boolean
+              type: object
+      responses:
+        '200':
+          description: 'It was done.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '202':
+          description: 'It goes on. Read the operation for how it ends.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          description: 'Not allowed for the token, the user or the team, or in this namespace.'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: 'The cluster refused it, or it already goes on.'
+        '422':
+          $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}':
+    get:
+      tags:
+        - Kubernetes
+      summary: 'Get operation'
+      description: 'Get what was done with an object and how it ended.'
+      operationId: get-kubernetes-operation
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: object_uid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: operation_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'The operation.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '404':
+          $ref: '#/components/responses/404'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}/cancel':
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Cancel operation'
+      description: 'Stop an operation that goes on, such as a drain. What it did until then stays.'
+      operationId: cancel-kubernetes-operation
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: object_uid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: operation_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'The operation.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          description: 'Not allowed.'
+        '404':
+          $ref: '#/components/responses/404'
+      security:
+        -
+          bearerAuth: []
   /notifications/email:
     get:
       tags:
@@ -26657,6 +27014,9 @@ tags:
   -
     name: 'Integration Tokens'
     description: 'Integration Tokens'
+  -
+    name: Kubernetes
+    description: Kubernetes
   -
     name: Notifications
     description: Notifications

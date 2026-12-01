@@ -25,6 +25,7 @@ use App\Mcp\Tools\GetDestination;
 use App\Mcp\Tools\GetEnvironment;
 use App\Mcp\Tools\GetEnvValues;
 use App\Mcp\Tools\GetInfrastructureOverview;
+use App\Mcp\Tools\GetKubernetesObject;
 use App\Mcp\Tools\GetLogs;
 use App\Mcp\Tools\GetProject;
 use App\Mcp\Tools\GetServer;
@@ -47,6 +48,7 @@ use App\Mcp\Tools\ListEnvKeys;
 use App\Mcp\Tools\ListGithubApps;
 use App\Mcp\Tools\ListGithubBranches;
 use App\Mcp\Tools\ListGithubRepositories;
+use App\Mcp\Tools\ListKubernetesObjects;
 use App\Mcp\Tools\ListProjects;
 use App\Mcp\Tools\ListResources;
 use App\Mcp\Tools\ListResourceTags;
@@ -73,6 +75,7 @@ use App\Mcp\Tools\ManageEnv;
 use App\Mcp\Tools\ManageGitSource;
 use App\Mcp\Tools\ManageImageScanning;
 use App\Mcp\Tools\ManageIntegrationTokens;
+use App\Mcp\Tools\ManageKubernetes;
 use App\Mcp\Tools\ManageNotifications;
 use App\Mcp\Tools\ManagePreview;
 use App\Mcp\Tools\ManagePrivateKey;
@@ -205,6 +208,9 @@ MD;
         ManageBackup::class,
         ManageStorage::class,
         ManageTags::class,
+        ListKubernetesObjects::class,
+        GetKubernetesObject::class,
+        ManageKubernetes::class,
         ManageDns::class,
         ManageSecretManager::class,
         ManageServer::class,
@@ -232,6 +238,9 @@ MD;
      * @var array<int, class-string<Tool>>
      */
     public const TEAM_LEVEL_TOOLS = [
+        ListKubernetesObjects::class,
+        GetKubernetesObject::class,
+        ManageKubernetes::class,
         GetCurrentTeam::class,
         ListTeamMembers::class,
         ListServers::class,

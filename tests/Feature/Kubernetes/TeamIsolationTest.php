@@ -16,6 +16,9 @@ use App\Models\InstanceSettings;
 use App\Models\KubernetesCluster;
 use App\Models\Team;
 use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\ErrorCode;
+use App\Services\Kubernetes\KubernetesException;
+use App\Services\Kubernetes\KubernetesGateway;
 use App\Services\Kubernetes\TerminalTarget;
 use App\Services\TerminalSessionService;
 use App\Support\KubernetesSearchItems;
@@ -111,6 +114,32 @@ it('opens a terminal only where the team was given it', function () {
     Livewire::test(ObjectTerminal::class, $page)->assertForbidden();
     Livewire::test(ObjectFiles::class, $page)->assertForbidden();
     Livewire::test(ObjectLogs::class, $page)->call('getLogs')->assertReturned('')->assertSet('logsUnavailableMessage', 'Your team was not given this in this namespace.');
+});
+
+it('finds only a running container of exactly the pod that was shown', function () {
+    $user = ($this->signInTo)($this->cluster->team);
+    $find = fn (string $identifier) => TerminalTarget::find($user, $this->cluster->team_id, $this->cluster->uuid, $identifier);
+    $reason = function (Closure $try): ?ErrorCode {
+        try {
+            $try();
+        } catch (KubernetesException $exception) {
+            return $exception->reason;
+        }
+
+        return null;
+    };
+    $target = $find(TerminalTarget::identifier($this->pod, 'main'));
+    expect($target->pod->uid)->toBe($this->pod->uid)
+        ->and($reason(fn () => $find(TerminalTarget::identifier($this->web, 'main'))))->toBe(ErrorCode::NotFound)
+        ->and($reason(fn () => $find("{$this->pod->uid}:main;id")))->toBe(ErrorCode::NotFound);
+
+    // A pod with the same name came after it.
+    $live = ['metadata' => ['uid' => 'other'], 'status' => ['containerStatuses' => [['name' => 'main', 'state' => ['running' => []]]]]];
+    $this->mock(KubernetesGateway::class)->shouldReceive('read')->andReturn($live);
+    expect($reason(fn () => $target->requireRunning()))->toBe(ErrorCode::Conflict);
+
+    InstanceSettings::get()->update(['is_kubernetes_enabled' => false]);
+    expect($reason(fn () => $find(TerminalTarget::identifier($this->pod, 'main'))))->toBe(ErrorCode::NotFound);
 });
 
 it('gives a member of one project no page of a cluster', function () {
