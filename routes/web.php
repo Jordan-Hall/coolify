@@ -55,6 +55,7 @@ use App\Livewire\KubernetesCluster\ObjectLogs as KubernetesClusterObjectLogs;
 use App\Livewire\KubernetesCluster\ObjectShow as KubernetesClusterObject;
 use App\Livewire\KubernetesCluster\ObjectTerminal as KubernetesClusterObjectTerminal;
 use App\Livewire\KubernetesCluster\Pods as KubernetesClusterPods;
+use App\Livewire\KubernetesCluster\ReleaseEdit as KubernetesClusterReleaseEdit;
 use App\Livewire\KubernetesCluster\Show as KubernetesClusterShow;
 use App\Livewire\Node\Activity as NodeActivity;
 use App\Livewire\Node\InternalDns as NodeInternalDns;
@@ -609,6 +610,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/kubernetes/{cluster_uuid}/pods', KubernetesClusterPods::class)->name('kubernetes-cluster.pods');
         Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}', KubernetesClusterObject::class)->name('kubernetes-cluster.object');
         Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/edit', KubernetesClusterObjectEdit::class)->name('kubernetes-cluster.edit');
+        Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/values', KubernetesClusterReleaseEdit::class)->name('kubernetes-cluster.values');
         Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/terminal', KubernetesClusterObjectTerminal::class)->name('kubernetes-cluster.terminal')->middleware('can.access.terminal');
         Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/files', KubernetesClusterObjectFiles::class)->name('kubernetes-cluster.files')->middleware('can.access.terminal');
         Route::get('/kubernetes/files/{token}', KubernetesFileDownloadController::class)->name('kubernetes-cluster.files.download')->middleware('can.access.terminal');

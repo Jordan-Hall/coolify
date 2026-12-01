@@ -17,6 +17,9 @@ use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\Data\Receipt;
 use App\Services\Kubernetes\Data\Snapshot;
 use App\Services\Kubernetes\Data\Usage;
+use App\Services\Kubernetes\Helm\Release;
+use App\Services\Kubernetes\Helm\ReleaseRef;
+use App\Services\Kubernetes\Helm\UpgradedRelease;
 
 /**
  * Everything that Coolify does with a cluster. It executes: who may do it is decided before.
@@ -59,6 +62,21 @@ interface KubernetesGateway
      * every value that is still "(hidden)". An object that changed since then is a conflict.
      */
     public function replace(KubernetesCluster $cluster, ObjectRef $object, string $uid, string $resourceVersion, Manifest $manifest, bool $dry = false): Edited;
+
+    /** A release of Helm as it is now, or as it was in one of its revisions. */
+    public function release(KubernetesCluster $cluster, ReleaseRef $release, ?int $revision = null): Release;
+
+    /**
+     * Gives a release new values.
+     *
+     * @param  int  $revision  As the person saw it. A release that moved on is refused.
+     * @param  ?string  $chart  The package of the same chart, when the release does not hold all of it.
+     * @param  bool  $wide  Also what is not in the namespace of the release.
+     */
+    public function upgradeRelease(KubernetesCluster $cluster, ReleaseRef $release, int $revision, string $values, ?string $chart = null, bool $force = false, bool $wide = false, bool $dry = false): UpgradedRelease;
+
+    /** Goes back to a revision. @return int The new revision. */
+    public function rollbackRelease(KubernetesCluster $cluster, ReleaseRef $release, int $revision, int $to, bool $force = false, bool $wide = false): int;
 
     /**
      * What apply would do. The cluster checks every manifest.

@@ -13,7 +13,11 @@
     </header>
     <div class="application-settings-form flex flex-col gap-6">
         @if ($target)
-            <x-callout :type="$target->route->isTemporary() ? 'warning' : 'info'" :title="$target->object->kind.' '.$target->object->name">{{ $target->note() }}</x-callout>
+            <x-callout :type="$target->route->isTemporary() ? 'warning' : 'info'" :title="$target->object->kind.' '.$target->object->name">{{ $target->note() }}
+                @if ($target->route === App\Services\Kubernetes\Edit\EditRoute::Helm && $cluster->team_id === currentTeam()->id)
+                    <div class="mt-3"><a class="button" href="{{ route('kubernetes-cluster.values', ['cluster_uuid' => $cluster->uuid, 'object_uid' => $object->uid]) }}" {{ wireNavigate() }}>Edit values</a></div>
+                @endif
+            </x-callout>
         @endif
         @if ($problem)
             <x-callout type="warning" title="This cannot be done">{{ $problem }}</x-callout>

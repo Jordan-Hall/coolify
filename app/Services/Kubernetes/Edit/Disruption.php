@@ -17,12 +17,12 @@ final readonly class Disruption
      */
     private function __construct(public array $warnings, public string $summary) {}
 
-    public static function of(KubernetesCluster $cluster, EditTarget $target, Manifest $before, Manifest $after): self
+    public static function of(KubernetesCluster $cluster, ?string $namespace, Manifest $before, Manifest $after, ?string $operator = null): self
     {
         $path = PodTemplate::path($after);
         if ($path === null) {
-            return $target->route === EditRoute::Operator
-                ? new self(["{$target->controller()} decides what it restarts for this change. Coolify cannot know it before."], '')
+            return $operator !== null
+                ? new self(["$operator decides what it restarts for this change. Coolify cannot know it before."], '')
                 : new self([], 'This does not restart a pod.');
         }
         $kind = $after->object->kind;
@@ -75,7 +75,7 @@ final readonly class Disruption
             if ($missing === 0 && ! self::fits($cluster, $spec)) {
                 $warnings[] = 'No server has enough spare capacity for one more pod, so the new one may wait.';
             }
-            self::locked($cluster, $target->object, $spec) && $warnings[] = 'It uses a volume that only one server at a time can use, so the new pod may wait for the old one.';
+            self::locked($cluster, $namespace, $spec) && $warnings[] = 'It uses a volume that only one server at a time can use, so the new pod may wait for the old one.';
         } elseif ($kind === 'StatefulSet') {
             min($was, $will) < 2 && $warnings[] = 'A StatefulSet stops a pod before it starts the new one, and it has only one.';
         } else {
@@ -145,11 +145,11 @@ final readonly class Disruption
         });
     }
 
-    private static function locked(KubernetesCluster $cluster, KubernetesObject $object, ?stdClass $spec): bool
+    private static function locked(KubernetesCluster $cluster, ?string $namespace, ?stdClass $spec): bool
     {
         $claims = array_filter(array_map(fn (stdClass $volume): ?string => $volume->persistentVolumeClaim->claimName ?? null, $spec->volumes ?? []));
 
-        return $claims !== [] && $cluster->objects()->where(['api_version' => 'v1', 'kind' => 'PersistentVolumeClaim', 'namespace' => $object->namespace])->whereIn('name', $claims)->get()
+        return $claims !== [] && $cluster->objects()->where(['api_version' => 'v1', 'kind' => 'PersistentVolumeClaim', 'namespace' => $namespace])->whereIn('name', $claims)->get()
             ->contains(fn (KubernetesObject $claim): bool => ! in_array('ReadWriteMany', $claim->status['access'] ?? [], true));
     }
 }

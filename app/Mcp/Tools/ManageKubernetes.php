@@ -50,6 +50,12 @@ class ManageKubernetes extends RestActionTool
             'revisions' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/revisions', 'ability' => 'write', 'description' => 'what Coolify edited of the object'],
             'review_undo' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo/review', 'ability' => 'write', 'description' => 'what an undo would do'],
             'undo' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo', 'ability' => 'write', 'confirm' => true, 'description' => 'take back an edit. data: the consent of the review'],
+            'release' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/release', 'ability' => 'write', 'description' => 'the Helm release of the object, with its values and revision'],
+            'review_release' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/release/review', 'ability' => 'write', 'description' => 'what new values would do. data: values (YAML, they replace all), revision, and chart when the release needs it'],
+            'upgrade_release' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/release', 'ability' => 'write', 'confirm' => true, 'description' => 'data: as for review_release, and the consent of the review. Show a person the warnings first. It goes on in the background'],
+            'release_revisions' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/release/revisions', 'ability' => 'write', 'description' => 'what Coolify changed of the release'],
+            'review_release_undo' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/release/revisions/{revision_uuid}/undo/review', 'ability' => 'write', 'description' => 'what an undo of an upgrade would do'],
+            'undo_release' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/release/revisions/{revision_uuid}/undo', 'ability' => 'write', 'confirm' => true, 'description' => 'take back an upgrade. data: the consent of the review'],
             'operation' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}', 'ability' => 'read', 'description' => 'how an action goes on or ended'],
             'cancel' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}/cancel', 'ability' => 'deploy', 'description' => 'stop a drain that goes on. What it did until then stays'],
         ];
@@ -60,13 +66,13 @@ class ManageKubernetes extends RestActionTool
         return [
             'cluster_uuid' => 'Cluster UUID.',
             'object_uid' => 'The uid of the object.',
-            'revision_uuid' => 'The uuid of an edit (review_undo, undo).',
+            'revision_uuid' => 'The uuid of an edit (review_undo, undo, review_release_undo, undo_release).',
             'operation_uuid' => 'The uuid of the answer to an action (operation, cancel).',
         ];
     }
 
     protected function dataDescription(): string
     {
-        return 'replicas (scale), key and value (label), orphan (delete), manifest and version (review_edit, edit), consent (edit, undo).';
+        return 'replicas (scale), key and value (label), orphan (delete), manifest and version (review_edit, edit), consent (edit, undo, upgrade_release, undo_release), values, revision and chart {url, username, password or package in base64} (review_release, upgrade_release).';
     }
 }

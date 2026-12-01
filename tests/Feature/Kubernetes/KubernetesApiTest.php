@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Kubernetes\ReconcileKubernetesInventory;
+use App\Jobs\Kubernetes\ChangeKubernetesReleaseJob;
 use App\Jobs\Kubernetes\DrainKubernetesNodeJob;
 use App\Mcp\Tools\Control;
 use App\Mcp\Tools\GetKubernetesObject;
@@ -16,8 +17,11 @@ use App\Models\KubernetesRevision;
 use App\Models\Team;
 use App\Services\Kubernetes\Data\Credential;
 use App\Services\Kubernetes\Data\ObjectRef;
+use App\Services\Kubernetes\Helm\Release;
+use App\Services\Kubernetes\Helm\ReleaseObject;
 use App\Services\Kubernetes\KubernetesGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\Kubernetes\AccessWorld;
@@ -399,4 +403,98 @@ it('lets agents edit and undo, with a confirmation', function () {
     expect(($this->live)($this->web)['spec']['replicas'])->toBe(1);
     agent($this, ['read', 'read:sensitive', 'deploy'])(ManageKubernetes::class, $input + ['action' => 'manifest'])->assertHasErrors();
     agent($this, ['root'], Team::factory()->create())(ManageKubernetes::class, $input + ['action' => 'manifest'])->assertHasErrors()->assertDontSee('replicas');
+});
+
+/** Makes the Deployment web a part of a Helm release. */
+function inRelease(object $test, bool $complete = true): void
+{
+    $test->fake->change(new ObjectRef('apps/v1', 'Deployment', 'web', 'shop'), fn (array $live): array => array_replace_recursive($live, ['metadata' => ['labels' => ['app.kubernetes.io/managed-by' => 'Helm'], 'annotations' => ['meta.helm.sh/release-name' => 'web', 'meta.helm.sh/release-namespace' => 'shop']]]));
+    ReconcileKubernetesInventory::run($test->cluster);
+    $test->gateway->chart = fn (stdClass $values): array => [ReleaseObject::of(json_decode(json_encode(['api_version' => 'apps/v1', 'kind' => 'Deployment', 'name' => 'web', 'namespace' => 'shop', 'outside' => false, 'hook' => false,
+        'manifest' => ['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'metadata' => ['name' => 'web', 'namespace' => 'shop'], 'spec' => ['replicas' => $values->replicas ?? 1]]])))];
+    $values = (object) ['password' => 'hunter2'];
+    $test->gateway->releases['shop/web'] = [new Release(1, 'deployed', 'web', '1.2.3', $complete, $values, (object) ['replicas' => 1], null, ($test->gateway->chart)($values), true, [])];
+    $test->review = fn (array $more = []) => ($test->as)(['write', 'read:sensitive'])->postJson(($test->url)($test->web, '/release/review'), $more + ['values' => "password: hunter2\nreplicas: 3", 'revision' => 1]);
+    $test->work = fn () => Queue::pushed(ChangeKubernetesReleaseJob::class)->last()->handle($test->gateway);
+}
+
+it('reads, reviews, upgrades and takes back a Helm release', function () {
+    Queue::fake();
+    inRelease($this);
+    $url = ($this->url)($this->web, '/release');
+    $all = ['write', 'read:sensitive'];
+    ($this->as)($all)->getJson($url)->assertOk()->assertJson(['name' => 'web', 'namespace' => 'shop', 'revision' => 1, 'chart' => 'web', 'version' => '1.2.3', 'needs_chart' => false, 'values' => ['password' => 'hunter2'], 'defaults' => ['replicas' => 1]]);
+    $review = ($this->review)()->assertOk()->json();
+    expect($review['changes'][0])->toBe(['object' => 'Values', 'does' => 'values', 'changes' => [['path' => 'values.replicas', 'lines' => ['+ replicas: 3']]]])
+        ->and($review['changes'][1]['object'])->toBe('Deployment web');
+    $body = ['values' => "password: hunter2\nreplicas: 3", 'revision' => 1];
+    $begun = ($this->as)($all)->postJson($url, $body + ['consent' => $review['consent']])->assertStatus(202)->json();
+    expect($begun)->toMatchArray(['action' => 'upgrade', 'status' => 'running']);
+    ($this->work)();
+    ($this->as)(['read'])->getJson(($this->url)($this->web, "/operations/{$begun['uuid']}"))->assertOk()->assertJson(['status' => 'finished']);
+    ($this->as)($all)->postJson($url, $body)->assertConflict();
+    $edit = ($this->as)($all)->getJson("$url/revisions")->assertOk()->assertJsonCount(1)->assertJsonPath('0.can_undo', true)->json('0.uuid');
+    $review = ($this->as)($all)->postJson("$url/revisions/$edit/undo/review")->assertOk()->json();
+    ($this->as)($all)->postJson("$url/revisions/$edit/undo", ['consent' => $review['consent']])->assertStatus(202)->assertJson(['action' => 'rollback']);
+    ($this->work)();
+    expect(array_last($this->gateway->releases['shop/web'])->values)->toEqual((object) ['password' => 'hunter2']);
+    ($this->as)($all)->postJson("$url/revisions/none/undo")->assertNotFound();
+});
+
+it('shows the values of a Helm release only to who may see them', function () {
+    inRelease($this);
+    $url = ($this->url)($this->web, '/release');
+    ($this->as)(['write'])->getJson($url)->assertForbidden();
+    ($this->as)(['read', 'read:sensitive'])->getJson($url)->assertForbidden();
+    $seen = ($this->as)(['write'])->postJson("$url/review", ['values' => 'password: new', 'revision' => 1])->assertOk();
+    expect($seen->json('changes.0.changes'))->toBe([['path' => 'values.password']])->and($seen->content())->not->toContain('hunter2');
+});
+
+it('refuses new values that it cannot read', function (array $body) {
+    inRelease($this);
+    ($this->as)(['write'])->postJson(($this->url)($this->web, '/release/review'), $body)->assertUnprocessable();
+})->with([[[]], [['values' => ['a' => 1], 'revision' => 1]], [['values' => 'a: 1', 'revision' => '1']], [['values' => 'a: 1', 'revision' => 1, 'chart' => ['package' => 'no']]], [['values' => 'a: 1', 'revision' => 1, 'chart' => ['package' => base64_encode('no')]]], [['values' => 'a: 1', 'revision' => 1, 'chart' => []]], [['values' => 'a: 1', 'revision' => 1, 'chart' => ['url' => 'http://1.1.1.1']]]]);
+
+it('takes the package of a chart from the request or a repository', function () {
+    Queue::fake();
+    inRelease($this, complete: false);
+    ($this->review)()->assertUnprocessable();
+    ($this->review)(['chart' => ['package' => base64_encode("\x1f\x8bone")]])->assertOk();
+    Http::fake(['https://1.1.1.1/index.yaml' => Http::response("entries:\n  web:\n  - version: 1.2.3\n    urls: [web.tgz]\n"), 'https://1.1.1.1/web.tgz' => Http::response("\x1f\x8btwo")]);
+    ($this->as)(['write'])->postJson(($this->url)($this->web, '/release'), ['values' => 'replicas: 2', 'revision' => 1, 'chart' => ['url' => 'https://1.1.1.1'], 'consent' => ($this->review)(['values' => 'replicas: 2', 'chart' => ['package' => base64_encode("\x1f\x8bone")]])->json('consent')])->assertStatus(202);
+    ($this->work)();
+    expect(array_last($this->gateway->sent)[3])->toBe("\x1f\x8btwo");
+});
+
+it('opens a Helm release to no other team, not even a guest', function () {
+    Queue::fake();
+    inRelease($this);
+    $guest = ($this->guest)(['logs', 'write', 'terminal']);
+    foreach ([[$guest, 403], [Team::factory()->create(), 404]] as [$team, $status]) {
+        foreach ([['getJson', ''], ['postJson', '/review'], ['postJson', ''], ['getJson', '/revisions'], ['postJson', '/revisions/x/undo/review'], ['postJson', '/revisions/x/undo']] as [$method, $path]) {
+            expect(($this->as)(['root'], $team)->$method(($this->url)($this->web, "/release$path"))->status())->toBe($status);
+        }
+    }
+    Queue::assertNotPushed(ChangeKubernetesReleaseJob::class);
+});
+
+it('lets agents change a Helm release, with a confirmation', function () {
+    Queue::fake();
+    inRelease($this);
+    $call = agent($this, ['write', 'read:sensitive']);
+    $at = ['cluster_uuid' => $this->cluster->uuid, 'object_uid' => $this->web['metadata']['uid']];
+    $act = fn (string $action, array $data = [], array $more = []) => $call(ManageKubernetes::class, ['action' => $action, 'data' => $data] + $more + $at);
+    $act('release')->assertSee('1.2.3');
+    $values = ['values' => "password: hunter2\nreplicas: 3", 'revision' => 1];
+    $act('review_release', $values)->assertSee('values.replicas');
+    $values['consent'] = ($this->review)()->json('consent');
+    $act('upgrade_release', $values);
+    Queue::assertNotPushed(ChangeKubernetesReleaseJob::class);
+    $act('upgrade_release', $values, ['confirm' => true])->assertSee('upgrade');
+    ($this->work)();
+    $act('release_revisions')->assertSee('can_undo');
+    $edit = KubernetesRevision::query()->sole()->uuid;
+    $act('review_release_undo', [], ['revision_uuid' => $edit])->assertSee('consent');
+    $consent = ($this->as)(['write'])->postJson(($this->url)($this->web, "/release/revisions/$edit/undo/review"))->json('consent');
+    $act('undo_release', ['consent' => $consent], ['revision_uuid' => $edit, 'confirm' => true])->assertSee('rollback');
 });

@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api\Concerns;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesObject;
 use App\Models\KubernetesOperation;
+use App\Models\KubernetesRevision;
 use App\Services\Kubernetes\Access\Ability;
 use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -77,5 +79,26 @@ trait HandlesKubernetesObjects
             'created_at' => $operation->created_at,
             'finished_at' => $operation->finished_at,
         ];
+    }
+
+    private function text(Request $request, string $name, bool $required = true): string
+    {
+        $value = $request->json($name) ?? ($required ? null : '');
+
+        return is_string($value) ? $value : throw new KubernetesException(ErrorCode::Invalid, "$name is a text.");
+    }
+
+    /** @param Builder<KubernetesRevision> $edits */
+    private function listed(Builder $edits): JsonResponse
+    {
+        return response()->json($edits->with('operation')->latest('id')->limit(KubernetesRevision::KEPT)->get()->map(fn (KubernetesRevision $revision): array => [
+            'uuid' => $revision->uuid, 'paths' => $revision->paths, 'action' => $revision->operation->action, 'status' => $revision->operation->status,
+            'can_undo' => $revision->canUndo(), 'undone_at' => $revision->undone_at, 'created_at' => $revision->created_at,
+        ])->all());
+    }
+
+    private function seesValues(Request $request): bool
+    {
+        return $request->attributes->get('can_read_sensitive', false) === true;
     }
 }

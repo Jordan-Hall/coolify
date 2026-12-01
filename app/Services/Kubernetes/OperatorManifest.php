@@ -37,6 +37,10 @@ final class OperatorManifest
                 $rule([''], ['pods/exec'], ['create', 'get']),
                 $rule([''], ['pods/ephemeralcontainers'], ['update', 'patch']),
             ],
+            // Helm keeps a release in Secrets, and what a chart makes may be one.
+            'helm' => [
+                $rule([''], ['secrets'], ['get', 'list', 'watch', ...self::WRITE]),
+            ],
             'servers' => [
                 $rule([''], ['nodes'], ['patch', 'update']),
                 $rule([''], ['pods/eviction'], ['create']),
@@ -83,6 +87,7 @@ final class OperatorManifest
                 ['verb' => 'create', 'resource' => 'pods', 'subresource' => 'exec', 'namespace' => $namespace],
                 ['verb' => 'patch', 'resource' => 'pods', 'subresource' => 'ephemeralcontainers', 'namespace' => $namespace],
             ],
+            'helm' => array_map(fn (string $verb): array => ['verb' => $verb, 'resource' => 'secrets', 'namespace' => $namespace], ['get', 'list', 'create', 'update', 'delete']),
             'servers' => [
                 ['verb' => 'patch', 'resource' => 'nodes'],
                 ['verb' => 'create', 'resource' => 'pods', 'subresource' => 'eviction'],

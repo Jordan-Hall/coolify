@@ -27,6 +27,15 @@ final readonly class Change
         return $changes;
     }
 
+    /** @return list<self> Of the values of a chart. */
+    public static function ofValues(stdClass $before, stdClass $after): array
+    {
+        $changes = [];
+        self::compare(['values'], $before, $after, $changes);
+
+        return $changes;
+    }
+
     /** Are two values the same, whatever the order of the keys? */
     public static function same(mixed $one, mixed $other): bool
     {

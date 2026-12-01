@@ -74,7 +74,7 @@ final class EditObject
         if ($forbidden !== [] || ($this->isGuest() && $reaches !== [])) {
             throw new KubernetesException(ErrorCode::Forbidden, implode(' ', [...$forbidden, ...($this->isGuest() ? $reaches : [])]).($forbidden === [] ? ' Only the team of the cluster can allow this.' : ''));
         }
-        $disruption = Disruption::of($object->cluster, $this->target, $edited->before, $edited->after);
+        $disruption = Disruption::of($object->cluster, $object->namespace, $edited->before, $edited->after, $this->target->route === EditRoute::Operator ? $this->target->controller() : null);
         $changes = Change::between($edited->before, $edited->after);
         $temporary = $this->target->route->isTemporary() ? [$this->target->note()] : [];
 

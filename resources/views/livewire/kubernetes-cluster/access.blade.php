@@ -31,6 +31,7 @@
                                     <x-status-badge :status="$label.($allowed ? ' allowed' : ' off')" :type="$allowed ? 'success' : 'neutral'" />
                                     <x-forms.button type="button" wire:click="set({{ Js::from($name) }}, '{{ $ability }}', {{ $allowed ? 'false' : 'true' }})">{{ $allowed ? 'Turn off' : 'Allow' }}</x-forms.button>
                                 @endforeach
+                                <x-forms.button type="button" wire:click="checkHelm({{ Js::from($name) }})">Check Helm</x-forms.button>
                             @endif
                         </div>
                         @foreach ($row?->grants ?? [] as $grant)

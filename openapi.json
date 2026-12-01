@@ -24554,6 +24554,480 @@
                 ]
             }
         },
+        "\/kubernetes\/{cluster_uuid}\/objects\/{object_uid}\/release": {
+            "get": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "Get Helm release",
+                "description": "Get the Helm release that an object belongs to, with its values. It needs the write and the read:sensitive permission.",
+                "operationId": "get-kubernetes-release",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "object_uid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The release and its values.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Not allowed for the token, the user or the team, or in this namespace."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "409": {
+                        "description": "The release changed, Helm or the cluster refused it, or the warnings were not agreed to."
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "Change values of a Helm release",
+                "description": "Upgrade a Helm release with new values. With warnings it needs the consent of the review that shows them. It goes on in the background, as an operation of the object.",
+                "operationId": "upgrade-kubernetes-release",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "object_uid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application\/json": {
+                            "schema": {
+                                "properties": {
+                                    "values": {
+                                        "description": "The values as YAML or JSON. They replace all that were given before.",
+                                        "type": "string"
+                                    },
+                                    "revision": {
+                                        "description": "The revision that was read. An edit of another one is refused.",
+                                        "type": "integer"
+                                    },
+                                    "consent": {
+                                        "description": "The consent of the review, when it has warnings.",
+                                        "type": "string"
+                                    },
+                                    "chart": {
+                                        "description": "The package of the same chart, when the cluster does not hold all of it.",
+                                        "properties": {
+                                            "package": {
+                                                "description": "The .tgz in base64. Without it, Coolify takes the package from the url.",
+                                                "type": "string"
+                                            },
+                                            "url": {
+                                                "description": "https:\/\/\u2026 of a repository or oci:\/\/\u2026 of a registry.",
+                                                "type": "string"
+                                            },
+                                            "username": {
+                                                "type": "string"
+                                            },
+                                            "password": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "type": "object"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "It began.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Not allowed for the token, the user or the team, or in this namespace."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "409": {
+                        "description": "The release changed, Helm or the cluster refused it, or the warnings were not agreed to."
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "\/kubernetes\/{cluster_uuid}\/objects\/{object_uid}\/release\/review": {
+            "post": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "Review values of a Helm release",
+                "description": "Ask Helm and the cluster what new values would do. Nothing changes. Values are shown only with the read:sensitive permission.",
+                "operationId": "review-kubernetes-release",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "object_uid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application\/json": {
+                            "schema": {
+                                "properties": {
+                                    "values": {
+                                        "description": "The values as YAML or JSON. They replace all that were given before.",
+                                        "type": "string"
+                                    },
+                                    "revision": {
+                                        "description": "The revision that was read. An edit of another one is refused.",
+                                        "type": "integer"
+                                    },
+                                    "chart": {
+                                        "description": "The package of the same chart, when the cluster does not hold all of it.",
+                                        "properties": {
+                                            "package": {
+                                                "description": "The .tgz in base64. Without it, Coolify takes the package from the url.",
+                                                "type": "string"
+                                            },
+                                            "url": {
+                                                "description": "https:\/\/\u2026 of a repository or oci:\/\/\u2026 of a registry.",
+                                                "type": "string"
+                                            },
+                                            "username": {
+                                                "type": "string"
+                                            },
+                                            "password": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "type": "object"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changes, the warnings and the consent.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Not allowed for the token, the user or the team, or in this namespace."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "409": {
+                        "description": "The release changed, Helm or the cluster refused it, or the warnings were not agreed to."
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "\/kubernetes\/{cluster_uuid}\/objects\/{object_uid}\/release\/revisions": {
+            "get": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "List edits of a Helm release",
+                "description": "List what Coolify changed of a Helm release.",
+                "operationId": "list-kubernetes-release-revisions",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "object_uid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The edits.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Not allowed for the token, the user or the team, or in this namespace."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "409": {
+                        "description": "The release changed, Helm or the cluster refused it, or the warnings were not agreed to."
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "\/kubernetes\/{cluster_uuid}\/objects\/{object_uid}\/release\/revisions\/{revision_uuid}\/undo\/review": {
+            "post": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "Review undo of a Helm release",
+                "description": "Show what it would do to take back an upgrade. Nothing changes.",
+                "operationId": "review-kubernetes-release-undo",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "object_uid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "revision_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The changes, the warnings and the consent.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Not allowed for the token, the user or the team, or in this namespace."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "409": {
+                        "description": "The release changed, Helm or the cluster refused it, or the warnings were not agreed to."
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "\/kubernetes\/{cluster_uuid}\/objects\/{object_uid}\/release\/revisions\/{revision_uuid}\/undo": {
+            "post": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "Undo upgrade of a Helm release",
+                "description": "Take back an upgrade, when nothing changed the release since. It goes on in the background.",
+                "operationId": "undo-kubernetes-release",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "object_uid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "revision_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application\/json": {
+                            "schema": {
+                                "properties": {
+                                    "consent": {
+                                        "description": "The consent of the review, when it has warnings.",
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "It began.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Not allowed for the token, the user or the team, or in this namespace."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "409": {
+                        "description": "The release changed, Helm or the cluster refused it, or the warnings were not agreed to."
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
         "\/notifications\/email": {
             "get": {
                 "tags": [

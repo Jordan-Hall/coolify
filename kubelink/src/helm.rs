@@ -142,6 +142,8 @@ pub struct Release {
 pub struct Upgraded {
     pub revision: u64,
     pub status: String,
+    /// As Helm reads them.
+    pub values: Value,
     pub objects: Vec<Object>,
 }
 
@@ -751,6 +753,7 @@ impl Helm {
         Ok(Upgraded {
             revision: done["version"].as_u64().unwrap_or(0),
             status: text(&done, "/info/status"),
+            values: object_or_empty(&done["config"]),
             objects: objects(session, namespace, &done).await?,
         })
     }

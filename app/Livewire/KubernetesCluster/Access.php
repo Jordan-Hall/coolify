@@ -46,6 +46,15 @@ class Access extends Component
         $this->dispatch('success', 'Access saved.');
     }
 
+    public function checkHelm(string $namespace): void
+    {
+        $this->existing($namespace);
+        $this->manifest = null;
+        if ($this->loginMay('helm', $namespace)) {
+            $this->dispatch('success', "Coolify can change Helm releases in $namespace.");
+        }
+    }
+
     public function checkServers(): void
     {
         $this->manifest = null;

@@ -7,6 +7,7 @@ use App\Services\Kubernetes\Data\Container;
 use App\Services\Kubernetes\Data\Credential;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\ErrorCode;
+use App\Services\Kubernetes\Helm\ReleaseRef;
 use App\Services\Kubernetes\KubelinkClient;
 use App\Services\Kubernetes\KubelinkRuntime;
 use App\Services\Kubernetes\KubernetesException;
@@ -147,3 +148,27 @@ it('tells where the name of a server may lead', function (string $server, bool $
     'an IPv6 address' => ['https://[fd00::1]:6443', true, [], []],
     'a name that the operator allows' => ['https://K8s.example.com.', true, ['k8s.example.com'], []],
 ]);
+
+it('reads, upgrades and rolls back a release', function () {
+    $object = ['api_version' => 'v1', 'kind' => 'ConfigMap', 'name' => 'web', 'namespace' => 'shop', 'outside' => false, 'hook' => false, 'manifest' => ['apiVersion' => 'v1', 'kind' => 'ConfigMap', 'metadata' => ['name' => 'web', 'namespace' => 'shop'], 'data' => (object) []]];
+    Http::fake([
+        '*/helm/release' => fn () => Http::response(['revision' => 2, 'status' => 'deployed', 'chart' => ['name' => 'web', 'version' => '1.2.3', 'complete' => false], 'values' => ['a' => (object) []], 'defaults' => (object) [], 'schema' => null, 'objects' => [$object], 'server_side' => true, 'history' => [['revision' => 2, 'status' => 'deployed']]]),
+        '*/helm/upgrade' => fn () => Http::response(['revision' => 3, 'status' => 'deployed', 'values' => ['a' => 1], 'objects' => [$object]]),
+        '*/helm/rollback' => fn () => Http::response(['revision' => 4, 'status' => 'deployed']),
+    ]);
+    $ref = new ReleaseRef('shop', 'web');
+    $release = $this->client->release($this->cluster, $ref, 2);
+    expect([$release->revision, $release->chart, $release->version, $release->isComplete, $release->serverSide, $release->history])->toBe([2, 'web', '1.2.3', false, true, [['revision' => 2, 'status' => 'deployed']]])
+        ->and($release->values)->toEqual((object) ['a' => (object) []])
+        ->and($this->client->upgradeRelease($this->cluster, $ref, 2, 'a: 1', "\x1f\x8b", force: true, dry: true)->values)->toEqual((object) ['a' => 1])
+        ->and($this->client->rollbackRelease($this->cluster, $ref, 3, 2, wide: true))->toBe(4);
+    $at = ['namespace' => 'shop', 'name' => 'web'];
+    foreach (['release' => ['revision' => 2], 'upgrade' => ['revision' => 2, 'values' => 'a: 1', 'chart' => 'H4s=', 'force' => true, 'wide' => false, 'dry' => true], 'rollback' => ['revision' => 3, 'to' => 2, 'force' => false, 'wide' => true]] as $name => $body) {
+        Http::assertSent(fn (Request $request) => $request->url() === "http://kubelink.test/v1/clusters/abc/helm/$name" && $request->method() === 'POST' && $request->data() === $at + $body);
+    }
+});
+
+it('keeps why Helm refused', function (string $call, array $arguments) {
+    Http::fake(['*' => fn () => kubelinkError('conflict', 'The release changed.', status: 409)]);
+    expect(fn () => $this->client->$call($this->cluster, new ReleaseRef('shop', 'web'), ...$arguments))->toThrow(fn (KubernetesException $exception) => expect([$exception->reason, $exception->getMessage()])->toBe([ErrorCode::Conflict, 'The release changed.']));
+})->with(['read' => ['release', []], 'upgrade' => ['upgradeRelease', [1, '']], 'rollback' => ['rollbackRelease', [2, 1]]]);

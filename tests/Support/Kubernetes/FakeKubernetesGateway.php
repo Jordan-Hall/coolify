@@ -24,11 +24,16 @@ use App\Services\Kubernetes\Data\Snapshot;
 use App\Services\Kubernetes\Data\SyncState;
 use App\Services\Kubernetes\Data\Usage;
 use App\Services\Kubernetes\ErrorCode;
+use App\Services\Kubernetes\Helm\Release;
+use App\Services\Kubernetes\Helm\ReleaseRef;
+use App\Services\Kubernetes\Helm\UpgradedRelease;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
+use Symfony\Component\Yaml\Yaml;
 
 class FakeKubernetesGateway implements KubernetesGateway
 {
@@ -133,6 +138,68 @@ class FakeKubernetesGateway implements KubernetesGateway
         $live = $this->cluster($cluster)->get($object);
 
         return $contents ? $live : $this->withoutContents($live);
+    }
+
+    /** @var array<string, list<Release>> The revisions of releases, by namespace/name. */
+    public array $releases = [];
+
+    /** What an upgrade gives: a closure from the values to the objects. */
+    public ?Closure $chart = null;
+
+    public ?KubernetesException $refuseRelease = null;
+
+    public function release(KubernetesCluster $cluster, ReleaseRef $release, ?int $revision = null): Release
+    {
+        $this->cluster($cluster);
+        $all = $this->releases["$release->namespace/$release->name"] ?? [];
+        $found = $revision === null ? array_last($all) : array_find($all, fn (Release $one): bool => $one->revision === $revision);
+
+        return $found ?? throw new KubernetesException(ErrorCode::NotFound, 'There is no such release.');
+    }
+
+    public function upgradeRelease(KubernetesCluster $cluster, ReleaseRef $release, int $revision, string $values, ?string $chart = null, bool $force = false, bool $wide = false, bool $dry = false): UpgradedRelease
+    {
+        $now = $this->unchangedRelease($cluster, $release, $revision);
+        if (! $now->isComplete && $chart === null) {
+            throw new KubernetesException(ErrorCode::Invalid, 'The release does not hold all of its chart.');
+        }
+        $given = Yaml::parse($values, Yaml::PARSE_OBJECT_FOR_MAP) ?? new \stdClass;
+        $objects = ($this->chart)($given);
+        if (! $dry) {
+            $this->changeRelease($release, $now, $given, $objects);
+            $this->sent[] = ['upgradeRelease', "$release->namespace/$release->name", $values, $chart, $force, $wide];
+        }
+
+        return new UpgradedRelease($revision + 1, $dry ? 'pending-upgrade' : 'deployed', $given, $objects);
+    }
+
+    public function rollbackRelease(KubernetesCluster $cluster, ReleaseRef $release, int $revision, int $to, bool $force = false, bool $wide = false): int
+    {
+        $now = $this->unchangedRelease($cluster, $release, $revision);
+        $old = $this->release($cluster, $release, $to);
+        $this->sent[] = ['rollbackRelease', "$release->namespace/$release->name", $to, $force, $wide];
+
+        return $this->changeRelease($release, $now, $old->values, $old->objects);
+    }
+
+    private function unchangedRelease(KubernetesCluster $cluster, ReleaseRef $release, int $revision): Release
+    {
+        $now = $this->release($cluster, $release);
+        if ($now->revision !== $revision) {
+            throw new KubernetesException(ErrorCode::Conflict, 'The release changed since it was shown.');
+        }
+
+        return $now;
+    }
+
+    private function changeRelease(ReleaseRef $release, Release $now, \stdClass $values, array $objects): int
+    {
+        if ($this->refuseRelease !== null) {
+            throw $this->refuseRelease;
+        }
+        $this->releases["$release->namespace/$release->name"][] = new Release($now->revision + 1, 'deployed', $now->chart, $now->version, $now->isComplete, $values, $now->defaults, $now->schema, $objects, $now->serverSide, $now->history);
+
+        return $now->revision + 1;
     }
 
     /** Why the cluster takes no edit, though its check said yes. */

@@ -12,7 +12,6 @@ use App\Services\Kubernetes\Data\Manifest;
 use App\Services\Kubernetes\Edit\Change;
 use App\Services\Kubernetes\Edit\EditTarget;
 use App\Services\Kubernetes\Edit\Review;
-use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -136,10 +135,7 @@ class KubernetesEditController extends Controller
     )]
     public function revisions(Request $request, string $cluster_uuid, string $object_uid): JsonResponse
     {
-        return $this->edit($request, $cluster_uuid, $object_uid, fn (EditObject $editor): JsonResponse => response()->json($this->of($editor)->with('operation')->latest('id')->limit(KubernetesRevision::KEPT)->get()->map(fn (KubernetesRevision $revision): array => [
-            'uuid' => $revision->uuid, 'paths' => $revision->paths, 'action' => $revision->operation->action, 'status' => $revision->operation->status,
-            'can_undo' => $revision->canUndo(), 'undone_at' => $revision->undone_at, 'created_at' => $revision->created_at,
-        ])->all()));
+        return $this->edit($request, $cluster_uuid, $object_uid, fn (EditObject $editor): JsonResponse => $this->listed($this->of($editor)));
     }
 
     #[OA\Post(
@@ -218,13 +214,6 @@ class KubernetesEditController extends Controller
         $text = $this->text($request, 'manifest');
 
         return [str_starts_with(ltrim($text), '{') && json_validate($text) ? Manifest::fromJson($text) : Manifest::fromYaml($text), $this->text($request, 'version')];
-    }
-
-    private function text(Request $request, string $name, bool $required = true): string
-    {
-        $value = $request->json($name) ?? ($required ? null : '');
-
-        return is_string($value) ? $value : throw new KubernetesException(ErrorCode::Invalid, "$name is a text.");
     }
 
     /** @return Builder<KubernetesRevision> */

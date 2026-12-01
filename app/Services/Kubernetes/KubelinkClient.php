@@ -18,6 +18,9 @@ use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\Data\Receipt;
 use App\Services\Kubernetes\Data\Snapshot;
 use App\Services\Kubernetes\Data\Usage;
+use App\Services\Kubernetes\Helm\Release;
+use App\Services\Kubernetes\Helm\ReleaseRef;
+use App\Services\Kubernetes\Helm\UpgradedRelease;
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -40,6 +43,9 @@ class KubelinkClient implements KubernetesGateway
 
     /** kubelink ends a followed log after one hour. */
     private const FOLLOW_TIMEOUT = 3700;
+
+    /** kubelink stops helm before that. */
+    private const HELM_TIMEOUT = 690;
 
     public function probe(Credential $credential): Discovery
     {
@@ -105,6 +111,23 @@ class KubelinkClient implements KubernetesGateway
         return Edited::fromJson($this->connected($cluster, 'POST', $dry ? '/replace/dry-run' : '/replace', [
             'target' => $object->toArray(), 'uid' => $uid, 'resource_version' => $resourceVersion, 'manifest' => $manifest->object,
         ], self::TIMEOUT)->body());
+    }
+
+    public function release(KubernetesCluster $cluster, ReleaseRef $release, ?int $revision = null): Release
+    {
+        return Release::fromJson($this->connected($cluster, 'POST', '/helm/release', $release->toArray() + ['revision' => $revision], self::APPLY_TIMEOUT)->body());
+    }
+
+    public function upgradeRelease(KubernetesCluster $cluster, ReleaseRef $release, int $revision, string $values, ?string $chart = null, bool $force = false, bool $wide = false, bool $dry = false): UpgradedRelease
+    {
+        return UpgradedRelease::fromJson($this->connected($cluster, 'POST', '/helm/upgrade', $release->toArray() + [
+            'revision' => $revision, 'values' => $values, 'chart' => $chart === null ? null : base64_encode($chart), 'force' => $force, 'wide' => $wide, 'dry' => $dry,
+        ], self::HELM_TIMEOUT)->body());
+    }
+
+    public function rollbackRelease(KubernetesCluster $cluster, ReleaseRef $release, int $revision, int $to, bool $force = false, bool $wide = false): int
+    {
+        return $this->cluster($cluster, 'POST', '/helm/rollback', $release->toArray() + ['revision' => $revision, 'to' => $to, 'force' => $force, 'wide' => $wide], self::HELM_TIMEOUT)['revision'];
     }
 
     public function dryRun(KubernetesCluster $cluster, array $manifests, bool $force = false): array
