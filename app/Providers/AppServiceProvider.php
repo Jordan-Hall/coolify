@@ -11,6 +11,8 @@ use App\Models\PersonalAccessToken;
 use App\Models\Server;
 use App\Rules\SafeExternalUrl;
 use App\Services\Access\AccessResolver;
+use App\Services\Kubernetes\KubelinkClient;
+use App\Services\Kubernetes\KubernetesGateway;
 use App\Support\AtomicFilesystem;
 use App\Support\RetryHttpConnectionFailures;
 use Illuminate\Database\Eloquent\Model;
@@ -36,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(AccessResolver::class);
+        $this->app->bind(KubernetesGateway::class, KubelinkClient::class);
         $this->app->bind(StripeClient::class, fn () => new StripeClient(config('subscription.stripe_api_key')));
 
         // Requests must never read a partly written cache file. See AtomicFilesystem.

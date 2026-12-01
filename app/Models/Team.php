@@ -124,6 +124,9 @@ class Team extends Model implements SendsDiscord, SendsEmail, SendsPushover, Sen
     {
         RevokeUserTeamTokens::forTeam($this->id);
 
+        // One by one, so that kubelink stops to watch them.
+        KubernetesCluster::query()->where('team_id', $this->id)->get()->each->delete();
+
         foreach ($this->privateKeys()->get() as $key) {
             $key->delete();
         }

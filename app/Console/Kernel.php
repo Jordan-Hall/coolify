@@ -15,6 +15,7 @@ use App\Jobs\CleanupUnusedSshKeys;
 use App\Jobs\DeleteExpiredNodeVolumeCopiesJob;
 use App\Jobs\DistributeFluxTrustBundleJob;
 use App\Jobs\InspectNodeClusterNetworksJob;
+use App\Jobs\Kubernetes\RefreshKubernetesClusterJob;
 use App\Jobs\NotifyNodeHealthJob;
 use App\Jobs\ProcessNodeBuildQueueJob;
 use App\Jobs\PullChangelog;
@@ -30,6 +31,7 @@ use App\Jobs\ScheduledJobManager;
 use App\Jobs\ServerManagerJob;
 use App\Jobs\UpdateCoolifyJob;
 use App\Models\InstanceSettings;
+use App\Models\KubernetesCluster;
 use App\Services\ScheduledJobDeliveryService;
 use Cron\CronExpression;
 use Illuminate\Console\Scheduling\Schedule;
@@ -84,6 +86,11 @@ class Kernel extends ConsoleKernel
             ->everyMinute()
             ->onOneServer()
             ->when(fn () => nodesInUse());
+        $this->scheduleInstance->call(fn () => KubernetesCluster::query()->each(fn (KubernetesCluster $cluster) => RefreshKubernetesClusterJob::dispatch($cluster)))
+            ->name('kubernetes:refresh-clusters')
+            ->everyMinute()
+            ->onOneServer()
+            ->when(fn () => kubernetesEnabled());
         $this->scheduleInstance->job(new NotifyNodeHealthJob)
             ->everyMinute()
             ->onOneServer()

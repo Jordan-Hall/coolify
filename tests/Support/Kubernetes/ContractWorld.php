@@ -1,0 +1,96 @@
+<?php
+
+namespace Tests\Support\Kubernetes;
+
+use App\Models\KubernetesCluster;
+use App\Services\Kubernetes\Data\Credential;
+use App\Services\Kubernetes\Kubeconfig;
+use App\Services\Kubernetes\KubelinkClient;
+use App\Services\Kubernetes\KubernetesGateway;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+/** A cluster for the contract suite: the fake one, or a real one that KUBERNETES_CONTRACT_KUBECONFIG names. */
+class ContractWorld
+{
+    public const NAMESPACE_PREFIX = 'coolify-contract-';
+
+    public string $namespace;
+
+    public KubernetesCluster $cluster;
+
+    private function __construct(public KubernetesGateway $gateway, public Credential $credential, private ?FakeCluster $fake)
+    {
+        $this->namespace = self::NAMESPACE_PREFIX.Str::lower(Str::random(8));
+        $this->cluster = new KubernetesCluster(['uuid' => $this->namespace]);
+        $this->cluster->setCredential($credential);
+    }
+
+    public static function open(string $kind, TestCase $test): self
+    {
+        if ($kind === 'fake') {
+            $gateway = new FakeKubernetesGateway;
+            $fake = $gateway->add();
+
+            return new self($gateway, new Credential($fake->endpoint, token: $fake->token), $fake);
+        }
+        $file = getenv('KUBERNETES_CONTRACT_KUBECONFIG') ?: $test->markTestSkipped('scripts/kubernetes-e2e/contract.sh runs this with a real cluster.');
+        config(['constants.kubelink.url' => getenv('KUBERNETES_CONTRACT_KUBELINK'), 'app.key' => getenv('KUBERNETES_CONTRACT_KEY')]);
+
+        return new self(new KubelinkClient, Kubeconfig::credential(file_get_contents($file)), null);
+    }
+
+    public function isFake(): bool
+    {
+        return $this->fake !== null;
+    }
+
+    /** Writes something as another program than Coolify. */
+    public function outside(array $manifest, string $manager = 'someone'): void
+    {
+        $this->fake
+            ? $this->fake->put($manifest, $manager)
+            : $this->kubectl(['apply', '--server-side', '--force-conflicts', "--field-manager=$manager", '-f', '-'], json_encode($manifest));
+    }
+
+    /** A running pod that writes the lines. */
+    public function pod(string $name, array $lines): void
+    {
+        if ($this->fake) {
+            $this->fake->pod($this->namespace, $name, $lines);
+
+            return;
+        }
+        $script = implode('; ', array_map(fn (string $line): string => 'echo '.escapeshellarg($line), $lines)).'; exec sleep 3600';
+        $this->outside(['apiVersion' => 'v1', 'kind' => 'Pod', 'metadata' => ['name' => $name, 'namespace' => $this->namespace], 'spec' => [
+            'terminationGracePeriodSeconds' => 0,
+            'containers' => [['name' => 'main', 'image' => 'busybox', 'command' => ['sh', '-c', $script]]],
+        ]]);
+        $this->kubectl(['wait', '--for=condition=Ready', "pod/$name", '-n', $this->namespace, '--timeout=180s']);
+    }
+
+    public function close(): void
+    {
+        if (! $this->fake) {
+            $this->gateway->disconnect($this->cluster);
+            $this->kubectl(['delete', 'namespace', $this->namespace, '--ignore-not-found', '--wait=false']);
+        }
+    }
+
+    /** Waits for something that the cluster does in its own time. */
+    public function eventually(callable $check): mixed
+    {
+        $end = microtime(true) + ($this->fake ? 0 : 60);
+        while (! ($result = $check()) && microtime(true) < $end) {
+            usleep(200_000);
+        }
+
+        return $result;
+    }
+
+    private function kubectl(array $command, string $input = ''): void
+    {
+        Process::timeout(240)->input($input)->env(['KUBECONFIG' => getenv('KUBERNETES_CONTRACT_KUBECONFIG')])->run(['kubectl', ...$command])->throw();
+    }
+}

@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Services\Kubernetes;
+
+use App\Models\KubernetesCluster;
+use App\Services\Kubernetes\Data\Applied;
+use App\Services\Kubernetes\Data\Container;
+use App\Services\Kubernetes\Data\Credential;
+use App\Services\Kubernetes\Data\Discovery;
+use App\Services\Kubernetes\Data\Health;
+use App\Services\Kubernetes\Data\LogLine;
+use App\Services\Kubernetes\Data\LogPage;
+use App\Services\Kubernetes\Data\ObjectRef;
+use App\Services\Kubernetes\Data\Receipt;
+use App\Services\Kubernetes\Data\Snapshot;
+use App\Services\Kubernetes\Data\Usage;
+
+/**
+ * Everything that Coolify does with a cluster. It executes: who may do it is decided before.
+ *
+ * Every function throws a KubernetesException when the cluster, its credential or the request does not allow it.
+ */
+interface KubernetesGateway
+{
+    /** Looks at a cluster that is not saved. Nothing stays. */
+    public function probe(Credential $credential): Discovery;
+
+    /** Starts to watch a cluster, or watches it with another credential. */
+    public function connect(KubernetesCluster $cluster): void;
+
+    public function disconnect(KubernetesCluster $cluster): void;
+
+    public function health(KubernetesCluster $cluster): Health;
+
+    public function discover(KubernetesCluster $cluster): Discovery;
+
+    /** The changes since a place of an earlier snapshot, or everything. */
+    public function snapshot(KubernetesCluster $cluster, string $epoch = '', int $cursor = 0, ?int $limit = null): Snapshot;
+
+    /**
+     * What the credential may do, in the order of the checks.
+     *
+     * @param  list<array{verb: string, group?: string, resource: string, subresource?: string, namespace?: string, name?: string}>  $checks
+     * @return list<bool>
+     */
+    public function access(KubernetesCluster $cluster, array $checks): array;
+
+    /** One object as it is now. The values of a Secret or ConfigMap come only when they are asked for. */
+    public function read(KubernetesCluster $cluster, ObjectRef $object, bool $contents = false): array;
+
+    /**
+     * What apply would do. The cluster checks every manifest.
+     *
+     * @param  list<array>  $manifests
+     * @return list<Applied>
+     */
+    public function dryRun(KubernetesCluster $cluster, array $manifests, bool $force = false): array;
+
+    /**
+     * Applies the manifests in order and stops at the first failure.
+     *
+     * @param  list<array>  $manifests
+     * @return list<Applied>
+     */
+    public function apply(KubernetesCluster $cluster, array $manifests, bool $force = false): array;
+
+    /** Does something with the object that the person saw: the uid must still be the same. */
+    public function act(KubernetesCluster $cluster, ObjectRef $object, string $uid, Action $action, ?string $resourceVersion = null): Receipt;
+
+    public function usage(KubernetesCluster $cluster): Usage;
+
+    public function logs(KubernetesCluster $cluster, Container $container, ?int $tail = null, ?string $after = null, bool $previous = false): LogPage;
+
+    /** @return iterable<LogLine> New lines as they come, until the container or the time for it ends. */
+    public function follow(KubernetesCluster $cluster, Container $container, ?int $tail = null, ?string $after = null): iterable;
+
+    /**
+     * A one-time permission for a terminal, which the terminal server opens.
+     *
+     * @param  list<string>  $command
+     */
+    public function openExec(KubernetesCluster $cluster, Container $container, array $command): string;
+}
