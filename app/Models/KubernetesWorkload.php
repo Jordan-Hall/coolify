@@ -220,6 +220,16 @@ class KubernetesWorkload extends BaseModel
         return $this->hasMany(ScheduledTask::class)->orderBy('name');
     }
 
+    public function backups(): MorphMany
+    {
+        return $this->morphMany(KubernetesBackup::class, 'backupable')->orderBy('id');
+    }
+
+    public function external_secrets(): MorphMany
+    {
+        return $this->morphMany(KubernetesExternalSecret::class, 'resourceable')->orderBy('id');
+    }
+
     public function type(): string
     {
         return 'kubernetes-application';

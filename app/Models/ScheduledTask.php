@@ -49,6 +49,9 @@ class ScheduledTask extends BaseModel
         'service_id',
         'node_workload_id',
         'kubernetes_workload_id',
+        'kubernetes_database_id',
+        'kubernetes_stack_id',
+        'execution_mode',
     ];
 
     /**

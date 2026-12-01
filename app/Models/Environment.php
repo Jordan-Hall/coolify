@@ -122,6 +122,11 @@ class Environment extends BaseModel
         return $this->hasMany(KubernetesStack::class)->whereNull('deleting_at');
     }
 
+    public function kubernetesDatabases(): HasMany
+    {
+        return $this->hasMany(KubernetesDatabase::class)->whereNull('deleting_at');
+    }
+
     public function postgresqls()
     {
         return $this->hasMany(StandalonePostgresql::class);

@@ -2,14 +2,21 @@
 
 namespace App\Livewire\Project\Resource;
 
+use App\Actions\Kubernetes\CreateDatabase;
+use App\Actions\Kubernetes\CreateStack;
 use App\Actions\Node\CreateClusterDatabaseWorkload;
 use App\Actions\Node\CreateClusterStack;
 use App\Enums\NodeDatabaseType;
 use App\Livewire\Project\New\DockerImage;
+use App\Models\KubernetesDatabase;
+use App\Models\KubernetesNamespace;
+use App\Models\KubernetesStack;
 use App\Models\NodeStack;
 use App\Models\NodeWorkload;
 use App\Models\Service;
 use App\Rules\DockerImageFormat;
+use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\Database\DatabaseEngine;
 use App\Services\NodeStack\NodeStackCompose;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Validator;
@@ -77,13 +84,13 @@ class Create extends Component
             return;
         }
         if ($type->startsWith('one-click-service-') && kubernetesEnabled() && request()->filled('kubernetes')) {
-            $this->authorize('create', [\App\Models\KubernetesStack::class, $environment]);
+            $this->authorize('create', [KubernetesStack::class, $environment]);
             $target = request()->query('kubernetes').'/'.request()->query('namespace');
-            $namespace = app(\App\Services\Kubernetes\Access\KubernetesAccess::class)->destinations(auth()->user(), $project->team_id)
-                ->first(fn (\App\Models\KubernetesNamespace $ns): bool => "{$ns->cluster->uuid}/{$ns->name}" === $target);
+            $namespace = app(KubernetesAccess::class)->destinations(auth()->user(), $project->team_id)
+                ->first(fn (KubernetesNamespace $ns): bool => "{$ns->cluster->uuid}/{$ns->name}" === $target);
             abort_if($namespace === null, 404);
             try {
-                $stack = \App\Actions\Kubernetes\CreateStack::fromTemplate(auth()->user(), $environment, $namespace->cluster, $namespace->name, $type->after('one-click-service-')->value());
+                $stack = CreateStack::fromTemplate(auth()->user(), $environment, $namespace->cluster, $namespace->name, $type->after('one-click-service-')->value());
             } catch (\Throwable $exception) {
                 $this->clusterErrorTitle = 'The stack could not be created';
                 $this->clusterError = $exception->getMessage();
@@ -95,6 +102,30 @@ class Create extends Component
                 'project_uuid' => $project->uuid,
                 'environment_uuid' => $environment->uuid,
                 'stack_uuid' => $stack->uuid,
+            ]);
+        }
+        $k8sDatabaseEngine = DatabaseEngine::tryFrom($type->value());
+        if ($k8sDatabaseEngine !== null && kubernetesEnabled() && request()->filled('kubernetes')) {
+            $this->authorize('create', [KubernetesDatabase::class, $environment]);
+            $target = request()->query('kubernetes').'/'.request()->query('namespace');
+            $namespace = app(KubernetesAccess::class)->destinations(auth()->user(), $project->team_id)
+                ->first(fn (KubernetesNamespace $ns): bool => "{$ns->cluster->uuid}/{$ns->name}" === $target);
+            abort_if($namespace === null, 404);
+            try {
+                $db = CreateDatabase::run(auth()->user(), $environment, $namespace->cluster, $namespace->name, $k8sDatabaseEngine->value, [
+                    'image' => $database_image ?: null,
+                ]);
+            } catch (\Throwable $exception) {
+                $this->clusterErrorTitle = 'The database could not be created';
+                $this->clusterError = $exception->getMessage();
+
+                return;
+            }
+
+            return redirect()->route('project.kubernetes-database.show', [
+                'project_uuid' => $project->uuid,
+                'environment_uuid' => $environment->uuid,
+                'database_uuid' => $db->uuid,
             ]);
         }
         $clusterGitPages = ['public' => 'cluster-git-repository', 'private-gh-app' => 'cluster-private-gh-app', 'private-deploy-key' => 'cluster-private-deploy-key', 'dockerfile' => 'cluster-dockerfile'];

@@ -11,6 +11,8 @@ use App\Models\KubernetesWorkload;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\Access\AccessResolver;
+use App\Services\Kubernetes\ErrorCode;
+use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\OwnerResolver;
 use App\Services\Kubernetes\Ownership;
 use Illuminate\Database\Eloquent\Builder;
@@ -164,6 +166,32 @@ final class KubernetesAccess
             || KubernetesWorkload::withoutGlobalScopes()
                 ->where(['team_id' => $teamId, 'kubernetes_cluster_id' => $namespace->kubernetes_cluster_id, 'namespace' => $namespace->name, 'namespace_uid' => $namespace->uid])
                 ->get()->contains(fn (KubernetesWorkload $workload): bool => $user->canAccess(AccessLevel::Write, $workload));
+    }
+
+    /** Verifies the team and user may access or deploy into the given namespace, returning its model. */
+    public function requireNamespace(User $user, KubernetesCluster $cluster, string $namespace, Ability $ability = Ability::Deploy): KubernetesNamespace
+    {
+        if (! kubernetesEnabled()) {
+            throw new KubernetesException(ErrorCode::Refused, 'Kubernetes support is disabled.');
+        }
+        $teamId = $cluster->team_id;
+        if ($ability === Ability::View || $ability === Ability::Logs) {
+            $ns = $cluster->namespaces()->current()->where('name', $namespace)->first();
+            if ($ns === null) {
+                throw new KubernetesException(ErrorCode::NotFound, "Namespace {$namespace} not found.");
+            }
+
+            return $ns;
+        }
+        $allowed = $this->deployable($teamId, $cluster, $namespace);
+        if ($allowed === null) {
+            throw new KubernetesException(ErrorCode::Refused, "Resources of this team may not run in the namespace {$namespace}.");
+        }
+        if (! $this->mayPlace($user, $teamId, $allowed)) {
+            throw new KubernetesException(ErrorCode::Forbidden, "You do not have write access in namespace {$namespace}.");
+        }
+
+        return $allowed;
     }
 
     /** Namespaces where nobody writes or opens a terminal through Coolify, also not an owner. */

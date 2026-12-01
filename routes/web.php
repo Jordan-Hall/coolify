@@ -91,6 +91,7 @@ use App\Livewire\Project\EnvironmentCanvas;
 use App\Livewire\Project\EnvironmentEdit;
 use App\Livewire\Project\Index as ProjectIndex;
 use App\Livewire\Project\KubernetesApplication\Show as KubernetesApplicationShow;
+use App\Livewire\Project\KubernetesDatabase\Show as KubernetesDatabaseShow;
 use App\Livewire\Project\KubernetesStack\Show as KubernetesStackShow;
 use App\Livewire\Project\ProjectCanvas;
 use App\Livewire\Project\ProjectsCanvas;
@@ -503,6 +504,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/environment-variables', KubernetesStackShow::class)->name('environment-variables');
             Route::get('/tags', KubernetesStackShow::class)->name('tags');
             Route::get('/danger', KubernetesStackShow::class)->name('danger');
+        });
+        Route::prefix('kubernetes-database/{database_uuid}')->name('project.kubernetes-database.')->group(function () {
+            Route::get('/', KubernetesDatabaseShow::class)->name('show');
+            Route::get('/backups', KubernetesDatabaseShow::class)->name('backups');
+            Route::get('/imports', KubernetesDatabaseShow::class)->name('imports');
+            Route::get('/scheduled-tasks', KubernetesDatabaseShow::class)->name('scheduled-tasks');
+            Route::get('/danger', KubernetesDatabaseShow::class)->name('danger');
         });
         Route::prefix('cluster-application/{workload_uuid}')->group(function () {
             Route::get('/', ClusterApplicationShow::class)->name('project.cluster-application.show');
