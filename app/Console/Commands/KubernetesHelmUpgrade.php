@@ -7,6 +7,7 @@ use App\Support\Kubernetes\Upgrade;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -56,6 +57,7 @@ class KubernetesHelmUpgrade extends Command
     private function upgrade(Upgrade $upgrade, string $version): ?string
     {
         $deployed = $this->prepareRelease();
+        rescue(fn () => Cache::forget(KubernetesMigrate::ERROR), report: false);
         $migrations = DB::table('migrations')->count();
         $result = $this->helm($upgrade, [
             'upgrade', $this->release(), config('constants.kubernetes.chart_path'), ...$this->namespace(), '--reset-then-reuse-values',
@@ -64,7 +66,9 @@ class KubernetesHelmUpgrade extends Command
         if ($result->successful()) {
             return null;
         }
-        $error = 'The upgrade failed: '.trim($result->errorOutput());
+        // Helm only knows that the Job failed.
+        $reason = rescue(fn () => Cache::get(KubernetesMigrate::ERROR), report: false);
+        $error = 'The upgrade failed: '.($reason ? 'The migration failed: '.str($reason)->squish()->limit(600) : trim($result->errorOutput()));
         if (! $this->schemaIs($migrations)) {
             // The old version cannot use the new schema, so going back needs the backup too.
             return "{$error} The database is already changed, so the previous version was not started. "

@@ -1,8 +1,10 @@
 <?php
 
+use App\Console\Commands\KubernetesMigrate;
 use App\Models\User;
 use App\Support\Kubernetes\SchemaState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -189,7 +191,7 @@ it('keeps the cache when the migration fails', function () {
     fakeUpgradeProcesses('migrate');
     Cache::put('lock', 'held');
 
-    $this->artisan('kubernetes:migrate')->assertExitCode(1);
+    $this->artisan('kubernetes:migrate')->assertExitCode(65);
     expect(Cache::get('lock'))->toBe('held');
 });
 
@@ -197,7 +199,7 @@ it('refuses to migrate a newer database', function () {
     addUnknownMigration();
     $order = fakeUpgradeProcesses();
 
-    $this->artisan('kubernetes:migrate')->expectsOutputToContain('newer version')->assertExitCode(1);
+    $this->artisan('kubernetes:migrate')->expectsOutputToContain('newer version')->assertExitCode(65);
 
     expect($order->getArrayCopy())->toBe([]);
 });
@@ -206,13 +208,53 @@ it('fails when migration or seeding fails', function (string $failing, array $ex
     removeMigrationRow();
     $order = fakeUpgradeProcesses($failing);
 
-    $this->artisan('kubernetes:migrate')->assertExitCode(1);
+    // 65 tells the Job that another try cannot help.
+    $this->artisan('kubernetes:migrate')->assertExitCode(65);
 
-    expect($order->getArrayCopy())->toBe($expected);
+    expect($order->getArrayCopy())->toBe($expected)
+        ->and(Cache::get(KubernetesMigrate::ERROR))->toBe('broken');
 })->with([
-    ['migrate', ['pg_dump', 'migrate --force']],
-    ['db:seed', ['pg_dump', 'migrate --force', 'db:seed --class=ProductionSeeder --force']],
+    ['migrate', ['pg_dump', 'migrate --force', 'migrate --force']],
+    ['db:seed', ['pg_dump', 'migrate --force', 'db:seed --class=ProductionSeeder --force', 'db:seed --class=ProductionSeeder --force']],
 ]);
+
+it('goes on when the second try of a step succeeds', function () {
+    $tries = 0;
+    Process::fake(function ($process) use (&$tries) {
+        return in_array('migrate', $process->command, true) && ++$tries === 1
+            ? Process::result(errorOutput: 'connection lost', exitCode: 1) : Process::result();
+    });
+
+    $this->artisan('kubernetes:migrate')->assertExitCode(0);
+
+    expect($tries)->toBe(2);
+    Sleep::assertSleptTimes(1);
+});
+
+it('lets the Job try again when the database went away', function () {
+    Process::fake(function () {
+        DB::shouldReceive('select')->andThrow(new RuntimeException('no connection'));
+
+        return Process::result(errorOutput: 'no connection', exitCode: 1);
+    });
+
+    $this->artisan('kubernetes:migrate')->assertExitCode(1);
+});
+
+it('keeps the backup from before the first try of a Job', function () {
+    removeMigrationRow();
+    config(['constants.kubernetes.migration_run' => 'run-a']);
+    $order = fakeUpgradeProcesses('migrate');
+    foreach (range(1, 7) as $try) {
+        $this->artisan('kubernetes:migrate')->assertExitCode(65);
+    }
+    expect(array_count_values($order->getArrayCopy())['pg_dump'])->toBe(1);
+
+    config(['constants.kubernetes.migration_run' => 'run-b']);
+    $this->artisan('kubernetes:migrate')->assertExitCode(65);
+    $files = Storage::disk('backups')->files('coolify/before-upgrade');
+    expect($files)->toHaveCount(2)->and(implode(' ', $files))->toContain('-run-a.dump')->toContain('-run-b.dump');
+});
 
 it('keeps a pod waiting until seeding is complete', function () {
     DB::table('kubernetes_releases')->delete();

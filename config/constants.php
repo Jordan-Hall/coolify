@@ -87,6 +87,8 @@ return [
         'chart_path' => base_path('kubernetes/chart/coolify'),
         'helm' => 'helm',
         'api_url' => 'https://kubernetes.default.svc',
+        // The migration Job. Its tries share one backup.
+        'migration_run' => env('KUBERNETES_MIGRATION_RUN', ''),
         'token_file' => '/var/run/secrets/kubernetes.io/serviceaccount/token',
         'ca_file' => '/var/run/secrets/kubernetes.io/serviceaccount/ca.crt',
         'upgrade_job_file' => '/etc/coolify/upgrade/job.json',

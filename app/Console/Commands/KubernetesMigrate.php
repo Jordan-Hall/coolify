@@ -6,8 +6,10 @@ use App\Support\Kubernetes\CoreDatabase;
 use App\Support\Kubernetes\SchemaState;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Throwable;
 
 /**
@@ -21,6 +23,12 @@ class KubernetesMigrate extends Command
 
     private const BACKUPS_TO_KEEP = 5;
 
+    /** Cache key of the reason why the last migration failed. */
+    public const ERROR = 'kubernetes:migration-error';
+
+    /** Tells the Job that another try cannot help. */
+    private const PERMANENT = 65;
+
     protected $signature = 'kubernetes:migrate';
 
     protected $description = 'Back up, migrate and seed the Coolify database';
@@ -31,14 +39,15 @@ class KubernetesMigrate extends Command
         if ($state->unknown !== []) {
             $this->error('The database belongs to a newer version: '.implode(', ', $state->unknown));
 
-            return self::FAILURE;
+            return self::PERMANENT;
         }
         if (! $state->empty && $state->missing !== [] && ! $this->backup()) {
             return self::FAILURE;
         }
 
         if (! $this->artisan('migrate', '--force') || ! $this->artisan('db:seed', '--class=ProductionSeeder', '--force')) {
-            return self::FAILURE;
+            // Without the database, a later try can succeed.
+            return rescue(fn () => DB::select('select 1'), report: false) ? self::PERMANENT : self::FAILURE;
         }
         if (SchemaState::rootUserMissing()) {
             $this->error('The root user was not created. Correct the root user values and upgrade the release.');
@@ -65,7 +74,13 @@ class KubernetesMigrate extends Command
     {
         $disk = Storage::disk('backups');
         $disk->makeDirectory(self::DIRECTORY);
-        $name = self::DIRECTORY.'/'.now()->utc()->format('Ymd-His').'-'.config('constants.coolify.version').'.dump';
+        $run = config('constants.kubernetes.migration_run');
+        $suffix = $run ? "-{$run}.dump" : '.dump';
+        // A failed try can change the database, so only the backup from before the first try counts.
+        if ($run && collect($disk->files(self::DIRECTORY))->contains(fn (string $file) => str_ends_with($file, $suffix))) {
+            return true;
+        }
+        $name = self::DIRECTORY.'/'.now()->utc()->format('Ymd-His').'-'.config('constants.coolify.version').$suffix;
         try {
             (new CoreDatabase)->dump($disk->path($name));
         } catch (Throwable $exception) {
@@ -81,12 +96,27 @@ class KubernetesMigrate extends Command
         return true;
     }
 
-    /** Each step runs in its own process, so it sees the schema that the step before it made. */
+    /**
+     * Each step runs in its own process, so it sees the schema that the step before it made. The database may
+     * restart in the same upgrade, so a step has a second try.
+     */
     private function artisan(string ...$arguments): bool
     {
-        return Process::forever()->path(base_path())->run(
-            [PHP_BINARY, 'artisan', ...$arguments],
-            fn (string $type, string $output) => $this->output->write($output),
-        )->successful();
+        foreach ([10, 0] as $wait) {
+            $result = Process::forever()->path(base_path())->run(
+                [PHP_BINARY, 'artisan', ...$arguments],
+                fn (string $type, string $output) => $this->output->write($output),
+            );
+            if ($result->successful()) {
+                return true;
+            }
+            if ($wait) {
+                Sleep::for($wait)->seconds();
+            }
+        }
+        $error = trim($result->errorOutput()) ?: trim($result->output());
+        rescue(fn () => Cache::put(self::ERROR, $error, now()->addDay()), report: false);
+
+        return false;
     }
 }

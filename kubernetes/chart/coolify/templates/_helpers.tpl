@@ -96,6 +96,10 @@ envFrom:
 {{- end }}
 env:
   - {name: COOLIFY_POD_ROLE, value: {{ .role }}}
+{{- if eq .role "migration" }}
+  - name: KUBERNETES_MIGRATION_RUN
+    valueFrom: {fieldRef: {fieldPath: "metadata.labels['batch.kubernetes.io/controller-uid']"}}
+{{- end }}
 {{- if .root.Values.rootUser.existingSecret }}
   - {name: ROOT_USER_REQUIRED, value: "true"}
 {{- if eq .role "migration" }}

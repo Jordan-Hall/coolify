@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Server\UpdateCoolify;
+use App\Console\Commands\KubernetesMigrate;
 use App\Exceptions\UpgradeAlreadyRunningException;
 use App\Jobs\UpdateCoolifyJob;
 use App\Livewire\Settings\Updates;
@@ -13,6 +14,7 @@ use App\Services\AutoUpdateNotifier;
 use App\Services\CoolifyUpgradeStatus;
 use App\Support\Kubernetes\Upgrade;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Process;
@@ -426,4 +428,16 @@ it('keeps the upgrade button on a Docker host', function () {
         ->assertSeeHtml('@click="confirmed"')
         ->assertSee('/data/coolify/source/upgrade')
         ->assertDontSee('helm upgrade');
+});
+
+it('tells why the migration failed', function () {
+    Cache::put(KubernetesMigrate::ERROR, 'an old failure');
+    fakeHelm(accept: false, during: function () {
+        expect(Cache::get(KubernetesMigrate::ERROR))->toBeNull();
+        Cache::put(KubernetesMigrate::ERROR, 'column "x" already exists');
+    });
+
+    $this->artisan('kubernetes:helm-upgrade', ['id' => startedUpgrade()->id, 'version' => '5.1.0'])->assertExitCode(1);
+
+    expect(Upgrade::current()->message)->toBe('The upgrade failed: The migration failed: column "x" already exists The previous version runs again.');
 });

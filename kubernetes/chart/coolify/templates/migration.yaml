@@ -8,12 +8,17 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels: {{- include "coolify.labels" $arg | nindent 4 }}
 spec:
+  # The database can be away for a while. Exit code 65 tells that another try cannot help.
   backoffLimit: 20
+  podFailurePolicy:
+    rules:
+      - action: FailJob
+        onExitCodes: {containerName: migrate, operator: In, values: [65]}
   template:
     metadata:
       labels: {{- include "coolify.labels" $arg | nindent 8 }}
     spec:
-      restartPolicy: OnFailure
+      restartPolicy: Never
       {{- include "coolify.podSettings" $arg | nindent 6 }}
       initContainers:
         {{- include "coolify.prepare" . | nindent 8 }}

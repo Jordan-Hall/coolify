@@ -411,3 +411,13 @@ BASH);
     expect($result)->toMatchArray(['stopped' => true, 'code' => 0])
         ->and($result['output'])->toBe("- --save 20 1 --loglevel warning --dir /data\nrequirepass secret\n");
 });
+
+it('stops a migration that cannot succeed, and gives each Job its own backup', function () {
+    $job = collect(renderChart())->first(fn (array $object) => $object['kind'] === 'Job');
+    $container = $job['spec']['template']['spec']['containers'][0];
+
+    expect($job['spec']['template']['spec']['restartPolicy'])->toBe('Never')
+        ->and($job['spec']['backoffLimit'])->toBe(20)
+        ->and($job['spec']['podFailurePolicy'])->toBe(['rules' => [['action' => 'FailJob', 'onExitCodes' => ['containerName' => $container['name'], 'operator' => 'In', 'values' => [65]]]]])
+        ->and($container['env'])->toContain(['name' => 'KUBERNETES_MIGRATION_RUN', 'valueFrom' => ['fieldRef' => ['fieldPath' => "metadata.labels['batch.kubernetes.io/controller-uid']"]]]);
+});
