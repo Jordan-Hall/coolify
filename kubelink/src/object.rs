@@ -93,6 +93,9 @@ pub struct Read {
     /// Also the contents of a Secret or a ConfigMap.
     #[serde(default)]
     pub contents: bool,
+    /// The whole object for an editor, with the values of a Secret hidden.
+    #[serde(default)]
+    pub editable: bool,
 }
 
 pub async fn read(session: &Session, request: Read) -> Result<Value, Error> {
@@ -101,7 +104,9 @@ pub async fn read(session: &Session, request: Read) -> Result<Value, Error> {
         .cluster()
         .get(&request.target.path(&resource)?)
         .await?;
-    if request.contents {
+    if request.editable {
+        editable(&resource, &mut object);
+    } else if request.contents {
         strip(&mut object);
     } else {
         trim(&resource, &mut object);
@@ -350,6 +355,154 @@ async fn one(
     Ok(())
 }
 
+/// What a value of a Secret is in an editor. Sent back, it means the value as it is.
+const HIDDEN: &str = "(hidden)";
+const LAST_APPLIED: &str = "kubectl.kubernetes.io/last-applied-configuration";
+
+fn is_secret(resource: &Resource) -> bool {
+    resource.group.is_empty() && resource.plural == "secrets"
+}
+
+fn editable(resource: &Resource, object: &mut Value) {
+    strip(object);
+    if let Some(annotations) = object["metadata"]["annotations"].as_object_mut() {
+        annotations.remove(LAST_APPLIED);
+    }
+    if is_secret(resource)
+        && let Some(data) = object.get_mut("data").and_then(Value::as_object_mut)
+    {
+        data.values_mut().for_each(|value| *value = HIDDEN.into());
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Replace {
+    pub target: Target,
+    /// The object that the person saw. A new object with the same name is another one.
+    pub uid: String,
+    /// The version that the person saw. A change after it stops the edit.
+    pub resource_version: String,
+    pub manifest: Value,
+}
+
+/// Puts an edited object in the place of the one that the person saw.
+pub async fn replace(session: &Session, request: Replace, dry: bool) -> Result<Applied, Error> {
+    let Replace {
+        target: seen,
+        uid,
+        resource_version,
+        mut manifest,
+    } = request;
+    if uid.is_empty() || resource_version.is_empty() {
+        return Err(Error::invalid("An edit needs the uid and the version."));
+    }
+    let now = target(&manifest)?;
+    let resource = seen.resolve(session).await?.resource;
+    let same_place = !resource.namespaced || now.namespace == seen.namespace;
+    if (&now.api_version, &now.kind, &now.name) != (&seen.api_version, &seen.kind, &seen.name)
+        || !same_place
+    {
+        return Err(Error::invalid(
+            "An edit cannot change the kind, the name or the namespace of an object.",
+        ));
+    }
+    let path = seen.path(&resource)?;
+    let cluster = session.cluster();
+    let before = cluster.get(&path).await?;
+    changed(&uid, before["metadata"]["uid"].as_str())?;
+    changed(
+        &resource_version,
+        before["metadata"]["resourceVersion"].as_str(),
+    )?;
+    keep(&resource, &before, &mut manifest)?;
+    let dry = if dry { "&dryRun=All" } else { "" };
+    let query = format!("{path}?fieldManager={MANAGER}{dry}");
+    let after = cluster
+        .send(Method::PUT, &query, JSON, manifest.to_string().into_bytes())
+        .await?;
+    let text = |v: &Value| v.as_str().map(str::to_owned);
+    let outcome = if essence(&before) == essence(&after) {
+        Outcome::Unchanged
+    } else {
+        Outcome::Changed
+    };
+    let (uid, resource_version) = (
+        text(&after["metadata"]["uid"]),
+        text(&after["metadata"]["resourceVersion"]),
+    );
+    let (mut before, mut after) = (Some(before), after);
+    conceal(&resource, before.as_mut(), &mut after);
+    Ok(Applied {
+        api_version: seen.api_version,
+        kind: seen.kind,
+        namespace: seen.namespace.filter(|_| resource.namespaced),
+        name: seen.name,
+        outcome,
+        uid,
+        resource_version,
+        code: None,
+        error: None,
+        conflicts: Vec::new(),
+        before,
+        after: Some(after),
+    })
+}
+
+/// Puts back what an editor does not see, and what decides about the object but is not a part of it.
+fn keep(resource: &Resource, before: &Value, manifest: &mut Value) -> Result<(), Error> {
+    let old = &before["metadata"];
+    let metadata = manifest["metadata"]
+        .as_object_mut()
+        .ok_or_else(|| Error::invalid("The metadata is not valid."))?;
+    metadata.remove("managedFields");
+    for field in [
+        "uid",
+        "resourceVersion",
+        "generation",
+        "creationTimestamp",
+        "selfLink",
+        "ownerReferences",
+        "finalizers",
+        "generateName",
+        "namespace",
+    ] {
+        match old.get(field) {
+            Some(value) => metadata.insert(field.into(), value.clone()),
+            None => metadata.remove(field),
+        };
+    }
+    let annotations = metadata.entry("annotations").or_insert(Value::Null);
+    if annotations.is_null() {
+        *annotations = json!({});
+    }
+    let annotations = annotations
+        .as_object_mut()
+        .ok_or_else(|| Error::invalid("The annotations are not valid."))?;
+    match old["annotations"].get(LAST_APPLIED) {
+        Some(value) => annotations.insert(LAST_APPLIED.into(), value.clone()),
+        None => annotations.remove(LAST_APPLIED),
+    };
+    if let Some(object) = manifest.as_object_mut() {
+        match before.get("status") {
+            Some(status) => object.insert("status".into(), status.clone()),
+            None => object.remove("status"),
+        };
+    }
+    if !is_secret(resource) {
+        return Ok(());
+    }
+    let values = manifest.get_mut("data").and_then(Value::as_object_mut);
+    for (key, value) in values.into_iter().flatten() {
+        if value.as_str() == Some(HIDDEN) {
+            *value = before["data"].get(key).cloned().ok_or_else(|| {
+                Error::invalid(format!("The value of {key} is not known. Write it."))
+            })?;
+        }
+    }
+    Ok(())
+}
+
 /// The part of an object that people decide about.
 fn essence(object: &Value) -> Value {
     let mut object = object.clone();
@@ -369,10 +522,10 @@ fn conceal(resource: &Resource, mut before: Option<&mut Value>, after: &mut Valu
     for object in before.iter_mut().map(|b| &mut **b).chain([&mut *after]) {
         strip(object);
         if let Some(annotations) = object["metadata"]["annotations"].as_object_mut() {
-            annotations.remove("kubectl.kubernetes.io/last-applied-configuration");
+            annotations.remove(LAST_APPLIED);
         }
     }
-    if !resource.group.is_empty() || resource.plural != "secrets" {
+    if !is_secret(resource) {
         return;
     }
     for field in ["data", "stringData"] {
@@ -976,6 +1129,112 @@ mod tests {
 
     fn outcomes(results: &[Applied]) -> Vec<Outcome> {
         results.iter().map(|r| r.outcome).collect()
+    }
+
+    impl Fake {
+        async fn replace(&self, change: Value, dry: bool) -> Result<Applied, Error> {
+            let mut request = json!({"uid": "u1", "resource_version": "5",
+                "target": {"api_version": "v1", "kind": "Secret", "namespace": "n", "name": "a"},
+                "manifest": {"apiVersion": "v1", "kind": "Secret", "metadata": {"name": "a", "namespace": "n"}, "data": {"a": "(hidden)", "b": "bmV3"}}});
+            for (key, value) in change.as_object().unwrap() {
+                request[key] = value.clone();
+            }
+            replace(&self.session, serde_json::from_value(request).unwrap(), dry).await
+        }
+    }
+
+    fn secret() -> Value {
+        json!({"/api/v1/namespaces/n/secrets/a": {"apiVersion": "v1", "kind": "Secret", "status": {"s": 1}, "data": {"a": "b2xk", "b": "b2xk"},
+            "metadata": {"name": "a", "namespace": "n", "uid": "u1", "resourceVersion": "5", "finalizers": ["f"], "ownerReferences": [{"uid": "o"}],
+                "managedFields": [{}], "annotations": {"x": "y", LAST_APPLIED: "b2xk"}}}})
+    }
+
+    #[tokio::test]
+    async fn gives_an_editor_the_object_without_the_values_of_a_secret() {
+        let api = api(secret(), none);
+        let request = json!({"editable": true, "contents": true, "target": {"api_version": "v1", "kind": "Secret", "namespace": "n", "name": "a"}});
+        let object = read(&api.session, serde_json::from_value(request).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(object["data"], json!({"a": "(hidden)", "b": "(hidden)"}));
+        assert_eq!(object["metadata"]["annotations"], json!({"x": "y"}));
+        assert!(!object.to_string().contains("b2xk"));
+    }
+
+    #[tokio::test]
+    async fn replaces_only_what_the_person_saw_and_keeps_what_they_cannot_see() {
+        let api = api(secret(), none);
+        let manifest = json!({"apiVersion": "v1", "kind": "Secret", "status": {"mine": 1}, "data": {"a": "(hidden)", "b": "bmV3"},
+            "metadata": {"name": "a", "namespace": "n", "uid": "other", "ownerReferences": [], "finalizers": [], "annotations": {"x": "z"}}});
+        for dry in [true, false] {
+            let result = api
+                .replace(json!({"manifest": manifest}), dry)
+                .await
+                .unwrap();
+            assert_eq!(result.outcome, Outcome::Changed);
+            assert_eq!(result.before.unwrap()["data"]["a"], "(hidden)");
+            assert_eq!(result.after.unwrap()["data"]["b"], "(hidden, new)");
+        }
+        let sent = api.sent();
+        assert_eq!(sent[0].query, "fieldManager=coolify&dryRun=All");
+        assert_eq!(sent[1].query, "fieldManager=coolify");
+        assert_eq!(
+            (sent[1].method.as_str(), sent[1].content_type.as_str()),
+            ("PUT", JSON)
+        );
+        let body = &sent[1].body;
+        assert_eq!(body["data"], json!({"a": "b2xk", "b": "bmV3"}));
+        assert_eq!(body["status"], json!({"s": 1}));
+        assert_eq!(
+            body["metadata"],
+            json!({"name": "a", "namespace": "n", "uid": "u1", "resourceVersion": "5", "finalizers": ["f"],
+                "ownerReferences": [{"uid": "o"}], "annotations": {"x": "z", LAST_APPLIED: "b2xk"}})
+        );
+    }
+
+    #[tokio::test]
+    async fn refuses_a_stale_edit() {
+        let api = api(secret(), none);
+        for (change, code) in [
+            (json!({"uid": "u0"}), Code::Conflict),
+            (json!({"resource_version": "4"}), Code::Conflict),
+            (json!({"uid": ""}), Code::Invalid),
+            (json!({"resource_version": ""}), Code::Invalid),
+        ] {
+            let error = api.replace(change, false).await.unwrap_err();
+            assert_eq!(error.code, code);
+        }
+        assert!(api.sent().is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_edit_stays_the_same_object() {
+        let api = api(secret(), none);
+        let good = json!({"apiVersion": "v1", "kind": "Secret", "metadata": {"name": "a", "namespace": "n", "annotations": {}}});
+        for (pointer, value) in [
+            ("/kind", json!("ConfigMap")),
+            ("/apiVersion", json!("v2")),
+            ("/metadata/name", json!("b")),
+            ("/metadata/namespace", json!("m")),
+            ("/metadata/annotations", json!([])),
+            ("/metadata/annotations", json!("x")),
+        ] {
+            let mut manifest = good.clone();
+            *manifest.pointer_mut(pointer).unwrap() = value;
+            let error = api
+                .replace(json!({"manifest": manifest}), false)
+                .await
+                .unwrap_err();
+            assert_eq!(error.code, Code::Invalid, "{pointer}");
+        }
+        let mut manifest = good;
+        manifest["data"] = json!({"c": "(hidden)"});
+        let error = api
+            .replace(json!({"manifest": manifest}), false)
+            .await
+            .unwrap_err();
+        assert_eq!(error.message, "The value of c is not known. Write it.");
+        assert!(api.sent().is_empty());
     }
 
     #[tokio::test]
@@ -1618,6 +1877,7 @@ mod tests {
         let api = api(json!({"/api/v1/namespaces/n/secrets/a": secret}), none);
         let request = |contents| Read {
             contents,
+            editable: false,
             target: Target {
                 api_version: "v1".into(),
                 kind: "Secret".into(),

@@ -64,6 +64,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/v1/clusters/{id}/read", post(read))
         .route("/v1/clusters/{id}/dry-run", post(dry_run))
         .route("/v1/clusters/{id}/apply", post(apply))
+        .route("/v1/clusters/{id}/replace", post(replace))
+        .route("/v1/clusters/{id}/replace/dry-run", post(dry_replace))
         .route("/v1/clusters/{id}/act", post(act))
         .route("/v1/clusters/{id}/usage", get(usage))
         .route("/v1/clusters/{id}/log", post(log))
@@ -228,6 +230,29 @@ async fn apply(
         .await
         .map_err(|_| Error::new(Code::Refused, "The write stopped."))?;
     Ok(Json(done?))
+}
+
+async fn replace(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Body(request): Body<object::Replace>,
+) -> Answer<object::Applied> {
+    let session = session(&app, &id)?;
+    let write = tokio::spawn(async move { object::replace(&session, request, false).await });
+    let done = write
+        .await
+        .map_err(|_| Error::new(Code::Refused, "The write stopped."))?;
+    Ok(Json(done?))
+}
+
+async fn dry_replace(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Body(request): Body<object::Replace>,
+) -> Answer<object::Applied> {
+    Ok(Json(
+        object::replace(&*session(&app, &id)?, request, true).await?,
+    ))
 }
 
 async fn act(
