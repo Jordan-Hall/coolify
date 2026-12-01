@@ -6,7 +6,7 @@ FROM alpine:3.22
 ARG TARGETARCH
 ARG NIXPACKS_VERSION=1.41.0
 ARG RAILPACK_VERSION=0.43.0
-RUN apk add --no-cache ca-certificates crane curl git git-lfs openssh-client-default tar \
+RUN apk add --no-cache ca-certificates coreutils crane curl git git-lfs openssh-client-default tar \
     && case "$TARGETARCH" in amd64) rust=x86_64 rail=x86_64 ;; arm64) rust=aarch64 rail=arm64 ;; *) exit 1 ;; esac \
     && curl -fsSL "https://github.com/railwayapp/nixpacks/releases/download/v${NIXPACKS_VERSION}/nixpacks-v${NIXPACKS_VERSION}-${rust}-unknown-linux-musl.tar.gz" | tar -xz -C /usr/local/bin nixpacks \
     && curl -fsSL "https://github.com/railwayapp/railpack/releases/download/v${RAILPACK_VERSION}/railpack-v${RAILPACK_VERSION}-${rail}-unknown-linux-musl.tar.gz" | tar -xz -C /usr/local/bin railpack \

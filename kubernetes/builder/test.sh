@@ -2,7 +2,7 @@
 # test.sh IMAGE: what a hostile repository must not get. Each case runs in a fresh container, without BuildKit.
 if [ -z "${INSIDE:-}" ]; then
     here=$(cd "$(dirname "$0")" && pwd); failed=0
-    for case in plain ssh_untrusted ssh_trusted commit ref protocol dockerignore planner_link nixpacks_secret plan_link context_link; do
+    for case in plain ssh_untrusted ssh_trusted commit commit_lines ref protocol dockerignore planner_link planner_name planner_dangling nixpacks_secret nixpacks_link plan_link context_link; do
         if docker run --rm -e INSIDE="$case" -v "$here/test.sh:/test.sh:ro" --entrypoint sh "$1" /test.sh; then echo "ok   $case"; else echo "FAIL $case"; failed=1; fi
     done
     exit $failed
@@ -34,10 +34,17 @@ case "$INSIDE" in
     ssh_trusted) ssh_case 0 && [ -f /tmp/w/source/sub/file ] && grep -q '^key.*/tmp/sub' /tmp/ssh.log || { cat /tmp/out; exit 1; } ;;
     ssh_untrusted) ! ssh_case 1 && grep -q '^key.*/tmp/repo' /tmp/ssh.log && ! grep -q '^key.*/tmp/sub' /tmp/ssh.log && [ ! -e /tmp/key ] ;;
     commit) export COMMIT=--upload-pack=x; ! say source && refused 'is not a commit' ;;
+    commit_lines) COMMIT=$(printf -- '--upload-pack=x\n%s' "$(save /tmp/repo)"); export COMMIT; ! say source && refused 'is not a commit' ;;
     ref) COMMIT=$(save /tmp/repo); export COMMIT GIT_REF=--upload-pack=x; ! say source && refused 'is not a reference' ;;
     protocol) COMMIT=$(save /tmp/repo); unset GIT_ALLOW_PROTOCOL; export COMMIT REPOSITORY='ext::sh -c id'; ! say source && refused "not allowed" ;;
     dockerignore) echo token > /tmp/v/secrets/A; ln -s /tmp/v/secrets/A /tmp/repo/Dockerfile.dockerignore
         COMMIT=$(save /tmp/repo); export COMMIT; say source; ! say plan && refused 'is a link' && [ ! -e /tmp/w/plan/Dockerfile.dockerignore ] ;;
+    planner_name) ln -s /tmp/v/secrets/A "/tmp/repo/a
+b"; COMMIT=$(save /tmp/repo); export COMMIT BUILD_PACK=nixpacks; say source; ! say plan && refused 'more than one line' ;;
+    planner_dangling) ln -s /tmp/later /tmp/repo/a; COMMIT=$(save /tmp/repo); export COMMIT BUILD_PACK=nixpacks; say source; ! say plan && refused 'leads out of the repository' ;;
+    nixpacks_link) echo '{"name":"a","scripts":{"start":"node a.js"}}' > /tmp/repo/package.json; ln -s missing/inside /tmp/repo/kept; mkdir /tmp/repo/sub; ln -s sub /tmp/repo/.nixpacks; printf verysecretvalue > /tmp/v/secrets/TOP
+        COMMIT=$(save /tmp/repo); export COMMIT BUILD_PACK=nixpacks; say source && say plan || { cat /tmp/out; exit 1; }
+        [ -L /tmp/w/plan/context.d/kept ] && [ ! -L /tmp/w/plan/context.d/.nixpacks ] && ! grep -rl verysecretvalue /tmp/w ;;
     planner_link) ln -s /tmp/v/secrets/A /tmp/repo/package.json; echo x > /tmp/v/secrets/A
         COMMIT=$(save /tmp/repo); export COMMIT; say source
         for BUILD_PACK in nixpacks railpack; do export BUILD_PACK; if say plan; then exit 1; fi; refused 'leads out of the repository'; done ;;

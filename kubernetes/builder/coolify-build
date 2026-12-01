@@ -39,7 +39,8 @@ source_step() {
         export GIT_SSH_COMMAND="ssh -i /tmp/key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 $check"
     fi
     git config --global advice.detachedHead false
-    printf '%s' "${COMMIT:-}" | grep -qE '^([0-9a-f]{40}|[0-9a-f]{64})$' || fail "${COMMIT:-} is not a commit"
+    case "${COMMIT:-}" in '' | *[!0-9a-f]*) fail "${COMMIT:-} is not a commit" ;; esac
+    case "${#COMMIT}" in 40 | 64) ;; *) fail "$COMMIT is not a commit" ;; esac
     case "${GIT_REF:-HEAD}" in -*) fail "$GIT_REF is not a reference" ;; esac
     git init -q -b coolify "$SRC"
     cd "$SRC"
@@ -79,9 +80,11 @@ static_stage() {
 # A planner follows links, and it has the variables.
 no_links_out() {
     root=$(realpath "$SRC")
+    [ -z "$(find "$SRC" -name '*
+*')" ] || fail "a name in the repository has more than one line"
     find "$SRC" -type l > /tmp/links
     while IFS= read -r link; do
-        path=$(realpath "$link" 2>/dev/null) || continue
+        path=$(realpath -m "$link") || fail "${link#"$SRC/"} leads nowhere"
         case "$path/" in "$root"/*) ;; *) fail "${link#"$SRC/"} leads out of the repository" ;; esac
     done < /tmp/links
 }
@@ -112,9 +115,10 @@ plan_step() {
             [ -z "${BUILD_COMMAND:-}" ] || set -- "$@" --build-cmd "$BUILD_COMMAND"
             [ -z "${START_COMMAND:-}" ] || set -- "$@" --start-cmd "$START_COMMAND"
             nixpacks plan "$context" "$@" --format json >/dev/null 2>/tmp/error || { cat /tmp/error >&2; fail "Nixpacks does not know how to build this"; }
+            rm -rf "$context/.nixpacks"
             nixpacks build "$context" "$@" --no-error-without-start --no-cache --out "$PLAN/nixpacks" || fail "Nixpacks cannot plan this"
             # Nixpacks leaves out what Git ignores, and a lock file may be among that.
-            cp -a "$context" "$PLAN/context.d"; rm -rf "$PLAN/context.d/.nixpacks"; mv "$PLAN/nixpacks/.nixpacks" "$PLAN/context.d/.nixpacks"
+            cp -a "$context" "$PLAN/context.d"; mv "$PLAN/nixpacks/.nixpacks" "$PLAN/context.d/.nixpacks"
             # This script has the values of all variables.
             rm -rf "$PLAN/context.d/.nixpacks/build.sh" "$PLAN/nixpacks"
             cp "$PLAN/context.d/.nixpacks/Dockerfile" "$PLAN/Dockerfile"
