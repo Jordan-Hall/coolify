@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\KubernetesDeploymentStatus;
 use App\Services\Kubernetes\Deploy\Adopted;
+use App\Services\Kubernetes\Deploy\File;
 use App\Services\Kubernetes\Deploy\HealthCheck;
 use App\Services\Kubernetes\Deploy\Ingress;
 use App\Services\Kubernetes\Deploy\PodProfile;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -31,7 +33,8 @@ class KubernetesWorkload extends BaseModel
 
     protected $attributes = [
         'object_kind' => 'Deployment', 'desired_state' => 'running', 'restarts' => 0,
-        'replicas' => 1, 'cpu_target' => 80, 'cpu_request' => '50m', 'memory_request' => '64Mi', 'memory_limit' => '512Mi', 'gpus' => 0,
+        'replicas' => 1, 'cpu_target' => 80, 'cpu_request' => '50m', 'memory_request' => '64Mi', 'memory_limit' => '512Mi', 'gpus' => 0, 'gpu_resource' => 'nvidia.com/gpu',
+        'is_maintenance_enabled' => false, 'is_auto_cancel_enabled' => false, 'is_auto_deploy_enabled' => true,
         'pod_profile' => 'restricted', 'read_only_root' => false, 'drain_seconds' => 15, 'stop_seconds' => 30,
         'health_check_enabled' => false, 'health_check_type' => 'http', 'health_check_path' => '/', 'health_check_scheme' => 'http',
         'health_check_interval' => 5, 'health_check_timeout' => 5, 'health_check_retries' => 10, 'health_check_start_period' => 5,
@@ -44,9 +47,9 @@ class KubernetesWorkload extends BaseModel
     protected function casts(): array
     {
         return [
-            ...array_fill_keys(['adopted', 'ports', 'published_ports', 'domain_routes', 'capabilities', 'command', 'arguments', 'custom_labels', 'ingress_allowed_ips', 'ingress_request_headers', 'ingress_response_headers'], 'array'),
+            ...array_fill_keys(['adopted', 'ports', 'published_ports', 'domain_routes', 'capabilities', 'command', 'arguments', 'custom_labels', 'node_selector', 'ingress_allowed_ips', 'ingress_request_headers', 'ingress_response_headers'], 'array'),
             ...array_fill_keys(['secret_key', 'http_basic_auth_password', 'http_basic_auth_password_hash'], 'encrypted'),
-            ...array_fill_keys(['is_deleting_volumes', 'read_only_root', 'health_check_enabled', 'force_https', 'permanent_redirect', 'is_http_basic_auth_enabled', 'is_gzip_enabled', 'is_stripprefix_enabled', 'is_env_sorting_enabled', 'include_coolify_default_variables', 'redact_all_env_values_in_logs'], 'boolean'),
+            ...array_fill_keys(['is_deleting_volumes', 'is_maintenance_enabled', 'is_auto_cancel_enabled', 'is_auto_deploy_enabled', 'read_only_root', 'health_check_enabled', 'force_https', 'permanent_redirect', 'is_http_basic_auth_enabled', 'is_gzip_enabled', 'is_stripprefix_enabled', 'is_env_sorting_enabled', 'include_coolify_default_variables', 'redact_all_env_values_in_logs'], 'boolean'),
             ...array_fill_keys(['replicas', 'max_replicas', 'cpu_target', 'gpus', 'run_as_user', 'fs_group', 'drain_seconds', 'stop_seconds', 'restarts', 'health_check_port', 'health_check_interval', 'health_check_timeout', 'health_check_retries', 'health_check_start_period', 'deployment_command_timeout'], 'integer'),
             'pod_profile' => PodProfile::class,
             'deleting_at' => 'datetime',
@@ -60,6 +63,7 @@ class KubernetesWorkload extends BaseModel
             $workload->secret_key ??= Str::random(40);
         });
         static::deleted(function (self $workload): void {
+            $workload->tags()->detach();
             EnvironmentVariable::query()->where(['resourceable_type' => self::class, 'resourceable_id' => $workload->id])->get()->each->delete();
         });
     }
@@ -92,6 +96,16 @@ class KubernetesWorkload extends BaseModel
     public function volumes(): HasMany
     {
         return $this->hasMany(KubernetesVolume::class);
+    }
+
+    public function files(): HasMany
+    {
+        return $this->hasMany(KubernetesFile::class)->orderBy('mount_path');
+    }
+
+    public function tags(): MorphToMany
+    {
+        return $this->morphToMany(Tag::class, 'taggable');
     }
 
     public function deployments(): HasMany
@@ -177,7 +191,7 @@ class KubernetesWorkload extends BaseModel
             files: $entries->map(fn (string|array $entry): string => is_array($entry) ? $entry['value'] : $entry)->sortKeys()->all(),
             fileModes: $entries->filter(fn (string|array $entry): bool => isset($entry['mode']))->map(fn (array $entry): int => $entry['mode'])->sortKeys()->all(),
             volumes: $this->volumes()->attached()->orderBy('name')->get()->map(fn (KubernetesVolume $volume): Volume => $volume->toSpec())->all(),
-            routes: array_map(fn (array $route): Route => new Route($route['host'], (int) $route['port'], $route['path'] ?? '/'), $this->domain_routes ?? []),
+            routes: array_map(fn (array $route): Route => new Route($route['host'], (int) $route['port'], $route['path'] ?? '/', (bool) ($route['noindex'] ?? false)), $this->domain_routes ?? []),
             ingress: $this->ingress(), healthCheck: $this->healthCheck(),
             command: $this->command ?? [], arguments: $this->arguments ?? [],
             cpuRequest: $this->cpu_request, cpuLimit: $this->cpu_limit, memoryRequest: $this->memory_request, memoryLimit: $this->memory_limit, gpus: $this->gpus,
@@ -185,8 +199,21 @@ class KubernetesWorkload extends BaseModel
             readOnlyRoot: $this->read_only_root, labels: $this->custom_labels ?? [], published: $this->published_ports ?? [],
             pullConfig: $this->pullConfig(), drainSeconds: $this->drain_seconds, stopSeconds: $this->stop_seconds, restarts: $this->restarts,
             adopted: $this->adoption(),
+            mounts: $this->files()->get()->map(fn (KubernetesFile $file): File => $file->toSpec())->all(),
+            nodeSelector: $this->node_selector ?? [], gpuResource: $this->gpu_resource, maintenance: $this->maintenance(),
             fileOwners: $entries->filter(fn (string|array $entry): bool => isset($entry['uid']) || isset($entry['gid']))->keys()->sort()->values()->all(),
         );
+    }
+
+    /** The page that answers now, or null when the pods do. */
+    public function maintenance(): ?string
+    {
+        return $this->is_maintenance_enabled ? $this->maintenancePage() : null;
+    }
+
+    public function maintenancePage(): string
+    {
+        return filled($this->maintenance_page) ? $this->maintenance_page : view('proxy.maintenance-page')->render();
     }
 
     public function adoption(): ?Adopted

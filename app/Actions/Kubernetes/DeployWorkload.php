@@ -113,7 +113,7 @@ final class DeployWorkload
                 ->update(['status' => Status::Cancelled, 'message' => 'A newer deployment took its place.', 'finished_at' => now()]);
 
             return $workload->deployments()->create($more + [
-                'user_id' => $user?->id, 'trigger' => $trigger, 'image' => $spec->image, 'spec' => $spec->toArray(), 'spec_hash' => $spec->hash(),
+                'user_id' => $user?->id, 'trigger' => $trigger, 'image' => $spec->image, 'spec' => ['maintenance' => null] + $spec->toArray(), 'spec_hash' => $spec->hash(),
             ]);
         });
         auditLog('kubernetes.deployment.queued', [

@@ -28,7 +28,13 @@ final readonly class WorkloadRenderer
     /** @return list<array> What sends requests to the pods, or changes how many there are. It comes after the pods. */
     public function traffic(): array
     {
-        return $this->spec->adopted !== null ? [] : [...new IngressRenderer($this->spec, $this->labels())->objects(), ...$this->autoscaler()];
+        return $this->spec->adopted !== null ? [] : [...$this->entry(), ...$this->autoscaler()];
+    }
+
+    /** @return list<array> What answers the domains, and the page that does so during maintenance. */
+    public function entry(): array
+    {
+        return $this->spec->adopted !== null ? [] : [...new MaintenanceRenderer($this->spec, $this->labels())->objects(), ...new IngressRenderer($this->spec, $this->labels())->objects()];
     }
 
     /** @return list<array> */
@@ -85,7 +91,7 @@ final readonly class WorkloadRenderer
 
         return self::known([
             'requests' => self::known(['cpu' => $spec->cpuRequest, 'memory' => $spec->memoryRequest]) ?: null,
-            'limits' => self::known(['cpu' => $spec->cpuLimit, 'memory' => $spec->memoryLimit, 'nvidia.com/gpu' => $spec->gpus > 0 ? (string) $spec->gpus : null]) ?: null,
+            'limits' => self::known(['cpu' => $spec->cpuLimit, 'memory' => $spec->memoryLimit, $spec->gpuResource => $spec->gpus > 0 ? (string) $spec->gpus : null]) ?: null,
         ]) ?: null;
     }
 
@@ -173,6 +179,9 @@ final readonly class WorkloadRenderer
                 'maxSkew' => 1, 'topologyKey' => 'kubernetes.io/hostname', 'whenUnsatisfiable' => 'ScheduleAnyway',
                 'labelSelector' => ['matchLabels' => $this->selector()],
             ]] : null,
+            'nodeSelector' => $spec->nodeSelector ?: null,
+            // Servers with a GPU often keep others away with it.
+            'tolerations' => $spec->gpus > 0 ? [['key' => $spec->gpuResource, 'operator' => 'Exists', 'effect' => 'NoSchedule']] : null,
             'containers' => [$this->container($mounts)],
             'volumes' => $volumes ?: null,
         ]);
@@ -222,12 +231,26 @@ final readonly class WorkloadRenderer
             $volumes[] = ['name' => 'coolify-files', 'secret' => ['secretName' => $this->secretName('files', $spec->files), 'defaultMode' => 0444] + ($spec->fileModes === [] ? [] : ['items' => $items])];
             $mounts[] = ['name' => 'coolify-files', 'mountPath' => '/run/secrets', 'readOnly' => true];
         }
+        if ($spec->mounts !== []) {
+            $items = array_map(fn (int $at, File $file): array => ['key' => "file-$at", 'path' => "file-$at", 'mode' => $file->mode], array_keys($spec->mounts), $spec->mounts);
+            $volumes[] = ['name' => 'coolify-mounts', 'secret' => ['secretName' => $this->secretName('mounts', $this->mountedFiles()), 'defaultMode' => 0444, 'items' => $items]];
+            foreach ($spec->mounts as $at => $file) {
+                // With a subPath the other files of the directory stay.
+                $mounts[] = ['name' => 'coolify-mounts', 'mountPath' => $file->path, 'subPath' => "file-$at", 'readOnly' => true];
+            }
+        }
         if ($spec->readOnlyRoot) {
             $volumes[] = ['name' => 'coolify-tmp', 'emptyDir' => ['sizeLimit' => '1Gi']];
             $mounts[] = ['name' => 'coolify-tmp', 'mountPath' => '/tmp'];
         }
 
         return [$volumes, $mounts];
+    }
+
+    /** @return array<string, string> */
+    private function mountedFiles(): array
+    {
+        return array_combine(array_map(fn (int $at): string => "file-$at", array_keys($this->spec->mounts)), array_map(fn (File $file): string => $file->content, $this->spec->mounts));
     }
 
     private function claimName(Volume $volume): string
@@ -247,7 +270,7 @@ final readonly class WorkloadRenderer
     private function secrets(): array
     {
         $secrets = [];
-        foreach (['env' => $this->spec->environment, 'files' => $this->spec->files] as $suffix => $values) {
+        foreach (['env' => $this->spec->environment, 'files' => $this->spec->files, 'mounts' => $this->mountedFiles()] as $suffix => $values) {
             $values !== [] && $secrets[] = $this->object('v1', 'Secret', $this->secretName($suffix, $values), [
                 'type' => 'Opaque', 'immutable' => true, 'data' => array_map(base64_encode(...), $values),
             ]);

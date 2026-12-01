@@ -38,7 +38,7 @@ class DeployKubernetesWorkloadJob implements ShouldBeEncrypted, ShouldQueue
     {
         $deployment = $this->deployment;
         // The one that was picked up again, and a late first one, would otherwise do a step at the same time.
-        $goesOn = Cache::lock("kubernetes-deployment:{$deployment->id}", $this->timeout + 60)->get(function () use ($gateway, $deployment): ?bool {
+        $goesOn = Cache::lock(KubernetesDeployment::lockName($deployment->id), $this->timeout + 60)->get(function () use ($gateway, $deployment): ?bool {
             $deployment->refresh();
             if ($deployment->active_workload_id === null) {
                 return null;

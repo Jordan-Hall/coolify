@@ -17,7 +17,7 @@ final readonly class Removal
     /** In this order, so nothing sends requests to pods that go. */
     private const array KINDS = [
         'Ingress' => 'networking.k8s.io/v1', 'Middleware' => 'traefik.io/v1alpha1', 'HorizontalPodAutoscaler' => 'autoscaling/v2', 'Deployment' => 'apps/v1',
-        'Job' => 'batch/v1', 'Service' => 'v1', 'PodDisruptionBudget' => 'policy/v1', 'NetworkPolicy' => 'networking.k8s.io/v1', 'Secret' => 'v1', 'PersistentVolumeClaim' => 'v1',
+        'Job' => 'batch/v1', 'Service' => 'v1', 'ConfigMap' => 'v1', 'PodDisruptionBudget' => 'policy/v1', 'NetworkPolicy' => 'networking.k8s.io/v1', 'Secret' => 'v1', 'PersistentVolumeClaim' => 'v1',
     ];
 
     public function __construct(private KubernetesGateway $gateway, private KubernetesWorkload $workload) {}

@@ -34,6 +34,7 @@ use App\Models\IntegrationToken;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesDeployment;
 use App\Models\KubernetesEvent;
+use App\Models\KubernetesFile;
 use App\Models\KubernetesNamespace;
 use App\Models\KubernetesNamespaceGrant;
 use App\Models\KubernetesObject;
@@ -431,6 +432,7 @@ final class ServerTransferCoverage
         FluxCertificateAuthority::class => 'v5 cluster data. Server transfer moves Docker servers only.',
         KubernetesCluster::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         KubernetesEvent::class => 'Kubernetes data. Server transfer moves Docker servers only.',
+        KubernetesFile::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         KubernetesNamespace::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         KubernetesNamespaceGrant::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         KubernetesObject::class => 'Kubernetes data. Server transfer moves Docker servers only.',

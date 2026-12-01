@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Kubernetes\Deploy\File;
 use App\Services\Kubernetes\Deploy\HealthCheck;
 use App\Services\Kubernetes\Deploy\Ingress;
 use App\Services\Kubernetes\Deploy\PodProfile;
@@ -214,12 +215,58 @@ it('knows what cannot be deployed', function (array $more, string $problem) {
     [['files' => ['..' => 'x']], 'The name of a variable or secret file has only letters, digits, dots, dashes and underscores.'],
     [['files' => ['a/b' => 'x']], 'The name of a variable or secret file has only letters, digits, dots, dashes and underscores.'],
     'not UTF-8 1' => [['environment' => ['A' => "\xff"]], 'A variable or secret file is not text.'],
-    [['files' => ['a' => str_repeat('a', 700_001)]], 'The variables, and the secret files, can each be 700 kB together.'],
-    [['volumes' => [new Volume('a', '/')]], 'A volume needs an absolute path that is not the root.'],
-    [['volumes' => [new Volume('a', '/a/../etc')]], 'A volume needs an absolute path that is not the root.'],
-    [['volumes' => [new Volume('a', 'a')]], 'A volume needs an absolute path that is not the root.'],
-    [['volumes' => [new Volume('a', '/a'), new Volume('b', '/a/')]], 'Two volumes have the same path.'],
+    [['files' => ['a' => str_repeat('a', 700_001)]], 'The variables, the secret files and the files can each be 700 kB together.'],
+    [['volumes' => [new Volume('a', '/')]], 'A volume or file needs an absolute path that is not the root.'],
+    [['volumes' => [new Volume('a', '/a/../etc')]], 'A volume or file needs an absolute path that is not the root.'],
+    [['volumes' => [new Volume('a', 'a')]], 'A volume or file needs an absolute path that is not the root.'],
+    [['volumes' => [new Volume('a', '/a'), new Volume('b', '/a/')]], 'Two volumes or files have the same path.'],
     [['capabilities' => ['CHOWN']], 'The restricted profile allows no other capability than NET_BIND_SERVICE.'],
     [['runAsUser' => 0], 'The restricted profile does not allow the user root.'],
     [['profile' => PodProfile::Baseline, 'capabilities' => ['SYS_ADMIN']], 'A capability reaches out of the pod.'],
 ]);
+
+it('puts files at their paths, and other files of the directory stay', function () {
+    $files = [new File('/etc/app/a.conf', 'one', 0400), new File('/etc/b.conf', 'two')];
+    $objects = ($this->named)(mounts: $files);
+    $secret = array_find($objects, fn (array $object): bool => $object['kind'] === 'Secret');
+    $pod = $objects['Deployment/web']['spec']['template']['spec'];
+    expect($secret['data'])->toBe(['file-0' => base64_encode('one'), 'file-1' => base64_encode('two')])
+        ->and($pod['containers'][0]['volumeMounts'])->toBe([
+            ['name' => 'coolify-mounts', 'mountPath' => '/etc/app/a.conf', 'subPath' => 'file-0', 'readOnly' => true],
+            ['name' => 'coolify-mounts', 'mountPath' => '/etc/b.conf', 'subPath' => 'file-1', 'readOnly' => true],
+        ])
+        ->and($pod['volumes'][0]['secret']['items'][0])->toBe(['key' => 'file-0', 'path' => 'file-0', 'mode' => 0400])
+        ->and($pod['volumes'][0]['secret']['secretName'])->toBe($secret['metadata']['name']);
+    $spec = ($this->spec)(mounts: $files);
+    expect(WorkloadSpec::fromArray(json_decode(json_encode($spec->toArray()), true)))->toEqual($spec);
+    expect(($this->spec)(mounts: [new File('/a', 'x')], volumes: [new Volume('v', '/a/', '1Gi')])->problems())->toBe(['Two volumes or files have the same path.']);
+});
+
+it('asks for servers with the labels and the GPU', function () {
+    $pod = ($this->pod)(gpus: 2, gpuResource: 'amd.com/gpu', nodeSelector: ['gpu.product' => 'mi300']);
+    expect($pod['nodeSelector'])->toBe(['gpu.product' => 'mi300'])
+        ->and($pod['containers'][0]['resources']['limits']['amd.com/gpu'])->toBe('2')
+        ->and($pod['tolerations'])->toBe([['key' => 'amd.com/gpu', 'operator' => 'Exists', 'effect' => 'NoSchedule']])
+        ->and(($this->pod)())->not->toHaveKeys(['nodeSelector', 'tolerations'])
+        ->and(($this->spec)(nodeSelector: ['a b' => 'c'])->problems())->toHaveCount(1)
+        ->and(($this->spec)(nodeSelector: ['a' => "c\n"])->problems())->toHaveCount(1)
+        ->and(($this->spec)(gpuResource: 'gpu')->problems())->toHaveCount(1);
+});
+
+it('tells search engines to stay away from the routes that want it', function () {
+    $objects = ($this->named)(routes: [new Route('a.test', 80), new Route('b.test', 80, noindex: true)], ingress: new Ingress(gzip: false));
+    expect($objects['Ingress/web']['spec']['rules'])->toHaveCount(1)
+        ->and($objects['Ingress/web-noindex']['spec']['rules'][0]['host'])->toBe('b.test')
+        ->and($objects['Ingress/web-noindex']['metadata']['annotations']['traefik.ingress.kubernetes.io/router.middlewares'])->toBe('shop-web-noindex@kubernetescrd')
+        ->and($objects['Middleware/web-noindex']['spec']['headers']['customResponseHeaders'])->toBe(['X-Robots-Tag' => 'noindex, nofollow'])
+        ->and($objects['Ingress/web']['metadata']['annotations'])->not->toHaveKey('traefik.ingress.kubernetes.io/router.middlewares');
+});
+
+it('gives the maintenance page nothing of the application', function () {
+    $objects = ($this->named)(routes: [new Route('a.test', 80)], ingress: new Ingress, environment: ['KEY' => 'secret'], maintenance: '<h1>Soon</h1>');
+    $pod = $objects['Deployment/web-maintenance']['spec']['template']['spec'];
+    expect(json_encode($pod))->not->toContain('envFrom')->and($pod['automountServiceAccountToken'])->toBeFalse()
+        ->and($objects['Ingress/web']['spec']['rules'][0]['http']['paths'][0]['backend']['service'])->toBe(['name' => 'web-maintenance', 'port' => ['number' => 8080]])
+        ->and(PodSecurity::reaches(json_decode(json_encode($pod))))->toBe(['It runs as the service account default.'])
+        ->and(array_keys(($this->named)(maintenance: 'x')))->not->toContain('Deployment/web-maintenance');
+});

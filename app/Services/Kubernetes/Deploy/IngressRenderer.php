@@ -20,23 +20,28 @@ final readonly class IngressRenderer
         if ($ingress === null || $this->spec->routes === []) {
             return [];
         }
-        $rules = [];
-        foreach ($this->spec->routes as $route) {
-            $rules[$route->host][] = $this->path($route->path, $route->port);
-        }
+        // A search engine is told per domain and path, so the routes that tell it have an Ingress of their own.
+        $groups = ['' => array_filter($this->spec->routes, fn (Route $route): bool => ! $route->noindex), '-noindex' => array_filter($this->spec->routes, fn (Route $route): bool => $route->noindex)];
         if (! $ingress->isTraefik()) {
-            return [$this->ingress($this->spec->name, $rules, true)];
+            $objects = [];
+            foreach (array_filter($groups) as $suffix => $routes) {
+                $objects[] = $this->ingress($this->spec->name.$suffix, $this->rules($routes), true);
+            }
+
+            return $objects;
         }
         // A router of Traefik answers with or without TLS, so each gets its own.
         $middlewares = $this->middlewares();
-        $https = array_filter($middlewares, fn (array $object): bool => $object['kind'] === 'Middleware');
+        $objects = $middlewares;
         $redirect = $this->middleware('https', ['redirectScheme' => ['scheme' => 'https', 'permanent' => $ingress->permanentRedirect]]);
-        $objects = [
-            ...$middlewares,
-            ...($ingress->forceHttps ? [$redirect] : []),
-            $this->ingress($this->spec->name, $rules, true, $https),
-            $this->ingress("{$this->spec->name}-http", $rules, false, $ingress->forceHttps ? [$redirect] : $https),
-        ];
+        $noindex = $this->middleware('noindex', ['headers' => ['customResponseHeaders' => ['X-Robots-Tag' => 'noindex, nofollow']]]);
+        $ingress->forceHttps && $objects[] = $redirect;
+        $groups['-noindex'] !== [] && $objects[] = $noindex;
+        foreach (array_filter($groups) as $suffix => $routes) {
+            $https = [...array_filter($middlewares, fn (array $object): bool => $object['kind'] === 'Middleware'), ...($suffix === '' ? [] : [$noindex])];
+            $objects[] = $this->ingress($this->spec->name.$suffix, $this->rules($routes), true, $https);
+            $objects[] = $this->ingress("{$this->spec->name}$suffix-http", $this->rules($routes), false, $ingress->forceHttps ? [$redirect] : $https);
+        }
         foreach ($this->redirects() as $from => $to) {
             $name = "{$this->spec->name}-www-{$this->hash($from)}";
             $port = array_find($this->spec->routes, fn (Route $route): bool => $route->host === $to)->port;
@@ -77,9 +82,25 @@ final readonly class IngressRenderer
         return $made;
     }
 
+    /**
+     * @param  array<Route>  $routes
+     * @return array<string, list<array>>
+     */
+    private function rules(array $routes): array
+    {
+        $rules = [];
+        foreach ($routes as $route) {
+            $rules[$route->host][] = $this->path($route->path, $route->port);
+        }
+
+        return $rules;
+    }
+
     private function path(string $path, int $port): array
     {
-        return ['path' => $path, 'pathType' => 'Prefix', 'backend' => ['service' => ['name' => $this->spec->name, 'port' => ['number' => $port]]]];
+        [$name, $port] = $this->spec->maintenance === null ? [$this->spec->name, $port] : [MaintenanceRenderer::nameFor($this->spec), MaintenanceRenderer::PORT];
+
+        return ['path' => $path, 'pathType' => 'Prefix', 'backend' => ['service' => ['name' => $name, 'port' => ['number' => $port]]]];
     }
 
     private function middleware(string $suffix, array $spec): array

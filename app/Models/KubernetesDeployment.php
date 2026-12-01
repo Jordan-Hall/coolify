@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\KubernetesDeploymentStage;
 use App\Enums\KubernetesDeploymentStatus;
+use App\Services\Kubernetes\Deploy\File;
 use App\Services\Kubernetes\Deploy\WorkloadSpec;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -49,9 +50,16 @@ class KubernetesDeployment extends BaseModel
         $query->whereNotNull('active_workload_id');
     }
 
+    /** With the maintenance page of now, so that a deployment neither takes it away nor brings it back. */
     public function workloadSpec(): WorkloadSpec
     {
-        return WorkloadSpec::fromArray($this->spec);
+        return WorkloadSpec::fromArray(['maintenance' => $this->workload->maintenance()] + $this->spec);
+    }
+
+    /** Who holds it is the only one that writes the objects of the workload. */
+    public static function lockName(int $id): string
+    {
+        return "kubernetes-deployment:$id";
     }
 
     /** Adds a line to the log, without the values of secrets. */
@@ -59,7 +67,7 @@ class KubernetesDeployment extends BaseModel
     {
         $spec = $this->workloadSpec();
         // A longer value first, or a part of it would stay.
-        $hidden = array_filter([...array_values($spec->environment), ...array_values($spec->files), (string) $spec->ingress?->basicAuth], fn (string $value): bool => strlen($value) >= 4);
+        $hidden = array_filter([...array_values($spec->environment), ...array_values($spec->files), ...array_map(fn (File $file): string => $file->content, $spec->mounts), (string) $spec->ingress?->basicAuth], fn (string $value): bool => strlen($value) >= 4);
         usort($hidden, fn (string $a, string $b): int => strlen($b) <=> strlen($a));
         $text = str_replace($hidden, '(hidden)', $text);
         $this->log = [...array_slice($this->log ?? [], -4999), ['at' => now()->toIso8601ZuluString(), 'stage' => $this->stage->value, 'type' => $type, 'text' => mb_substr($text, 0, 4000)]];

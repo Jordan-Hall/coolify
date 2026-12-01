@@ -40,6 +40,11 @@ class Tag extends BaseModel
         return $this->morphedByMany(Application::class, 'taggable');
     }
 
+    public function kubernetesWorkloads()
+    {
+        return $this->morphedByMany(KubernetesWorkload::class, 'taggable');
+    }
+
     public function services()
     {
         return $this->morphedByMany(Service::class, 'taggable');

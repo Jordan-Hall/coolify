@@ -52,6 +52,8 @@ return new class extends Migration
             $table->string('memory_request')->nullable()->default('64Mi');
             $table->string('memory_limit')->nullable()->default('512Mi');
             $table->unsignedInteger('gpus')->default(0);
+            $table->string('gpu_resource')->default('nvidia.com/gpu');
+            $table->json('node_selector')->nullable();
             $table->string('pod_profile')->default('restricted');
             $table->unsignedBigInteger('run_as_user')->nullable();
             $table->unsignedBigInteger('fs_group')->nullable();
@@ -92,6 +94,11 @@ return new class extends Migration
             $table->boolean('is_gzip_enabled')->default(true);
             $table->boolean('is_stripprefix_enabled')->default(true);
 
+            $table->boolean('is_maintenance_enabled')->default(false);
+            $table->longText('maintenance_page')->nullable();
+            $table->boolean('is_auto_cancel_enabled')->default(false);
+            $table->boolean('is_auto_deploy_enabled')->default(true);
+
             $table->boolean('is_env_sorting_enabled')->default(false);
             $table->boolean('include_coolify_default_variables')->default(true);
             $table->boolean('redact_all_env_values_in_logs')->default(false);
@@ -117,6 +124,17 @@ return new class extends Migration
             $table->timestamp('detached_at')->nullable();
             $table->timestamps();
             $table->unique(['kubernetes_workload_id', 'name']);
+        });
+
+        Schema::create('kubernetes_files', function (Blueprint $table) {
+            $table->id();
+            $table->string('uuid')->unique();
+            $table->foreignId('kubernetes_workload_id')->constrained()->cascadeOnDelete();
+            $table->string('mount_path', 512);
+            $table->longText('content');
+            $table->unsignedInteger('mode')->default(0444);
+            $table->timestamps();
+            $table->unique(['kubernetes_workload_id', 'mount_path']);
         });
 
         Schema::create('kubernetes_deployments', function (Blueprint $table) {
@@ -155,6 +173,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('kubernetes_deployments');
+        Schema::dropIfExists('kubernetes_files');
         Schema::dropIfExists('kubernetes_volumes');
         Schema::dropIfExists('kubernetes_workloads');
         Schema::table('kubernetes_namespaces', fn (Blueprint $table) => $table->dropColumn('is_deployable'));

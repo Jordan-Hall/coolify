@@ -32,7 +32,7 @@ beforeEach(function () {
 test('every setting reaches the spec', function () {
     $this->workload->update([
         'replicas' => 2, 'max_replicas' => 5, 'cpu_target' => 60, 'ports' => [3000], 'published_ports' => [30080 => 3000],
-        'domain_routes' => [['host' => 'a.test', 'port' => 3000, 'path' => '/api']], 'cpu_request' => '1', 'cpu_limit' => '2', 'memory_request' => '1Gi', 'memory_limit' => '2Gi',
+        'domain_routes' => [['host' => 'a.test', 'port' => 3000, 'path' => '/api', 'noindex' => true]], 'gpu_resource' => 'amd.com/gpu', 'node_selector' => ['zone' => 'a'], 'is_maintenance_enabled' => true, 'maintenance_page' => '<p>', 'cpu_request' => '1', 'cpu_limit' => '2', 'memory_request' => '1Gi', 'memory_limit' => '2Gi',
         'gpus' => 1, 'pod_profile' => 'baseline', 'run_as_user' => 0, 'fs_group' => 7, 'capabilities' => ['CHOWN'], 'read_only_root' => true,
         'command' => ['run'], 'arguments' => ['-v'], 'custom_labels' => ['team' => 'a'], 'drain_seconds' => 1, 'stop_seconds' => 2, 'restarts' => 3,
         'health_check_enabled' => true, 'health_check_path' => '/up', 'www_redirect' => 'www', 'force_https' => false, 'permanent_redirect' => false,
@@ -41,6 +41,7 @@ test('every setting reaches the spec', function () {
     ]);
     $this->workload->volumes()->create(['name' => 'data', 'mount_path' => '/data', 'size' => '5Gi', 'storage_class' => 'fast', 'is_shared' => true]);
     $this->workload->volumes()->create(['name' => 'old', 'mount_path' => '/old', 'detached_at' => now()]);
+    $this->workload->files()->create(['mount_path' => '/etc/a', 'content' => 'x', 'mode' => 0400]);
     $spec = $this->workload->fresh()->spec();
 
     expect($spec->problems())->toBe([])
@@ -49,7 +50,9 @@ test('every setting reaches the spec', function () {
         ->and([$spec->cpuRequest, $spec->cpuLimit, $spec->memoryRequest, $spec->memoryLimit, $spec->gpus])->toBe(['1', '2', '1Gi', '2Gi', 1])
         ->and([$spec->profile, $spec->runAsUser, $spec->fsGroup, $spec->capabilities, $spec->readOnlyRoot])->toBe([PodProfile::Baseline, 0, 7, ['CHOWN'], true])
         ->and([$spec->command, $spec->arguments, $spec->labels, $spec->drainSeconds, $spec->stopSeconds, $spec->restarts])->toBe([['run'], ['-v'], ['team' => 'a'], 1, 2, 3])
-        ->and(get_object_vars($spec->routes[0]))->toBe(['host' => 'a.test', 'port' => 3000, 'path' => '/api'])
+        ->and(get_object_vars($spec->routes[0]))->toBe(['host' => 'a.test', 'port' => 3000, 'path' => '/api', 'noindex' => true])
+        ->and([$spec->gpuResource, $spec->nodeSelector, $spec->maintenance])->toBe(['amd.com/gpu', ['zone' => 'a'], '<p>'])
+        ->and(get_object_vars($spec->mounts[0]))->toBe(['path' => '/etc/a', 'content' => 'x', 'mode' => 0400])
         ->and(get_object_vars($spec->volumes[0]))->toBe(['name' => 'data', 'path' => '/data', 'size' => '5Gi', 'class' => 'fast', 'isShared' => true, 'isReadOnly' => false, 'claim' => null])
         ->and($spec->volumes)->toHaveCount(1)
         ->and([$spec->healthCheck->port, $spec->healthCheck->target])->toBe([3000, '/up'])

@@ -76,6 +76,9 @@ return [
     // Set by the Helm chart. Every other install runs in Docker.
     'kubernetes' => [
         'enabled' => env('COOLIFY_RUNTIME') === 'kubernetes',
+
+        // Serves the maintenance page of an application in a cluster.
+        'maintenance_image' => env('KUBERNETES_MAINTENANCE_IMAGE', 'docker.io/nginxinc/nginx-unprivileged:1.29-alpine'),
         'role' => env('COOLIFY_POD_ROLE'),
         // Who upgrades this installation: helm or coolifyctl.
         'owner' => env('COOLIFY_OWNER', 'helm'),
