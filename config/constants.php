@@ -77,6 +77,19 @@ return [
     'kubernetes' => [
         'enabled' => env('COOLIFY_RUNTIME') === 'kubernetes',
         'role' => env('COOLIFY_POD_ROLE'),
+        // Who upgrades this installation: helm or coolifyctl.
+        'owner' => env('COOLIFY_OWNER', 'helm'),
+        'release' => env('COOLIFY_RELEASE', 'coolify'),
+        'namespace' => env('COOLIFY_NAMESPACE', 'coolify-system'),
+        'chart' => env('COOLIFY_CHART'),
+        'chart_version' => env('COOLIFY_CHART_VERSION'),
+        // The chart of this version, the programs and the API that the upgrade uses.
+        'chart_path' => base_path('kubernetes/chart/coolify'),
+        'helm' => 'helm',
+        'api_url' => 'https://kubernetes.default.svc',
+        'token_file' => '/var/run/secrets/kubernetes.io/serviceaccount/token',
+        'ca_file' => '/var/run/secrets/kubernetes.io/serviceaccount/ca.crt',
+        'upgrade_job_file' => '/etc/coolify/upgrade/job.json',
         // The chart has a root user secret: without a user, nobody else may register as the root user.
         'root_user_required' => (bool) env('ROOT_USER_REQUIRED', false),
     ],

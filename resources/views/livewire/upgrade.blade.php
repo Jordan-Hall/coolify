@@ -131,8 +131,8 @@
                                     <template x-if="upgradeError">
                                         <div class="flex flex-col gap-3">
                                             <p class="text-[12px] leading-5" style="color: var(--coollabs-subtle)">
-                                                Check the logs on the server at
-                                                <span class="font-mono text-neutral-700 dark:text-fg">/data/coolify/source/upgrade*</span>.
+                                                {{ config('constants.kubernetes.enabled') ? 'Check the logs with' : 'Check the logs on the server at' }}
+                                                <span class="font-mono text-neutral-700 dark:text-fg break-all">{{ config('constants.kubernetes.enabled') ? \App\Services\CoolifyUpgradeStatus::logLocation() : '/data/coolify/source/upgrade*' }}</span>.
                                             </p>
                                             <div
                                                 class="flex flex-wrap justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
@@ -168,9 +168,16 @@
                                         <a class="font-medium text-coollabs underline decoration-coollabs/30 underline-offset-2 hover:decoration-coollabs dark:text-brand-light dark:decoration-brand-light/30 dark:hover:decoration-brand-light"
                                             href="https://coolify.io/docs/upgrade" target="_blank"
                                             rel="noopener noreferrer">upgrade guide</a>
-                                        or the logs on the server at
-                                        <span class="font-mono text-neutral-700 dark:text-fg">/data/coolify/source/upgrade*</span>.
+                                        {{ config('constants.kubernetes.enabled') ? 'or the logs with' : 'or the logs on the server at' }}
+                                        <span class="font-mono text-neutral-700 dark:text-fg break-all">{{ config('constants.kubernetes.enabled') ? \App\Services\CoolifyUpgradeStatus::logLocation() : '/data/coolify/source/upgrade*' }}</span>.
                                     </p>
+
+                                    @if ($this->helmCommand !== '')
+                                        <x-callout type="info" title="Helm manages this installation">
+                                            <p>Run this command where you run Helm. With Argo CD or Flux, change the version there.</p>
+                                        </x-callout>
+                                        <pre class="overflow-x-auto rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 font-mono text-[12px] leading-5 text-neutral-700 select-all dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-fg">{{ $this->helmCommand }}</pre>
+                                    @endif
 
                                     <div
                                         class="flex flex-wrap items-center justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
@@ -179,9 +186,11 @@
                                                 Simulate
                                             </x-forms.button>
                                         </template>
+                                        @if ($this->helmCommand === '')
                                         <x-forms.button @click="confirmed" isHighlighted type="button">
                                             Upgrade now
                                         </x-forms.button>
+                                        @endif
                                     </div>
                                 </div>
                             </template>

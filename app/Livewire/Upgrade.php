@@ -6,6 +6,8 @@ use App\Actions\Server\UpdateCoolify;
 use App\Models\InstanceSettings;
 use App\Models\Server;
 use App\Services\CoolifyUpgradeStatus;
+use App\Support\Kubernetes\Upgrade as KubernetesUpgrade;
+use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 class Upgrade extends Component
@@ -29,6 +31,15 @@ class Upgrade extends Component
     public function mount()
     {
         $this->refreshUpgradeState();
+    }
+
+    /** The command that upgrades an installation of Helm, else empty. */
+    #[Computed]
+    public function helmCommand(): string
+    {
+        return KubernetesUpgrade::ownedByHelm() && KubernetesUpgrade::isVersion($this->latestVersion)
+            ? KubernetesUpgrade::helmCommand($this->latestVersion)
+            : '';
     }
 
     public function checkUpdate()
@@ -81,6 +92,9 @@ class Upgrade extends Component
             if ($this->updateInProgress) {
                 return;
             }
+            if (KubernetesUpgrade::ownedByHelm()) {
+                throw new \RuntimeException('Helm manages this installation. Upgrade it with Helm.');
+            }
             $this->updateInProgress = true;
             dispatch(function () {
                 try {
@@ -88,7 +102,7 @@ class Upgrade extends Component
                 } catch (\Throwable $e) {
                     report($e);
                     try {
-                        CoolifyUpgradeStatus::writeError(Server::findOrFail(0), $e->getMessage());
+                        CoolifyUpgradeStatus::reportError($e->getMessage());
                     } catch (\Throwable $statusException) {
                         report($statusException);
                     }
@@ -111,6 +125,14 @@ class Upgrade extends Component
         // Only root team members can view upgrade status
         if (auth()->user()?->currentTeam()?->id !== 0) {
             return ['status' => 'none'];
+        }
+
+        if (config('constants.kubernetes.enabled')) {
+            return rescue(fn () => CoolifyUpgradeStatus::fromFile(
+                content: KubernetesUpgrade::statusLine(),
+                runningVersion: (string) config('constants.coolify.version'),
+                targetVersion: KubernetesUpgrade::current()?->target_version ?: $this->latestVersion,
+            ), ['status' => 'none']);
         }
 
         $server = Server::find(0);

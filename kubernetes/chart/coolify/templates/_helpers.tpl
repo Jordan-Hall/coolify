@@ -29,8 +29,8 @@ helm.sh/chart: {{ printf "%s-%s" .root.Chart.Name .root.Chart.Version | replace 
 {{- end }}
 
 {{- define "coolify.podSettings" -}}
-serviceAccountName: {{ include "coolify.name" .root }}
-automountServiceAccountToken: false
+serviceAccountName: {{ .serviceAccount | default (include "coolify.name" .root) }}
+automountServiceAccountToken: {{ if .serviceAccount }}true{{ else }}false{{ end }}
 enableServiceLinks: false
 securityContext:
   runAsNonRoot: true

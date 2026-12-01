@@ -10,6 +10,8 @@ imagePullSecrets: []
 
 # Who upgrades this installation: helm (Helm, Argo CD or Flux) or coolifyctl (the install script).
 owner: helm
+# Where the dashboard says new versions of this chart are.
+chart: oci://ghcr.io/coollabsio/charts/coolify
 
 # The Secret with APP_ID, APP_KEY, DB_PASSWORD, REDIS_PASSWORD, PUSHER_APP_ID, PUSHER_APP_KEY, PUSHER_APP_SECRET.
 # Empty: Helm generates it once and never changes or deletes it. GitOps tools must give an existing Secret.
@@ -108,6 +110,10 @@ migration:
   resources:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {memory: 1Gi}
+upgrader:
+  resources:
+    requests: {cpu: 10m, memory: 96Mi}
+    limits: {memory: 512Mi}
 
 networkPolicy:
   enabled: true

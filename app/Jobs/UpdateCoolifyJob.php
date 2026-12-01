@@ -7,6 +7,7 @@ use App\Exceptions\UpgradeAlreadyRunningException;
 use App\Models\Server;
 use App\Services\AutoUpdateNotifier;
 use App\Services\CoolifyUpgradeStatus;
+use App\Support\Kubernetes\Upgrade;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -28,6 +29,11 @@ class UpdateCoolifyJob implements ShouldBeEncrypted, ShouldQueue
 
     public function handle(): void
     {
+        if (Upgrade::ownedByHelm()) {
+            Log::info('Helm manages this installation. Skipping update.');
+
+            return;
+        }
         try {
             CheckForUpdatesJob::dispatchSync();
             $settings = instanceSettings();
@@ -37,24 +43,21 @@ class UpdateCoolifyJob implements ShouldBeEncrypted, ShouldQueue
                 return;
             }
 
-            $server = Server::findOrFail(0);
-            if (! $server) {
-                Log::error('Server not found. Cannot proceed with update.');
-
-                return;
+            if (! config('constants.kubernetes.enabled')) {
+                Server::findOrFail(0);
             }
 
             Log::info('Starting Coolify update process...');
             UpdateCoolify::run(false); // false means it's not a manual update
 
-            Log::info('Coolify upgrade script started. Result: /data/coolify/source/.upgrade-status, log: /data/coolify/source/upgrade-*.log.');
+            Log::info('Coolify upgrade started. Log: '.CoolifyUpgradeStatus::logLocation());
         } catch (UpgradeAlreadyRunningException $e) {
             // The running upgrade keeps its saved attempt, so its result is still reported.
             Log::warning('Automatic update skipped: '.$e->getMessage());
         } catch (\Throwable $e) {
             Log::error('UpdateCoolifyJob failed: '.$e->getMessage());
             try {
-                CoolifyUpgradeStatus::writeError(Server::findOrFail(0), $e->getMessage());
+                CoolifyUpgradeStatus::reportError($e->getMessage());
             } catch (\Throwable $statusException) {
                 report($statusException);
             }

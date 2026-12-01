@@ -17,6 +17,11 @@
                         Check now
                     </x-forms.button>
                 </x-slot:actions>
+                @if (\App\Support\Kubernetes\Upgrade::ownedByHelm())
+                    <x-callout type="info" title="Helm manages this installation">
+                        Coolify shows new versions, but Helm, Argo CD or Flux installs them. Automatic updates do not run.
+                    </x-callout>
+                @endif
                 <div class="grid gap-4 lg:grid-cols-2">
                     {{-- Not live: a live update clears the dirty state, so the unsaved bar never opened for a channel change. --}}
                     <x-forms.listbox id="update_channel" label="Channel" :options="[

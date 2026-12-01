@@ -271,3 +271,54 @@ it('does not use the realtime host name that Coolify ignores', function () {
         ->and($config['REALTIME_HOST'])->toBe('coolify-ws')
         ->and($objects)->toHaveKey('Service/coolify-ws');
 });
+
+it('gives rights to the upgrader only, and only when coolifyctl owns the installation', function () {
+    $helm = renderChart();
+    expect(json_encode($helm))->not->toContain('upgrade-job')
+        ->and(preg_grep('#^(Role|RoleBinding)/#', array_keys($helm)))->toBe([]);
+
+    $objects = renderChart(['owner' => 'coolifyctl']);
+    $tokens = array_filter(chartPods($objects), fn ($pod) => $pod['spec']['automountServiceAccountToken']);
+    expect(array_keys($tokens))->toBe(['Deployment/coolify-upgrader'])
+        ->and($tokens['Deployment/coolify-upgrader']['spec']['serviceAccountName'])->toBe('coolify-upgrader')
+        ->and($objects['RoleBinding/coolify-upgrader']['subjects'])->toBe([['kind' => 'ServiceAccount', 'name' => 'coolify-upgrader', 'namespace' => 'coolify-system']])
+        ->and(preg_grep('#^Cluster#', array_keys($objects)))->toBe([]);
+    foreach ($objects['Role/coolify-upgrader']['rules'] as $rule) {
+        expect($rule['resources'])->not->toContain('*')->and($rule['verbs'])->not->toContain('*', 'escalate', 'bind', 'impersonate');
+    }
+    $database = $objects['NetworkPolicy/coolify-db']['spec']['ingress'][0]['from'][0]['podSelector']['matchExpressions'][0]['values'];
+    expect($database)->toContain('upgrader', 'upgrade')
+        ->and($objects['NetworkPolicy/coolify-upgrader']['spec']['ingress'])->toBe([]);
+});
+
+it('may change every kind of object that the chart makes', function () {
+    $objects = renderChart(['owner' => 'coolifyctl', 'ingress.enabled' => 'true', 'domain' => 'c.test']);
+    $resources = array_merge(...array_column($objects['Role/coolify-upgrader']['rules'], 'resources'));
+    foreach ($objects as $object) {
+        $plural = strtolower($object['kind']).'s';
+        expect($resources)->toContain(['ingresss' => 'ingresses', 'networkpolicys' => 'networkpolicies'][$plural] ?? $plural);
+    }
+});
+
+it('prepares an upgrade Job of which only the version and the number change', function (array $set) {
+    $objects = renderChart(['owner' => 'coolifyctl', 'image.repository' => 'registry.test:5443/coolify', 'extraCa.configMap' => 'company-ca'] + $set);
+    $job = json_decode($objects['ConfigMap/coolify-upgrade-job']['data']['job.json'], true);
+    $pod = $job['spec']['template']['spec'];
+
+    expect($job['metadata']['name'])->toBe('coolify-upgrade-__ID__')
+        ->and($pod['containers'][0]['command'])->toBe(['php', 'artisan', 'kubernetes:helm-upgrade', '__ID__'])
+        ->and($pod['serviceAccountName'])->toBe('coolify-upgrader')
+        ->and($pod['securityContext']['runAsNonRoot'])->toBeTrue()
+        ->and($job['spec']['backoffLimit'])->toBe(0);
+    foreach ([...$pod['containers'], ...$pod['initContainers']] as $container) {
+        expect($container['image'])->toBe('registry.test:5443/coolify:__VERSION__');
+    }
+})->with([[['image.tag' => '5.0.0']], [['image.digest' => 'sha256:'.str_repeat('a', 64)]]]);
+
+it('tells Coolify who owns it and where its chart is', function () {
+    $data = renderChart(['chart' => 'oci://registry.test/charts/coolify'])['ConfigMap/coolify-config']['data'];
+
+    expect($data['COOLIFY_OWNER'])->toBe('helm')
+        ->and($data['COOLIFY_CHART'])->toBe('oci://registry.test/charts/coolify')
+        ->and($data)->toHaveKey('COOLIFY_CHART_VERSION');
+});

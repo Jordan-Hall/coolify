@@ -13,6 +13,8 @@ data:
   "COOLIFY_RUNTIME" "kubernetes"
   "COOLIFY_OWNER" .Values.owner
   "COOLIFY_RELEASE" .Release.Name
+  "COOLIFY_CHART" .Values.chart
+  "COOLIFY_CHART_VERSION" .Chart.Version
   "COOLIFY_NAMESPACE" .Release.Namespace
   "DB_HOST" (ternary (printf "%s-db" $name) .Values.postgresql.external.host .Values.postgresql.enabled)
   "DB_PORT" (ternary "5432" (.Values.postgresql.external.port | toString) .Values.postgresql.enabled)

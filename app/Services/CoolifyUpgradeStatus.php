@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Server;
+use App\Support\Kubernetes\Upgrade;
 use DateTimeInterface;
 
 class CoolifyUpgradeStatus
@@ -122,6 +123,35 @@ class CoolifyUpgradeStatus
             .escapeshellarg(self::LOCK_FILE).' '
             .escapeshellarg(base64_encode(trim($expected))).' '
             .escapeshellarg(base64_encode($line));
+    }
+
+    /** The status on the Docker host, or of the upgrade on Kubernetes. */
+    public static function read(): string
+    {
+        if (config('constants.kubernetes.enabled')) {
+            return Upgrade::statusLine();
+        }
+        $server = Server::find(0);
+
+        return $server ? (string) instant_remote_process(['cat '.self::FILE.' 2>/dev/null || true'], $server, false) : '';
+    }
+
+    /** Records an error that stopped an upgrade before it started. A running upgrade keeps its status. */
+    public static function reportError(string $message): void
+    {
+        if (! config('constants.kubernetes.enabled')) {
+            self::writeError(Server::findOrFail(0), $message);
+        } elseif (! self::isRunning(Upgrade::statusLine())) {
+            Upgrade::fail($message);
+        }
+    }
+
+    /** Where the log of an upgrade is. */
+    public static function logLocation(): string
+    {
+        return config('constants.kubernetes.enabled')
+            ? 'kubectl -n '.config('constants.kubernetes.namespace').' logs -l app.kubernetes.io/component=upgrade --tail=-1'
+            : '/data/coolify/source/upgrade-*.log';
     }
 
     public static function isRunning(string $content, ?DateTimeInterface $now = null): bool

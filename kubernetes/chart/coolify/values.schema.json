@@ -34,6 +34,9 @@
         "coolifyctl"
       ]
     },
+    "chart": {
+      "type": "string"
+    },
     "existingSecret": {
       "type": "string"
     },
@@ -301,6 +304,15 @@
       }
     },
     "migration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "resources": {
+          "type": "object"
+        }
+      }
+    },
+    "upgrader": {
       "type": "object",
       "additionalProperties": false,
       "properties": {

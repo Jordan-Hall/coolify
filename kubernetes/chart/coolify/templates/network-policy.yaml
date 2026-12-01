@@ -2,6 +2,7 @@
 {{- $root := . }}
 {{- $name := include "coolify.name" . }}
 {{- $clients := list "web" "worker" "scheduler" "realtime" "flux" "migration" }}
+{{- if eq .Values.owner "coolifyctl" }}{{ $clients = concat $clients (list "upgrader" "upgrade") }}{{ end }}
 {{- /* Flux takes commands for every server, so only the pods that send them may connect. */}}
 {{- $fluxClients := list "web" "worker" "scheduler" }}
 {{- range list
@@ -12,6 +13,8 @@
   (dict "suffix" "flux" "component" "flux" "public" (list 7443) "internal" (list 7080))
   (dict "suffix" "worker" "component" "worker" "public" list "internal" list)
   (dict "suffix" "scheduler" "component" "scheduler" "public" list "internal" list)
+  (dict "suffix" "upgrader" "component" "upgrader" "public" list "internal" list)
+  (dict "suffix" "upgrade" "component" "upgrade" "public" list "internal" list)
 }}
 ---
 apiVersion: networking.k8s.io/v1

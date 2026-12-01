@@ -8,6 +8,7 @@ use App\Models\Server;
 use App\Models\StandalonePostgresql;
 use App\Services\AutoUpdateNotifier;
 use App\Services\CoolifyUpgradeStatus;
+use App\Support\Kubernetes\Upgrade;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -34,13 +35,14 @@ class UpdateCoolify
         }
         $settings = instanceSettings();
         $this->server = Server::find(0);
-        if (! $this->server) {
+        if (! $this->server && ! config('constants.kubernetes.enabled')) {
             return;
         }
 
         if ($settings->update_channel === 'custom') {
             if ($manual_update && filled($settings->update_custom_tag)) {
                 $this->latestVersion = $settings->update_custom_tag;
+                $this->ensureCoolifyUpgradesItself();
                 $this->backupDatabase();
                 $this->ensureNoUpgradeIsRunning();
                 $this->update(registryUrl: 'ghcr.io');
@@ -125,10 +127,13 @@ class UpdateCoolify
             ]);
             throw new \Exception(
                 "Cannot downgrade from {$this->currentVersion} to {$this->latestVersion}. ".
-                'If you need to downgrade, please do so manually via Docker commands.'
+                (config('constants.kubernetes.enabled')
+                    ? 'To go back, restore the backup of the upgrade and install the old version.'
+                    : 'If you need to downgrade, please do so manually via Docker commands.')
             );
         }
 
+        $this->ensureCoolifyUpgradesItself();
         $this->backupDatabase();
         // Check the lock before the attempt is saved, so a running upgrade keeps its own saved attempt.
         $this->ensureNoUpgradeIsRunning();
@@ -160,8 +165,22 @@ class UpdateCoolify
         }
     }
 
+    /** An upgrade beside Helm would be undone by the next run of Helm, Argo CD or Flux. */
+    private function ensureCoolifyUpgradesItself(): void
+    {
+        if (Upgrade::ownedByHelm()) {
+            throw new \RuntimeException('Helm manages this installation. Upgrade it with: '.Upgrade::helmCommand((string) $this->latestVersion));
+        }
+    }
+
     private function update(?string $registryUrl = null)
     {
+        if (config('constants.kubernetes.enabled')) {
+            Upgrade::request((string) $this->latestVersion);
+
+            return;
+        }
+
         $latestHelperImageVersion = getHelperVersion();
         $upgradeScriptUrl = $this->upgradeScriptUrl ?? config('constants.coolify.upgrade_script_url');
         $registryUrl ??= coolifyRegistryUrl();
@@ -190,6 +209,10 @@ class UpdateCoolify
 
     protected function readUpgradeStatus(): ?string
     {
+        if (config('constants.kubernetes.enabled')) {
+            return Upgrade::statusLine();
+        }
+
         return instant_remote_process(
             ['cat '.CoolifyUpgradeStatus::FILE.' 2>/dev/null || true'],
             $this->server,
