@@ -86,6 +86,8 @@ it('puts the version before back although a volume is larger since', function ()
     expect($world->get('PersistentVolumeClaim', $claim)['spec']['resources']['requests']['storage'])->toBe('2Gi');
     $world->pods(updated: 0, conditions: [['type' => 'Progressing', 'status' => 'False', 'reason' => 'ProgressDeadlineExceeded']]);
     $world->step($deployment);
+    $world->pods();
+    $world->step($deployment);
     expect($deployment->refresh()->message)->toContain('The version before it is back')
         ->and($world->get('PersistentVolumeClaim', $claim)['spec']['resources']['requests']['storage'])->toBe('2Gi')
         ->and($world->get('Deployment', 'web')['spec']['template']['spec']['containers'][0]['image'])->toBe($world->workload->image);
@@ -133,7 +135,48 @@ it('serves the old port and the new one until every pod is new', function () {
     $world->step($deployment);
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and(($this->port)())->toContain(8080, 9090);
+    expect($deployment->refresh()->status)->toBe(Status::Running);
+    $world->pods(replicas: 2, updated: 1);
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Running)->and(($this->port)())->toContain(8080, 9090);
+    $world->pods();
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and(($this->port)())->toBe([8080])->and(($this->policyPorts)())->not->toContain(9090);
+});
+
+it('closes the ports of a version that did not stay, also when its pods do not go', function () {
+    $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)]]);
+    $world->finish(($this->deploy)());
+    $world->workload->update(['ports' => [9090], 'domain_routes' => [($this->route)('shop.example.com', 9090)]]);
+    $world->until($deployment = ($this->deploy)(), 'start');
+    $world->step($deployment);
+    DeployWorkload::cancel($deployment->refresh());
+    $world->pods(replicas: 2, updated: 1);
+    $world->step($deployment);
+    $world->fake->change($world->ref('Deployment', 'web'), fn (array $live): array => array_replace_recursive($live, ['status' => ['observedGeneration' => 0]]));
+    $this->travel(11)->minutes();
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and(($this->port)())->toBe([80]);
+});
+
+it('closes a published port when a first deployment is cancelled', function () {
+    $world = ($this->make)(['published_ports' => [31000 => 80], 'domain_routes' => [($this->route)('shop.example.com')]]);
+    $world->until($deployment = ($this->deploy)(), 'start');
+    expect($world->get('Service', 'web-public'))->not->toBeNull()->and(count($world->get('NetworkPolicy', 'web')['spec']['ingress']))->toBe(3);
+    DeployWorkload::cancel($deployment->refresh());
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($world->get('Service', 'web-public'))->toBeNull()
+        ->and(count($world->get('NetworkPolicy', 'web')['spec']['ingress']))->toBe(1);
+});
+
+it('gives the maintenance page no label that a person chose', function () {
+    $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com')], 'custom_labels' => ['app' => 'payments']]);
+    SwitchMaintenance::run($world->workload, true, 'Back soon.');
+    $world->finish(($this->deploy)());
+    $page = $world->get('Deployment', 'web-maintenance');
+    expect($page['metadata']['labels'])->toHaveKey('app', 'payments')
+        ->and($page['spec']['template']['metadata']['labels'])->not->toHaveKey('app')
+        ->and(array_keys($page['spec']['template']['metadata']['labels']))->not->toContain('app.kubernetes.io/name');
 });
 
 it('changes a published port to another one behind it only when every pod is new', function () {
@@ -156,6 +199,8 @@ it('brings an application with an autoscaler back when its stop is cancelled', f
     $world->step($stop);
     expect($world->get('Deployment', 'web')['spec']['replicas'])->toBe(0);
     DeployWorkload::cancel($stop->refresh());
+    $world->step($stop);
+    $world->pods();
     $world->step($stop);
     expect($world->get('Deployment', 'web')['spec']['replicas'])->toBe(2)->and($world->workload->fresh()->desired_state)->toBe('running')
         ->and($world->has('HorizontalPodAutoscaler', 'web'))->toBeTrue();
@@ -209,6 +254,8 @@ it('puts the version before back when a worker breaks, and gives up when that br
     $job->failed(new RuntimeException('It broke.'));
     expect($deployment->refresh()->status)->toBe(Status::Running)->and($deployment->ending)->toBe(Status::Failed);
     Queue::assertPushed(DeployKubernetesWorkloadJob::class, fn ($pushed): bool => $pushed->deployment->is($deployment));
+    $world->step($deployment);
+    $world->pods();
     $world->step($deployment);
     expect($deployment->refresh()->status)->toBe(Status::Failed)
         ->and($world->get('Deployment', 'web')['spec']['template']['spec']['containers'][0]['image'])->toBe($world->workload->image);
@@ -293,7 +340,7 @@ it('gives no label that a Service of somebody else may look for to the pods', fu
     $world = ($this->make)(['custom_labels' => ['app' => 'payments', 'example.com/team' => 'a']]);
     $manifest = new WorkloadRenderer($world->workload->spec())->deployment();
     expect($manifest['metadata']['labels'])->toHaveKey('app', 'payments')
-        ->and(array_keys($manifest['spec']['template']['metadata']['labels']))->not->toContain('app', 'example.com/team')
+        ->and(array_keys($manifest['spec']['template']['metadata']['labels']))->not->toContain('app', 'example.com/team', 'app.kubernetes.io/name')
         ->and($manifest['spec']['template']['metadata']['labels'])->not->toHaveKey('app')
         ->and($manifest['spec']['template']['metadata'])->not->toHaveKey('annotations');
     $world->workload->update(['custom_labels' => ['app' => 'orders']]);

@@ -88,6 +88,8 @@ it('puts the version before it back when the new pods never get ready', function
     expect(($this->image)())->toBe('nginx:bad');
     $this->world->pods(2, 1, 1, [['type' => 'Progressing', 'status' => 'False', 'reason' => 'ProgressDeadlineExceeded']]);
     $this->world->step($deployment);
+    $this->world->pods();
+    $this->world->step($deployment);
 
     expect($deployment->status)->toBe(Status::Failed)->and($deployment->message)->toContain('did not get ready')->toContain('is back')
         ->and(($this->image)())->toBe('nginx:1')->and($this->world->names('Secret'))->toBe($secrets)
@@ -245,7 +247,9 @@ it('does not call it a success when a worker was lost while the version before i
     $deployment->update(['ending' => Status::Cancelled, 'ending_message' => 'The deployment was stopped.']);
     $this->world->pods();
 
-    expect($this->world->step($deployment)->status)->toBe(Status::Cancelled)->and(($this->image)())->toBe('nginx:1');
+    expect($this->world->step($deployment)->status)->toBe(Status::Running)->and(($this->image)())->toBe('nginx:1');
+    $this->world->pods();
+    expect($this->world->step($deployment)->status)->toBe(Status::Cancelled);
 });
 
 it('goes back to the image of an earlier deployment', function () {
@@ -297,6 +301,8 @@ it('stops a deployment and leaves what ran before', function () {
     $deployment = $this->world->step($this->world->until(($this->deploy)(), 'start'));
     expect(($this->image)())->toBe('nginx:2');
     DeployWorkload::cancel($deployment);
+    $this->world->step($deployment);
+    $this->world->pods();
     $this->world->step($deployment);
 
     expect($deployment->status)->toBe(Status::Cancelled)->and(($this->image)())->toBe('nginx:1')

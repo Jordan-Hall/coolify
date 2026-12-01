@@ -20,8 +20,11 @@ final readonly class MaintenanceRenderer
         }
         CONF;
 
-    /** @param  array<string, string>  $labels */
-    public function __construct(private WorkloadSpec $spec, private array $labels) {}
+    /**
+     * @param  array<string, string>  $labels
+     * @param  array<string, string>  $podLabels
+     */
+    public function __construct(private WorkloadSpec $spec, private array $labels, private array $podLabels) {}
 
     /** @return list<array> */
     public function objects(): array
@@ -30,7 +33,7 @@ final readonly class MaintenanceRenderer
         if ($page === null || $this->spec->ingress === null || $this->spec->routes === []) {
             return [];
         }
-        $labels = [...$this->labels, WorkloadRenderer::ROLE => self::ROLE];
+        $labels = [...$this->podLabels, WorkloadRenderer::ROLE => self::ROLE];
         $selector = [WorkloadRenderer::WORKLOAD => $this->spec->uuid, WorkloadRenderer::ROLE => self::ROLE];
         // The environment of the pods that work may not decide what this pod does, so it has nothing of theirs.
         $pod = [

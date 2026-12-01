@@ -352,7 +352,7 @@ final class Rollout
     /** A failed deployment never takes the old pods with it: what ran before is asked for again. */
     private function stop(Status $status, string $message): bool
     {
-        $this->deployment->update(['ending' => $status, 'ending_message' => $message]);
+        $this->deployment->update(['ending' => $status, 'ending_message' => $message] + ($this->deployment->ending === null ? ['progressed_at' => now()] : []));
         $before = $this->before();
         try {
             $this->removeCopyJobs();
@@ -376,7 +376,13 @@ final class Rollout
             try {
                 $this->removeJob('pre');
                 $renderer = new WorkloadRenderer($before->workloadSpec());
-                $this->apply([...self::overlap($renderer->surroundings(), $renderer, $this->renderer), $renderer->deployment(), ...$renderer->traffic()], $before->workloadSpec());
+                $isMixed = ! $this->workload->isAdopted() && ! $this->deployment->stage->isBefore(Stage::Start);
+                $this->apply([...$isMixed ? self::overlap($renderer->surroundings(), $renderer, $this->renderer) : $renderer->surroundings(), $renderer->deployment(), ...$renderer->traffic()], $before->workloadSpec());
+                if ($isMixed && ! $this->isSettled() && $this->deployment->progressed_at?->diffInSeconds(now()) < self::SECONDS_STUCK) {
+                    return true;
+                }
+                // A port that only the new version had stays open to nobody.
+                $this->apply($renderer->surroundings(), $before->workloadSpec());
                 $this->prune($before);
                 $message .= ' The version before it is back.';
             } catch (KubernetesException $exception) {
@@ -392,13 +398,37 @@ final class Rollout
         return $this->end($status, $message);
     }
 
-    /** A first deployment that ends leaves its pods to look at, but no command at work and no domain. */
+    /** Are all pods of one version, as far as the cluster has told? */
+    private function isSettled(): bool
+    {
+        $live = $this->read($this->ref());
+        $status = $live['status'] ?? [];
+
+        return $live === null || (($status['observedGeneration'] ?? 0) >= ($live['metadata']['generation'] ?? 0) && ($status['replicas'] ?? 0) === ($status['updatedReplicas'] ?? 0));
+    }
+
+    /** A first deployment that ends leaves its pods to look at, but no command at work, no domain and no open port. */
     private function withdraw(): void
     {
         $this->removeJob('pre');
         $this->removeJob('post');
         foreach ($this->renderer->traffic() as $manifest) {
             $this->remove(ObjectRef::of($manifest));
+        }
+        if ($this->workload->isAdopted()) {
+            return;
+        }
+        foreach ($this->renderer->surroundings() as $manifest) {
+            $ref = ObjectRef::of($manifest);
+            if ($manifest['kind'] === 'Service' && $manifest['spec']['type'] === 'NodePort') {
+                $this->remove($ref);
+            }
+            $live = $manifest['kind'] === 'NetworkPolicy' ? $this->read($ref) : null;
+            if ($live !== null && $this->isOurs($live)) {
+                // The first rule is the environment's own.
+                $manifest['spec']['ingress'] = array_slice($manifest['spec']['ingress'], 0, 1);
+                $this->apply([$manifest]);
+            }
         }
     }
 

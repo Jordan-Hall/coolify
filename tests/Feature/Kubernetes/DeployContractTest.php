@@ -147,7 +147,7 @@ it('puts the version before back, and serves its port and the new one until the 
         return ! $next->refresh()->status->isActive();
     }, 60);
     expect($next->status)->toBe(Status::Cancelled)->and($next->message)->toContain('The version before it is back')
-        ->and($world->kubectl(['get', 'service', 'web', '-n', $world->namespace, '-o', 'jsonpath={.spec.ports[*].port}']))->toContain('8080')->toContain('9090');
+        ->and($world->kubectl(['get', 'service', 'web', '-n', $world->namespace, '-o', 'jsonpath={.spec.ports[*].port}']))->toBe('8080');
     ($this->finish)(DeployWorkload::restart($workload->fresh(), $this->user));
     expect($world->kubectl(['get', 'service', 'web', '-n', $world->namespace, '-o', 'jsonpath={.spec.ports[*].port}']))->toBe('8080');
 });

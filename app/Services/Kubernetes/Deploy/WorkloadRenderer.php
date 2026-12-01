@@ -34,7 +34,7 @@ final readonly class WorkloadRenderer
     /** @return list<array> What answers the domains, and the page that does so during maintenance. */
     public function entry(): array
     {
-        return $this->spec->adopted !== null ? [] : [...new MaintenanceRenderer($this->spec, $this->labels())->objects(), ...new IngressRenderer($this->spec, $this->labels())->objects()];
+        return $this->spec->adopted !== null ? [] : [...new MaintenanceRenderer($this->spec, $this->labels(), $this->podLabels())->objects(), ...new IngressRenderer($this->spec, $this->labels())->objects()];
     }
 
     /** @return list<array> */
@@ -177,14 +177,13 @@ final readonly class WorkloadRenderer
     /** @return array<string, string> */
     public function labels(): array
     {
-        return [...$this->spec->labels, ...$this->podLabels()];
+        return [...$this->spec->labels, 'app.kubernetes.io/name' => $this->spec->name, ...$this->podLabels()];
     }
 
     /** Without what people chose: a Service of somebody else may look for that, and tools of the cluster change pods by it. @return array<string, string> */
     private function podLabels(): array
     {
         return [
-            'app.kubernetes.io/name' => $this->spec->name,
             'app.kubernetes.io/managed-by' => 'coolify',
             self::WORKLOAD => $this->spec->uuid,
             self::ENVIRONMENT => $this->spec->environmentUuid,
