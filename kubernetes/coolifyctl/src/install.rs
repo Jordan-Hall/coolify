@@ -401,6 +401,11 @@ fn decode(text: &str) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// The worker pod opens the time window for the first registration when it starts.
+fn root_account_hint() -> String {
+    format!("  ! Create the root account within 10 minutes. If the time ends, run\n    k3s kubectl -n {NAMESPACE} rollout restart deployment/coolify-worker")
+}
+
 fn summary(system: &dyn System, options: &Options, first: bool, ui: &Ui) {
     ui.print(&format!("\n  {}  Done in {}\n", ui.bold("Coolify is ready!"), ui.elapsed()));
     if options.host().is_empty() {
@@ -443,7 +448,9 @@ fn summary(system: &dyn System, options: &Options, first: bool, ui: &Ui) {
     }
     if first && options.root_user.is_none() {
         ui.print(&format!(
-            "\n  ! Create the root account within 10 minutes. If the time ends, run\n    k3s kubectl -n {NAMESPACE} rollout restart deployment/coolify-worker"
+            "
+{}",
+            root_account_hint()
         ));
     }
     ui.print("\n  ! Save the keys of this installation to a safe place outside this server:\n    coolifyctl recovery-kit --output FILE\n");
@@ -571,6 +578,12 @@ pub mod tests {
         server.write("/etc/kubernetes/kubelet.conf", "", 0o600).unwrap();
         assert!(install(&server, &InstallArgs::default()).is_err());
         assert!(!server.exists(STATE) && !server.ran("curl"));
+    }
+
+    #[test]
+    fn a_restart_of_the_worker_opens_the_registration_again() {
+        let hint = root_account_hint();
+        assert!(hint.ends_with("k3s kubectl -n coolify-system rollout restart deployment/coolify-worker"), "{hint}");
     }
 
     #[test]
