@@ -390,6 +390,10 @@ final class Rollout
                     return true;
                 }
                 $message .= ' The version before it could not be put back: '.$exception->getMessage();
+                $this->workload->isAdopted() || $this->attempt([
+                    ...array_map(fn (array $manifest): \Closure => fn () => $this->apply([$manifest], $before->workloadSpec()), self::doors($renderer)),
+                    fn () => $this->prune($before),
+                ]);
             }
         }
 
@@ -410,26 +414,60 @@ final class Rollout
     /** A first deployment that ends leaves its pods to look at, but no command at work, no domain and no open port. */
     private function withdraw(): void
     {
-        $this->removeJob('pre');
-        $this->removeJob('post');
-        foreach ($this->renderer->traffic() as $manifest) {
-            $this->remove(ObjectRef::of($manifest));
-        }
-        if ($this->workload->isAdopted()) {
+        $failed = $this->attempt([
+            ...array_map(fn (array $manifest): \Closure => fn () => $this->close($manifest), $this->workload->isAdopted() ? [] : self::doors($this->renderer)),
+            fn () => $this->removeJob('pre'),
+            fn () => $this->removeJob('post'),
+            ...array_map(fn (array $manifest): \Closure => fn () => $this->remove(ObjectRef::of($manifest)), $this->renderer->traffic()),
+        ]);
+        $failed === [] || throw (array_find($failed, $this->isTemporary(...)) ?? $failed[0]);
+    }
+
+    /** @param array<string, mixed> $manifest */
+    private function close(array $manifest): void
+    {
+        $ref = ObjectRef::of($manifest);
+        if ($manifest['kind'] === 'Service') {
+            $manifest['spec']['type'] === 'NodePort' && $this->remove($ref);
+
             return;
         }
-        foreach ($this->renderer->surroundings() as $manifest) {
-            $ref = ObjectRef::of($manifest);
-            if ($manifest['kind'] === 'Service' && $manifest['spec']['type'] === 'NodePort') {
-                $this->remove($ref);
-            }
-            $live = $manifest['kind'] === 'NetworkPolicy' ? $this->read($ref) : null;
-            if ($live !== null && $this->isOurs($live)) {
-                // The first rule is the environment's own.
-                $manifest['spec']['ingress'] = array_slice($manifest['spec']['ingress'], 0, 1);
-                $this->apply([$manifest]);
+        $live = $this->read($ref);
+        if ($live !== null && $this->isOurs($live)) {
+            // The first rule is the environment's own.
+            $manifest['spec']['ingress'] = array_slice($manifest['spec']['ingress'], 0, 1);
+            $this->apply([$manifest]);
+        }
+    }
+
+    /**
+     * What decides who reaches the pods.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function doors(WorkloadRenderer $renderer): array
+    {
+        return array_values(array_filter($renderer->surroundings(), fn (array $manifest): bool => in_array($manifest['kind'], ['NetworkPolicy', 'Service'], true)));
+    }
+
+    /**
+     * Does each of them, whether or not another one fails, so that one refusal keeps no port open.
+     *
+     * @param  list<\Closure(): mixed>  $steps
+     * @return list<KubernetesException>
+     */
+    private function attempt(array $steps): array
+    {
+        $failed = [];
+        foreach ($steps as $step) {
+            try {
+                $step();
+            } catch (KubernetesException $exception) {
+                $failed[] = $exception;
             }
         }
+
+        return $failed;
     }
 
     /** Whether it runs is what the version says that is back, unless somebody asked for something newer. */
@@ -517,9 +555,8 @@ final class Rollout
                 }
             }
         }
-        foreach ($gone as $ref) {
-            $this->remove($ref);
-        }
+        $failed = $this->attempt(array_map(fn (ObjectRef $ref): \Closure => fn () => $this->remove($ref), array_values($gone)));
+        $failed === [] || throw (array_find($failed, $this->isTemporary(...)) ?? $failed[0]);
     }
 
     private function removeJob(string $which): void

@@ -18,6 +18,7 @@ use App\Models\Project;
 use App\Models\Team;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\Deploy\WorkloadRenderer;
+use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -163,6 +164,32 @@ it('closes a published port when a first deployment is cancelled', function () {
     $world = ($this->make)(['published_ports' => [31000 => 80], 'domain_routes' => [($this->route)('shop.example.com')]]);
     $world->until($deployment = ($this->deploy)(), 'start');
     expect($world->get('Service', 'web-public'))->not->toBeNull()->and(count($world->get('NetworkPolicy', 'web')['spec']['ingress']))->toBe(3);
+    DeployWorkload::cancel($deployment->refresh());
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($world->get('Service', 'web-public'))->toBeNull()
+        ->and(count($world->get('NetworkPolicy', 'web')['spec']['ingress']))->toBe(1);
+});
+
+it('closes the ports of a version that did not stay when the version before cannot come back', function () {
+    $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)]]);
+    $world->finish(($this->deploy)());
+    $world->workload->update(['ports' => [9090], 'published_ports' => [31000 => 9090], 'domain_routes' => [($this->route)('shop.example.com', 9090)]]);
+    $world->until($deployment = ($this->deploy)(), 'start');
+    $world->step($deployment);
+    expect($world->get('Service', 'web-public'))->not->toBeNull()->and(($this->policyPorts)())->toContain(9090);
+    // Somebody else now owns the image, so the Deployment is refused for good.
+    $world->fake->merge(['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'metadata' => ['name' => 'web', 'namespace' => 'shop'],
+        'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
+    DeployWorkload::cancel($deployment->refresh());
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($deployment->message)->toContain('could not be put back')
+        ->and($world->get('Service', 'web-public'))->toBeNull()->and(($this->port)())->toBe([80])->and(($this->policyPorts)())->not->toContain(9090);
+});
+
+it('closes the ports of a cancelled first deployment when its domain cannot be removed', function () {
+    $world = ($this->make)(['published_ports' => [31000 => 80], 'domain_routes' => [($this->route)('shop.example.com')]]);
+    $world->until($deployment = ($this->deploy)(), 'start');
+    $world->gateway->refuseAct = fn (ObjectRef $ref): ?KubernetesException => in_array($ref->kind, ['Ingress', 'IngressRoute', 'Job'], true) ? new KubernetesException(ErrorCode::Forbidden, 'No.') : null;
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
     expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($world->get('Service', 'web-public'))->toBeNull()

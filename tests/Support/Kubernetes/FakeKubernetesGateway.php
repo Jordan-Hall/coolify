@@ -320,8 +320,13 @@ class FakeKubernetesGateway implements KubernetesGateway
         return $results;
     }
 
+    /** Given an object, the reason why nobody may act on it, or null. */
+    public ?Closure $refuseAct = null;
+
     public function act(KubernetesCluster $cluster, ObjectRef $object, string $uid, Action $action, ?string $resourceVersion = null): Receipt
     {
+        $refused = $this->refuseAct === null ? null : ($this->refuseAct)($object);
+        $refused === null || throw $refused;
         $fake = $this->cluster($cluster);
         $resource = $fake->resource($object->apiVersion, $object->kind);
         $set = fn (string $path, mixed $value): callable => function (array $live) use ($path, $value): array {
