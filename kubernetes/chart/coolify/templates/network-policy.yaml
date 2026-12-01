@@ -1,16 +1,19 @@
 {{- if .Values.networkPolicy.enabled }}
 {{- $root := . }}
 {{- $name := include "coolify.name" . }}
-{{- $clients := list "web" "worker" "scheduler" "realtime" "flux" "migration" }}
+{{- $clients := list "web" "worker" "scheduler" "realtime" "flux" "kubelink" "migration" }}
 {{- if eq .Values.owner "coolifyctl" }}{{ $clients = concat $clients (list "upgrader" "upgrade") }}{{ end }}
 {{- /* Flux takes commands for every server, so only the pods that send them may connect. */}}
 {{- $fluxClients := list "web" "worker" "scheduler" }}
+{{- /* kubelink can change every connected cluster. The terminal server opens the terminals that it allowed. */}}
+{{- $kubelinkClients := list "web" "worker" "scheduler" "realtime" }}
 {{- range list
   (dict "suffix" "db" "component" "postgresql" "public" list "internal" (list 5432))
   (dict "suffix" "redis" "component" "redis" "public" list "internal" (list 6379))
   (dict "suffix" "web" "component" "web" "public" (list 8080) "internal" list)
   (dict "suffix" "realtime" "component" "realtime" "public" (list 6001 6002) "internal" list)
   (dict "suffix" "flux" "component" "flux" "public" (list 7443) "internal" (list 7080))
+  (dict "suffix" "kubelink" "component" "kubelink" "public" list "internal" (list 7090))
   (dict "suffix" "worker" "component" "worker" "public" list "internal" list)
   (dict "suffix" "scheduler" "component" "scheduler" "public" list "internal" list)
   (dict "suffix" "upgrader" "component" "upgrader" "public" list "internal" list)
@@ -42,7 +45,7 @@ spec:
               app.kubernetes.io/name: coolify
               app.kubernetes.io/instance: {{ $root.Release.Name }}
             matchExpressions:
-              - {key: app.kubernetes.io/component, operator: In, values: {{ ternary $fluxClients $clients (eq .component "flux") | toJson }}}
+              - {key: app.kubernetes.io/component, operator: In, values: {{ get (dict "flux" $fluxClients "kubelink" $kubelinkClients) .component | default $clients | toJson }}}
       ports:
       {{- range .internal }}
         - {port: {{ . }}}

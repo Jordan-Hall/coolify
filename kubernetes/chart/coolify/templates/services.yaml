@@ -4,6 +4,7 @@
   (dict "suffix" "" "component" "web" "ports" (list (list "http" 8080)))
   (dict "suffix" "-ws" "component" "realtime" "ports" (list (list "realtime" 6001) (list "terminal" 6002)))
   (dict "suffix" "-flux" "component" "flux" "ports" (list (list "flux" 7443) (list "flux-internal" 7080)))
+  (dict "suffix" "-kubelink" "component" "kubelink" "ports" (list (list "kubelink" 7090)))
 }}
 {{- $arg := dict "root" $root "component" .component }}
 ---

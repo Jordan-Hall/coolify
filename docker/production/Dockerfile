@@ -16,6 +16,8 @@ ARG HELM_SHA256_AMD64=d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07da
 ARG HELM_SHA256_ARM64=df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0
 # https://pecl.php.net/package/uv
 ARG PHP_UV_VERSION=0.3.0
+# https://hub.docker.com/_/rust/tags
+ARG RUST_VERSION=1.100.1
 # Flux, the Node connection broker (decision 0021). Pin a published ghcr.io/coollabsio/flux tag with its multi-arch digest:
 # docker buildx imagetools inspect ghcr.io/coollabsio/flux:<tag> --format '{{json .Manifest.Digest}}'
 ARG FLUX_IMAGE=ghcr.io/coollabsio/flux:main-19ae457@sha256:1f04d877bd72612da8dea2fc5e9c278fa93b9c83e50eec9ee5ecf62ecde45ba8
@@ -66,6 +68,15 @@ USER www-data
 FROM node:${NODE_VERSION}-alpine3.24 AS nodejs
 
 FROM ${FLUX_IMAGE} AS flux
+
+# kubelink connects Coolify to Kubernetes clusters. The version of Rust is the one of kubelink/rust-toolchain.toml.
+FROM rust:${RUST_VERSION}-alpine AS kubelink
+
+RUN apk add --no-cache musl-dev
+WORKDIR /src
+COPY kubelink/Cargo.toml kubelink/Cargo.lock ./
+COPY kubelink/src ./src
+RUN cargo build --release --locked && install -s target/release/kubelink /kubelink
 
 # =================================================================
 # Stage 2: Frontend assets compilation
@@ -234,6 +245,7 @@ COPY --from=terminal-dependencies --chown=www-data:www-data /terminal /terminal
 # Flux runs as www-data (s6 service flux) and reads its certificate from /data/coolify/flux/pki.
 # Coolify writes the certificate from the database at each start of Flux, so the directory needs no volume.
 COPY --from=flux /usr/local/bin/flux /usr/local/bin/flux
+COPY --from=kubelink /kubelink /usr/local/bin/kubelink
 RUN install -d -o www-data -g www-data -m 0700 /data/coolify/flux
 ENV FLUX_RUNTIME_UID=${USER_ID}
 

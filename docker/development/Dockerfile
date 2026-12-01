@@ -10,6 +10,8 @@ ARG POSTGRES_VERSION=18
 ARG NGINX_VERSION=1.31.8-r1
 # https://pecl.php.net/package/uv
 ARG PHP_UV_VERSION=0.3.0
+# https://hub.docker.com/_/rust/tags
+ARG RUST_VERSION=1.100.1
 # Flux, the Node connection broker (decision 0021). Pin a published ghcr.io/coollabsio/flux tag with its multi-arch digest:
 # docker buildx imagetools inspect ghcr.io/coollabsio/flux:<tag> --format '{{json .Manifest.Digest}}'
 ARG FLUX_IMAGE=ghcr.io/coollabsio/flux:main-19ae457@sha256:1f04d877bd72612da8dea2fc5e9c278fa93b9c83e50eec9ee5ecf62ecde45ba8
@@ -20,6 +22,15 @@ ARG FLUX_IMAGE=ghcr.io/coollabsio/flux:main-19ae457@sha256:1f04d877bd72612da8dea
 FROM ghcr.io/coollabsio/mx:0.1.0 AS minio-client
 
 FROM ${FLUX_IMAGE} AS flux
+
+# kubelink connects Coolify to Kubernetes clusters. The version of Rust is the one of kubelink/rust-toolchain.toml.
+FROM rust:${RUST_VERSION}-alpine AS kubelink
+
+RUN apk add --no-cache musl-dev
+WORKDIR /src
+COPY kubelink/Cargo.toml kubelink/Cargo.lock ./
+COPY kubelink/src ./src
+RUN cargo build --release --locked && install -s target/release/kubelink /kubelink
 
 # =================================================================
 # Final Stage: Production image
@@ -123,6 +134,7 @@ RUN chmod +x /usr/bin/mc
 
 # Flux (s6 service flux). To test a local build, scripts/node-e2e --build mounts its binary and sets FLUX_BINARY.
 COPY --from=flux /usr/local/bin/flux /usr/local/bin/flux
+COPY --from=kubelink /kubelink /usr/local/bin/kubelink
 RUN install -d -o www-data -g www-data -m 0700 /data/coolify/flux
 
 ARG SERVERSIDEUP_PHP_VERSION

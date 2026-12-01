@@ -1030,6 +1030,14 @@ function nodesEnabled(): bool
 }
 
 /**
+ * The gate for Kubernetes clusters in the UI and for new work. Instance admins set it in Settings > Advanced.
+ */
+function kubernetesEnabled(): bool
+{
+    return (bool) instanceSettings()->is_kubernetes_enabled;
+}
+
+/**
  * The gate for the background work that keeps existing Nodes connected (Flux trust and certificates, Sentinel
  * assignment, Flux events). It stays open when an instance admin turns Nodes off, so cluster workloads keep running.
  */

@@ -46,7 +46,7 @@ it('runs every part of Coolify in its own pod', function () {
     sort($workloads);
 
     expect($workloads)->toBe([
-        'Deployment/coolify', 'Deployment/coolify-flux', 'Deployment/coolify-realtime', 'Deployment/coolify-scheduler',
+        'Deployment/coolify', 'Deployment/coolify-flux', 'Deployment/coolify-kubelink', 'Deployment/coolify-realtime', 'Deployment/coolify-scheduler',
         'Deployment/coolify-worker', migrationJob($objects), 'StatefulSet/coolify-db', 'StatefulSet/coolify-redis',
     ]);
 });
@@ -90,7 +90,7 @@ it('creates the directories of the volume before anything is mounted inside them
             ->and($first['volumeMounts'])->toEqual([['name' => 'storage', 'mountPath' => '/volume']])
             ->and($first['args'][0])->toContain('ssh/mux');
     }
-    expect($seen)->toBe(8);
+    expect($seen)->toBe(9);
 });
 
 it('migrates in a new Job for every release', function () {
@@ -132,10 +132,11 @@ it('gives the pods the addresses of the Services', function (string $release, st
         'COOLIFY_RUNTIME' => 'kubernetes',
         'DB_HOST' => "{$name}-db", 'REDIS_HOST' => "{$name}-redis",
         'PUSHER_BACKEND_HOST' => "{$name}-ws", 'REALTIME_HOST' => "{$name}-ws", 'TERMINAL_AUTH_HOST' => $name,
+        'KUBELINK_LISTEN' => '0.0.0.0:7090', 'KUBELINK_URL' => "http://{$name}-kubelink:7090",
         'FLUX_HOST' => "{$name}-flux", 'FLUX_INTERNAL_URL' => "http://{$name}-flux:7080",
         'FLUX_EVENTS_URL' => "http://{$name}:8080/api/v1/internal/sentinel/control/events",
     ]);
-    foreach (['-db', '-redis', '-ws', '-flux', ''] as $suffix) {
+    foreach (['-db', '-redis', '-ws', '-flux', '-kubelink', ''] as $suffix) {
         expect($objects)->toHaveKey("Service/{$name}{$suffix}");
     }
     expect($objects["Service/{$name}"]['spec']['ports'][0]['port'])->toBe(8080);
@@ -193,7 +194,7 @@ it('restarts the pods when a setting changes', function () {
     expect($checksum(['env.APP_NAME' => 'Other']))->not->toBe($checksum([]));
 });
 
-it('lets only Coolify reach the database, Redis and the Flux commands', function (string $policy, int $port, array $components) {
+it('lets only Coolify reach the database, Redis, kubelink and the Flux commands', function (string $policy, int $port, array $components) {
     $ingress = renderChart()["NetworkPolicy/{$policy}"]['spec']['ingress'];
     $rules = array_values(array_filter($ingress, fn ($rule) => in_array(['port' => $port], $rule['ports'])));
 
@@ -201,10 +202,26 @@ it('lets only Coolify reach the database, Redis and the Flux commands', function
         ->and($rules[0]['from'][0]['podSelector']['matchLabels']['app.kubernetes.io/instance'])->toBe('coolify')
         ->and($rules[0]['from'][0]['podSelector']['matchExpressions'][0]['values'])->toBe($components);
 })->with([
-    ['coolify-db', 5432, ['web', 'worker', 'scheduler', 'realtime', 'flux', 'migration']],
-    ['coolify-redis', 6379, ['web', 'worker', 'scheduler', 'realtime', 'flux', 'migration']],
+    ['coolify-db', 5432, ['web', 'worker', 'scheduler', 'realtime', 'flux', 'kubelink', 'migration']],
+    ['coolify-redis', 6379, ['web', 'worker', 'scheduler', 'realtime', 'flux', 'kubelink', 'migration']],
     ['coolify-flux', 7080, ['web', 'worker', 'scheduler']],
+    ['coolify-kubelink', 7090, ['web', 'worker', 'scheduler', 'realtime']],
 ]);
+
+it('never exposes kubelink outside the cluster', function (string $type) {
+    $services = array_filter(renderChart(['service.type' => $type]), fn ($object) => $object['kind'] === 'Service' && in_array('kubelink', array_column($object['spec']['ports'], 'targetPort')));
+
+    expect(array_keys($services))->toBe(['Service/coolify-kubelink'])
+        ->and($services['Service/coolify-kubelink']['spec'])->not->toHaveKey('type');
+})->with(['LoadBalancer', 'NodePort', 'ClusterIP']);
+
+it('has a ready kubelink before it stops the old one, and never two that stay', function () {
+    $spec = renderChart()['Deployment/coolify-kubelink']['spec'];
+
+    expect($spec['replicas'])->toBe(1)
+        ->and($spec['strategy']['rollingUpdate'])->toBe(['maxSurge' => 1, 'maxUnavailable' => 0])
+        ->and($spec['template']['spec']['containers'][0]['readinessProbe']['httpGet'])->toBe(['path' => '/health', 'port' => 'kubelink']);
+});
 
 it('never exposes the Flux commands outside the cluster', function () {
     expect(array_column(renderChart()['Service/coolify-flux-public']['spec']['ports'], 'targetPort'))->toBe(['flux']);
@@ -382,7 +399,7 @@ BASH);
 
     expect($result)->toMatchArray(['stopped' => true, 'code' => 3, 'output' => "graceful\ndone\n"])
         ->and($result['seconds'])->toBeLessThan(3);
-})->with(['coolify-worker', 'coolify-scheduler', 'coolify-flux'])->with([SIGTERM, SIGQUIT]);
+})->with(['coolify-worker', 'coolify-scheduler', 'coolify-flux', 'coolify-kubelink'])->with([SIGTERM, SIGQUIT]);
 
 it('supervises every long-running program', function () {
     foreach (chartPods(renderChart(['owner' => 'coolifyctl', 'chart' => 'oci://x.test/coolify'])) as $name => $pod) {

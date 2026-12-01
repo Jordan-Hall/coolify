@@ -25,3 +25,11 @@ it('has the chart with the version of the image', function () {
     expect($this->dockerfile)->toContain('COPY --chown=www-data:www-data kubernetes/chart ./kubernetes/chart')
         ->and($this->dockerfile)->toMatch('/sed -i .*\^version:.*\$\{COOLIFY_VERSION.*\^appVersion:.*\$\{COOLIFY_VERSION.*kubernetes\/chart\/coolify\/Chart\.yaml/s');
 });
+
+it('builds kubelink with the version of Rust that its tests use', function (string $image) {
+    $root = dirname(__DIR__, 2);
+    preg_match('/^channel = "([^"]+)"$/m', file_get_contents("$root/kubelink/rust-toolchain.toml"), $expected);
+
+    expect(file_get_contents("$root/docker/$image/Dockerfile"))->toContain("ARG RUST_VERSION={$expected[1]}\n")->toContain('cargo build --release --locked')
+        ->and(file_get_contents("$root/.dockerignore"))->toContain("\nkubelink/target\n");
+})->with(['production', 'development']);

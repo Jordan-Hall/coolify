@@ -174,6 +174,14 @@ return [
 
     ],
 
+    'kubelink' => [
+        'binary' => env('KUBELINK_BINARY', '/usr/local/bin/kubelink'),
+        'service_directory' => '/run/service/kubelink',
+        // On Kubernetes, kubelink has its own pod: these are its address and its Service.
+        'listen' => env('KUBELINK_LISTEN', '127.0.0.1:7090'),
+        'url' => env('KUBELINK_URL', 'http://127.0.0.1:7090'),
+    ],
+
     'flux' => [
         'renew_before_days' => 30,
         // The user that runs Flux (www-data of the Coolify image) owns the certificate files.

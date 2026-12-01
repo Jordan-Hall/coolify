@@ -38,3 +38,4 @@ docker/coolify-terminal/node_modules
 /storage/framework/**
 !/storage/framework/**/.gitignore
 kubernetes/coolifyctl
+kubelink/target

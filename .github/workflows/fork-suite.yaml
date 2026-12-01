@@ -39,6 +39,14 @@ jobs:
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
 
+      - name: Test kubelink
+        working-directory: kubelink
+        run: |
+          rustup toolchain install
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
+
   suite:
     name: Run the suite (${{ matrix.side }})
     if: ${{ github.repository != 'coollabsio/coolify' }}

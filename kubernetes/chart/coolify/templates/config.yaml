@@ -26,6 +26,8 @@ data:
   "PUSHER_BACKEND_PORT" "6001"
   "REALTIME_HOST" (printf "%s-ws" $name)
   "TERMINAL_AUTH_HOST" $name
+  "KUBELINK_LISTEN" "0.0.0.0:7090"
+  "KUBELINK_URL" (printf "http://%s-kubelink:7090" $name)
   "FLUX_HOST" (printf "%s-flux" $name)
   "FLUX_INTERNAL_URL" (printf "http://%s-flux:7080" $name)
   "FLUX_INTERNAL_LISTEN_ADDRESS" "0.0.0.0:7080"

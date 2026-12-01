@@ -303,6 +303,15 @@
         }
       }
     },
+    "kubelink": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "resources": {
+          "type": "object"
+        }
+      }
+    },
     "migration": {
       "type": "object",
       "additionalProperties": false,
