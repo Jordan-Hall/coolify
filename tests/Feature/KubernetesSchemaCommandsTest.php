@@ -200,6 +200,7 @@ it('refuses to migrate a newer database', function () {
     $order = fakeUpgradeProcesses();
 
     $this->artisan('kubernetes:migrate')->expectsOutputToContain('newer version')->assertExitCode(65);
+    expect(Cache::get(KubernetesMigrate::ERROR))->toContain('newer version');
 
     expect($order->getArrayCopy())->toBe([]);
 });
@@ -239,6 +240,9 @@ it('lets the Job try again when the database went away', function () {
     });
 
     $this->artisan('kubernetes:migrate')->assertExitCode(1);
+
+    // The reason ends the upgrade, so it exists only when the Job does not try again.
+    expect(Cache::get(KubernetesMigrate::ERROR))->toBeNull();
 });
 
 it('keeps the backup from before the first try of a Job', function () {

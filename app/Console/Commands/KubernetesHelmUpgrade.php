@@ -117,6 +117,11 @@ class KubernetesHelmUpgrade extends Command
         while ($process->running()) {
             Sleep::for(5)->seconds();
             rescue(fn () => $upgrade->touch(), report: false);
+            // Helm would wait for pods that cannot start. It records the failure when it gets this signal.
+            if ($arguments[0] === 'upgrade' && rescue(fn () => Cache::has(KubernetesMigrate::ERROR), report: false)) {
+                // Helm may have ended by itself, and the rollback must still run.
+                rescue(fn () => $process->signal(SIGTERM), report: false);
+            }
         }
 
         return $process->wait();

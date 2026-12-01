@@ -27,6 +27,7 @@ spec:
           command: [sh, -c]
           args:
             - |
+              trap "exit 143" TERM QUIT
               for _ in $(seq 300); do
                 pg_isready --quiet --host "$DB_HOST" --port "$DB_PORT" --username "$DB_USERNAME" && exit 0
                 sleep 2

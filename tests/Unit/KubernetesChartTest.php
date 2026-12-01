@@ -69,7 +69,7 @@ it('runs without Docker, root or privileges', function () {
 it('starts pods only on a database that their version can use', function () {
     foreach (chartPods(renderChart()) as $name => $pod) {
         if (str_starts_with($name, 'Deployment/')) {
-            expect(end($pod['spec']['initContainers'])['command'])->toBe(['php', 'artisan', 'kubernetes:await-schema']);
+            expect(array_slice(end($pod['spec']['initContainers'])['command'], -3))->toBe(['php', 'artisan', 'kubernetes:await-schema']);
         }
     }
 });
@@ -386,6 +386,11 @@ BASH);
 
 it('supervises every long-running program', function () {
     foreach (chartPods(renderChart(['owner' => 'coolifyctl', 'chart' => 'oci://x.test/coolify'])) as $name => $pod) {
+        foreach ($pod['spec']['initContainers'] ?? [] as $container) {
+            if (in_array('kubernetes:await-schema', $container['command'] ?? [], true)) {
+                expect($container['command'][2])->toContain("' TERM QUIT");
+            }
+        }
         foreach ($pod['spec']['containers'] as $container) {
             if (str_starts_with($name, 'Deployment/') && $name !== 'Deployment/coolify') {
                 expect(str_contains($container['command'][2] ?? '', "' TERM QUIT"))->toBeTrue("$name {$container['name']}");
@@ -421,3 +426,18 @@ it('stops a migration that cannot succeed, and gives each Job its own backup', f
         ->and($job['spec']['podFailurePolicy'])->toBe(['rules' => [['action' => 'FailJob', 'onExitCodes' => ['containerName' => $container['name'], 'operator' => 'In', 'values' => [65]]]]])
         ->and($container['env'])->toContain(['name' => 'KUBERNETES_MIGRATION_RUN', 'valueFrom' => ['fieldRef' => ['fieldPath' => "metadata.labels['batch.kubernetes.io/controller-uid']"]]]);
 });
+
+it('stops a pod that still waits for the database', function (string $workload, int $signal) {
+    $pod = chartPods(renderChart())["Deployment/$workload"]['spec'];
+    $result = stopChartCommand(end($pod['initContainers']), 'php', $signal, 'touch "$DIR/ready"; while :; do sleep 0.05; done');
+
+    expect($result['stopped'])->toBeTrue()->and($result['seconds'])->toBeLessThan(3);
+})->with(['coolify', 'coolify-worker', 'coolify-scheduler'])->with([SIGTERM, SIGQUIT]);
+
+it('stops a migration that still waits for the database', function (int $signal) {
+    $objects = renderChart();
+    $containers = array_column(chartPods($objects)[migrationJob($objects)]['spec']['initContainers'], null, 'name');
+    $result = stopChartCommand($containers['await-database'], 'pg_isready', $signal, 'touch "$DIR/ready"; exit 1');
+
+    expect($result['stopped'])->toBeTrue()->and($result['seconds'])->toBeLessThan(4);
+})->with([SIGTERM, SIGQUIT]);

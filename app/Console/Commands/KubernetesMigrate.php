@@ -29,6 +29,8 @@ class KubernetesMigrate extends Command
     /** Tells the Job that another try cannot help. */
     private const PERMANENT = 65;
 
+    private string $failure = '';
+
     protected $signature = 'kubernetes:migrate';
 
     protected $description = 'Back up, migrate and seed the Coolify database';
@@ -37,9 +39,7 @@ class KubernetesMigrate extends Command
     {
         $state = SchemaState::read();
         if ($state->unknown !== []) {
-            $this->error('The database belongs to a newer version: '.implode(', ', $state->unknown));
-
-            return self::PERMANENT;
+            return $this->failPermanently('The database belongs to a newer version: '.implode(', ', $state->unknown));
         }
         if (! $state->empty && $state->missing !== [] && ! $this->backup()) {
             return self::FAILURE;
@@ -47,18 +47,24 @@ class KubernetesMigrate extends Command
 
         if (! $this->artisan('migrate', '--force') || ! $this->artisan('db:seed', '--class=ProductionSeeder', '--force')) {
             // Without the database, a later try can succeed.
-            return rescue(fn () => DB::select('select 1'), report: false) ? self::PERMANENT : self::FAILURE;
+            return rescue(fn () => DB::select('select 1'), report: false) ? $this->failPermanently($this->failure) : self::FAILURE;
         }
         if (SchemaState::rootUserMissing()) {
-            $this->error($error = 'The root user was not created. Correct the root user values and upgrade the release.');
-            rescue(fn () => Cache::put(self::ERROR, $error, now()->addDay()), report: false);
-
-            return self::PERMANENT;
+            return $this->failPermanently('The root user was not created. Correct the root user values and upgrade the release.');
         }
         $this->clearCacheOfOtherVersion();
         SchemaState::markPrepared();
 
         return self::SUCCESS;
+    }
+
+    /** The upgrade Job reads the reason and does not wait any longer. */
+    private function failPermanently(string $reason): int
+    {
+        $this->error($reason);
+        rescue(fn () => Cache::put(self::ERROR, $reason, now()->addDay()), report: false);
+
+        return self::PERMANENT;
     }
 
     /** Cached objects of another version may not be readable. */
@@ -115,8 +121,7 @@ class KubernetesMigrate extends Command
                 Sleep::for($wait)->seconds();
             }
         }
-        $error = trim($result->errorOutput()) ?: trim($result->output());
-        rescue(fn () => Cache::put(self::ERROR, $error, now()->addDay()), report: false);
+        $this->failure = trim($result->errorOutput()) ?: trim($result->output());
 
         return false;
     }

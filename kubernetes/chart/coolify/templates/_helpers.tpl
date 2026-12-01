@@ -181,7 +181,7 @@ before any mount inside a directory of the volume, because the kubelet creates a
 {{- include "coolify.prepare" .root }}
 - name: await-schema
   {{- include "coolify.container" (dict "root" .root "role" "init") | nindent 2 }}
-  command: [php, artisan, "kubernetes:await-schema"]
+  {{- include "coolify.run" (dict "run" (list "php" "artisan" "kubernetes:await-schema")) | nindent 2 }}
   resources:
     requests: {cpu: 20m, memory: 96Mi}
     limits: {memory: 512Mi}

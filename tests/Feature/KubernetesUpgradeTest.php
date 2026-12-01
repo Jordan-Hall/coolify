@@ -14,6 +14,7 @@ use App\Services\AutoUpdateNotifier;
 use App\Services\CoolifyUpgradeStatus;
 use App\Support\Kubernetes\Upgrade;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Process\Factory;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -440,4 +441,31 @@ it('tells why the migration failed', function () {
     $this->artisan('kubernetes:helm-upgrade', ['id' => startedUpgrade()->id, 'version' => '5.1.0'])->assertExitCode(1);
 
     expect(Upgrade::current()->message)->toBe('The upgrade failed: The migration failed: column "x" already exists The previous version runs again.');
+});
+
+it('stops Helm when the migration failed, instead of waiting for pods that cannot start', function () {
+    $dir = sys_get_temp_dir().'/coolify-helm-'.bin2hex(random_bytes(6));
+    mkdir($dir);
+    file_put_contents("$dir/helm", <<<'BASH'
+#!/bin/bash
+echo "$1" >>"$(dirname "$0")/ran"
+case "$1" in
+  history) echo '[{"revision":4,"status":"deployed","updated":"2026-01-02T00:00:00Z"}]' ;;
+  upgrade) trap 'echo canceled >&2; echo stopped >>"$(dirname "$0")/ran"; exit 1' TERM; for _ in $(seq 100); do sleep 0.1; done ;;
+esac
+BASH);
+    chmod("$dir/helm", 0755);
+    Process::swap(new Factory);
+    config(['constants.kubernetes.helm' => "$dir/helm"]);
+    Sleep::fake();
+    Sleep::whenFakingSleep(function () {
+        usleep(300_000);
+        Cache::put(KubernetesMigrate::ERROR, 'broken');
+    });
+
+    $this->artisan('kubernetes:helm-upgrade', ['id' => startedUpgrade()->id, 'version' => '5.1.0'])->assertExitCode(1);
+
+    expect(file("$dir/ran", FILE_IGNORE_NEW_LINES))->toBe(['history', 'upgrade', 'stopped', 'rollback'])
+        ->and(Upgrade::current()->message)->toBe('The upgrade failed: The migration failed: broken The previous version runs again.');
+    exec('rm -rf '.escapeshellarg($dir));
 });
