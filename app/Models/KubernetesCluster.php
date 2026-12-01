@@ -23,7 +23,7 @@ class KubernetesCluster extends BaseModel
         'inventory_epoch', 'inventory_cursor', 'inventory_generation', 'inventory_at',
     ];
 
-    protected $hidden = ['credentials'];
+    protected $hidden = ['credentials', 'cloudflare_tunnel_token'];
 
     protected array $auditExclude = ['is_connected', 'last_error', 'version', 'platform', 'inventory_epoch', 'inventory_cursor', 'inventory_generation', 'inventory_at'];
 
@@ -31,6 +31,8 @@ class KubernetesCluster extends BaseModel
     {
         return [
             'credentials' => 'encrypted:array',
+            'cloudflare_tunnel_token' => 'encrypted',
+            'observability_config' => 'array',
             'is_connected' => 'boolean',
             'last_seen_at' => 'immutable_datetime',
             'inventory_cursor' => 'integer',

@@ -78,6 +78,7 @@ use App\Mcp\Tools\ManageIntegrationTokens;
 use App\Mcp\Tools\ManageKubernetes;
 use App\Mcp\Tools\ManageKubernetesApplication;
 use App\Mcp\Tools\ManageKubernetesDatabase;
+use App\Mcp\Tools\ManageKubernetesObservability;
 use App\Mcp\Tools\ManageKubernetesStack;
 use App\Mcp\Tools\ManageNotifications;
 use App\Mcp\Tools\ManagePreview;
@@ -217,6 +218,7 @@ MD;
         ManageKubernetesApplication::class,
         ManageKubernetesStack::class,
         ManageKubernetesDatabase::class,
+        ManageKubernetesObservability::class,
         ManageDns::class,
         ManageSecretManager::class,
         ManageServer::class,
@@ -247,6 +249,7 @@ MD;
         ListKubernetesObjects::class,
         GetKubernetesObject::class,
         ManageKubernetes::class,
+        ManageKubernetesObservability::class,
         GetCurrentTeam::class,
         ListTeamMembers::class,
         ListServers::class,

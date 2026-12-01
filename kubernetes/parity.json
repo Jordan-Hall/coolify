@@ -9,7 +9,8 @@
     "4",
     "5",
     "5b",
-    "6"
+    "6",
+    "7"
   ],
   "answers": {
     "kubernetesworkload-with-the-same-form-and-action": {
@@ -381,6 +382,7 @@
     "API DELETE api/v1/github-apps/{github_app_id}": "existing-git-sources-and-webhooks-used-by-build",
     "API DELETE api/v1/gitlab-apps/{gitlab_app_id}": "existing-git-sources-and-webhooks-used-by-build",
     "API DELETE api/v1/kubernetes/applications/{uuid}": "kubernetesworkload-with-the-same-form-and-action",
+    "API DELETE api/v1/kubernetes/applications/{uuid}/dns/{hostname}": "existing-dns-zones-and-records",
     "API DELETE api/v1/kubernetes/applications/{uuid}/envs/{env_uuid}": "configmap-and-secret-same-scopes-locks-and-redac",
     "API DELETE api/v1/kubernetes/applications/{uuid}/external-secrets/{secret_uuid}": "existing-providers-or-externalsecret",
     "API DELETE api/v1/kubernetes/applications/{uuid}/files/{file_uuid}": "pvc-file-and-directory-mounts-browse-resize-clon",
@@ -524,6 +526,7 @@
     "API GET api/v1/kubernetes/applications/{uuid}": "kubernetesworkload-with-the-same-form-and-action",
     "API GET api/v1/kubernetes/applications/{uuid}/deployments": "deployment-queue-history-logs-force-and-cancel",
     "API GET api/v1/kubernetes/applications/{uuid}/deployments/{deployment_uuid}": "deployment-queue-history-logs-force-and-cancel",
+    "API GET api/v1/kubernetes/applications/{uuid}/dns": "existing-dns-zones-and-records",
     "API GET api/v1/kubernetes/applications/{uuid}/envs": "configmap-and-secret-same-scopes-locks-and-redac",
     "API GET api/v1/kubernetes/applications/{uuid}/external-secrets": "existing-providers-or-externalsecret",
     "API GET api/v1/kubernetes/applications/{uuid}/files": "pvc-file-and-directory-mounts-browse-resize-clon",
@@ -538,6 +541,7 @@
     "API GET api/v1/kubernetes/applications/{uuid}/volume-backups": "dump-jobs-or-csi-snapshots-to-existing-destinati",
     "API GET api/v1/kubernetes/applications/{uuid}/volume-backups/{backup_uuid}/executions": "dump-jobs-or-csi-snapshots-to-existing-destinati",
     "API GET api/v1/kubernetes/applications/{uuid}/volumes": "pvc-file-and-directory-mounts-browse-resize-clon",
+    "API GET api/v1/kubernetes/applications/{uuid}/vulnerabilities": "grype-and-syft-jobs-by-running-digest-policies-i",
     "API GET api/v1/kubernetes/databases": "cluster-database-functions-for-a-kubernetes-database",
     "API GET api/v1/kubernetes/databases/{uuid}": "cluster-database-functions-for-a-kubernetes-database",
     "API GET api/v1/kubernetes/databases/{uuid}/backups": "dump-jobs-or-csi-snapshots-to-existing-destinati",
@@ -550,6 +554,12 @@
     "API GET api/v1/kubernetes/stacks": "cluster-stack-functions-for-a-kubernetes-stack",
     "API GET api/v1/kubernetes/stacks/{uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
     "API GET api/v1/kubernetes/stacks/{uuid}/services": "cluster-stack-functions-for-a-kubernetes-stack",
+    "API GET api/v1/kubernetes/{cluster_uuid}/events": "existing-channels-with-new-cluster-events",
+    "API GET api/v1/kubernetes/{cluster_uuid}/image-inventory": "image-inventory-by-server-kubelet-garbage-collec",
+    "API GET api/v1/kubernetes/{cluster_uuid}/ingress": "traefik-and-ingress-controls-middleware-certific",
+    "API GET api/v1/kubernetes/{cluster_uuid}/ingress/logs": "traefik-and-ingress-controls-middleware-certific",
+    "API GET api/v1/kubernetes/{cluster_uuid}/kubelink": "kubelink-health-version-and-logs-host-metrics-co",
+    "API GET api/v1/kubernetes/{cluster_uuid}/metrics": "metrics-api-prometheus-and-traefik-traffic",
     "API GET api/v1/kubernetes/{cluster_uuid}/objects": "cluster-actions-on-any-object",
     "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}": "cluster-actions-on-any-object",
     "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/adoption": "kubernetesworkload-with-the-same-form-and-action",
@@ -562,6 +572,7 @@
     "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/release": "owner-aware-edit-of-any-object",
     "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/release/revisions": "owner-aware-edit-of-any-object",
     "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/revisions": "owner-aware-edit-of-any-object",
+    "API GET api/v1/kubernetes/{cluster_uuid}/runners": "ephemeral-runner-pods-in-an-isolated-namespace",
     "API GET api/v1/kubernetes/{cluster_uuid}/settings": "kubernetesworkload-with-the-same-form-and-action",
     "API GET api/v1/nodes": "v5-nodes-unchanged-same-function-exists-for-kube",
     "API GET api/v1/nodes/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
@@ -696,6 +707,10 @@
     "API PATCH api/v1/kubernetes/databases/{uuid}": "operator-or-statefulset-engine-settings-users-ss",
     "API PATCH api/v1/kubernetes/databases/{uuid}/backups/{backup_uuid}": "dump-jobs-or-csi-snapshots-to-existing-destinati",
     "API PATCH api/v1/kubernetes/stacks/{uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
+    "API PATCH api/v1/kubernetes/{cluster_uuid}/image-inventory/policy": "image-inventory-by-server-kubelet-garbage-collec",
+    "API PATCH api/v1/kubernetes/{cluster_uuid}/image-scanning": "grype-and-syft-jobs-by-running-digest-policies-i",
+    "API PATCH api/v1/kubernetes/{cluster_uuid}/ingress": "traefik-and-ingress-controls-middleware-certific",
+    "API PATCH api/v1/kubernetes/{cluster_uuid}/log-drains": "alloy-or-fluent-bit-collector-for-the-same-desti",
     "API PATCH api/v1/kubernetes/{cluster_uuid}/settings": "kubernetesworkload-with-the-same-form-and-action",
     "API PATCH api/v1/nodes/{uuid}/builds": "server-settings-and-agent-on-a-cluster-server",
     "API PATCH api/v1/nodes/{uuid}/roles": "server-settings-and-agent-on-a-cluster-server",
@@ -843,6 +858,7 @@
     "API POST api/v1/kubernetes/applications/{uuid}/clone": "kubernetesworkload-with-the-same-form-and-action",
     "API POST api/v1/kubernetes/applications/{uuid}/deploy": "deployment-queue-history-logs-force-and-cancel",
     "API POST api/v1/kubernetes/applications/{uuid}/deployments/{deployment_uuid}/cancel": "deployment-queue-history-logs-force-and-cancel",
+    "API POST api/v1/kubernetes/applications/{uuid}/dns": "existing-dns-zones-and-records",
     "API POST api/v1/kubernetes/applications/{uuid}/envs": "configmap-and-secret-same-scopes-locks-and-redac",
     "API POST api/v1/kubernetes/applications/{uuid}/external-secrets": "existing-providers-or-externalsecret",
     "API POST api/v1/kubernetes/applications/{uuid}/files": "pvc-file-and-directory-mounts-browse-resize-clon",
@@ -862,6 +878,7 @@
     "API POST api/v1/kubernetes/applications/{uuid}/volume-backups": "dump-jobs-or-csi-snapshots-to-existing-destinati",
     "API POST api/v1/kubernetes/applications/{uuid}/volume-backups/{backup_uuid}/run": "dump-jobs-or-csi-snapshots-to-existing-destinati",
     "API POST api/v1/kubernetes/applications/{uuid}/volumes": "pvc-file-and-directory-mounts-browse-resize-clon",
+    "API POST api/v1/kubernetes/applications/{uuid}/vulnerabilities/scan": "grype-and-syft-jobs-by-running-digest-policies-i",
     "API POST api/v1/kubernetes/databases": "cluster-database-functions-for-a-kubernetes-database",
     "API POST api/v1/kubernetes/databases/{uuid}/backups": "dump-jobs-or-csi-snapshots-to-existing-destinati",
     "API POST api/v1/kubernetes/databases/{uuid}/backups/{backup_uuid}/run": "dump-jobs-or-csi-snapshots-to-existing-destinati",
@@ -882,6 +899,11 @@
     "API POST api/v1/kubernetes/stacks/{uuid}/restart": "cluster-stack-functions-for-a-kubernetes-stack",
     "API POST api/v1/kubernetes/stacks/{uuid}/start": "cluster-stack-functions-for-a-kubernetes-stack",
     "API POST api/v1/kubernetes/stacks/{uuid}/stop": "cluster-stack-functions-for-a-kubernetes-stack",
+    "API POST api/v1/kubernetes/{cluster_uuid}/cloudflare-tunnel/disable": "cloudflared-deployment-and-existing-tunnel-token",
+    "API POST api/v1/kubernetes/{cluster_uuid}/cloudflare-tunnel/enable": "cloudflared-deployment-and-existing-tunnel-token",
+    "API POST api/v1/kubernetes/{cluster_uuid}/events": "existing-channels-with-new-cluster-events",
+    "API POST api/v1/kubernetes/{cluster_uuid}/host-metrics": "kubelink-health-version-and-logs-host-metrics-co",
+    "API POST api/v1/kubernetes/{cluster_uuid}/ingress/restart": "traefik-and-ingress-controls-middleware-certific",
     "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/actions/{action}": "cluster-actions-on-any-object",
     "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/adoption": "kubernetesworkload-with-the-same-form-and-action",
     "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/adoption/review": "kubernetesworkload-with-the-same-form-and-action",
@@ -898,6 +920,8 @@
     "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/release/revisions/{revision_uuid}/undo/review": "owner-aware-edit-of-any-object",
     "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo": "owner-aware-edit-of-any-object",
     "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo/review": "owner-aware-edit-of-any-object",
+    "API POST api/v1/kubernetes/{cluster_uuid}/runners": "ephemeral-runner-pods-in-an-isolated-namespace",
+    "API POST api/v1/kubernetes/{cluster_uuid}/runners/{runner_uuid}/cancel": "ephemeral-runner-pods-in-an-isolated-namespace",
     "API POST api/v1/mcp/disable": "shared-instance-function-unchanged",
     "API POST api/v1/mcp/enable": "shared-instance-function-unchanged",
     "API POST api/v1/nodes/{uuid}/image-cleanup": "server-settings-and-agent-on-a-cluster-server",
@@ -1092,6 +1116,7 @@
     "MCP ManageKubernetes": "cluster-actions-on-any-object",
     "MCP ManageKubernetesApplication": "kubernetesworkload-with-the-same-form-and-action",
     "MCP ManageKubernetesDatabase": "cluster-database-functions-for-a-kubernetes-database",
+    "MCP ManageKubernetesObservability": "metrics-api-prometheus-and-traefik-traffic",
     "MCP ManageKubernetesStack": "cluster-stack-functions-for-a-kubernetes-stack",
     "MCP ManageNotifications": "existing-channels-with-new-cluster-events",
     "MCP ManagePreview": "preview-namespace-with-quota-domain-and-expiry",
@@ -3311,6 +3336,9 @@
       "Tests.Feature.Kubernetes.DestinationsTest::it shows a namespace and what runs there",
       "Tests.Feature.Kubernetes.DestinationsTest::it keeps a namespace from another team, and from who does not see the whole team"
     ],
+    "API DELETE api/v1/applications/{uuid}/dns/{hostname}": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "API DELETE api/v1/applications/{uuid}/envs/{env_uuid}": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
       "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
@@ -3447,6 +3475,9 @@
     "API DELETE api/v1/kubernetes/applications/{uuid}": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it deletes an application, with its volumes when asked"
     ],
+    "API DELETE api/v1/kubernetes/applications/{uuid}/dns/{hostname}": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "API DELETE api/v1/kubernetes/applications/{uuid}/envs/{env_uuid}": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
       "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
@@ -3535,6 +3566,9 @@
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
     ],
+    "API DELETE api/v1/services/{uuid}/dns/{hostname}": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "API DELETE api/v1/services/{uuid}/envs/{env_uuid}": [
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
@@ -3583,6 +3617,9 @@
       "Tests.Feature.Kubernetes.DestinationsTest::it lists and reads a namespace through the API",
       "Tests.Feature.Kubernetes.DestinationsTest::it shows a namespace and what runs there",
       "Tests.Feature.Kubernetes.DestinationsTest::it keeps a namespace from another team, and from who does not see the whole team"
+    ],
+    "API GET api/v1/applications/{uuid}/dns": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "API GET api/v1/applications/{uuid}/envs": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
@@ -3641,6 +3678,9 @@
       "Tests.Feature.Kubernetes.WorkloadOperationsTest::it tags an application, and deploys by tag",
       "Tests.Feature.Kubernetes.CreationFlowTest::it connects and disconnects a tag",
       "Tests.Feature.Kubernetes.CreationFlowTest::it shows the applications of a tag, deploys them and follows the deployments"
+    ],
+    "API GET api/v1/applications/{uuid}/vulnerabilities": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
     "API GET api/v1/audit-events": [
       "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer",
@@ -3833,6 +3873,9 @@
     "API GET api/v1/databases/{uuid}/tags": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it creates, configures, deploys, stops, rotates SSL, exposes publicly, and deletes Kubernetes databases across engines"
     ],
+    "API GET api/v1/databases/{uuid}/vulnerabilities": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
     "API GET api/v1/deploy": [
       "Tests.Feature.Kubernetes.WorkloadOperationsTest::it lists, shows and cancels deployments with the API of all deployments",
       "Tests.Feature.Kubernetes.DeployWorkloadTest::it lets one deployment wait, and the newest"
@@ -3858,6 +3901,9 @@
       "Tests.Feature.Kubernetes.DestinationsTest::it lists and reads a namespace through the API",
       "Tests.Feature.Kubernetes.DestinationsTest::it shows a namespace and what runs there",
       "Tests.Feature.Kubernetes.DestinationsTest::it keeps a namespace from another team, and from who does not see the whole team"
+    ],
+    "API GET api/v1/dns/zones": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "API GET api/v1/gitea-apps": [
       "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
@@ -3906,6 +3952,9 @@
       "Tests.Feature.Kubernetes.WorkloadOperationsTest::it lists, shows and cancels deployments with the API of all deployments",
       "Tests.Feature.Kubernetes.DeployWorkloadTest::it lets one deployment wait, and the newest",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it reaches no deployment of another application"
+    ],
+    "API GET api/v1/kubernetes/applications/{uuid}/dns": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "API GET api/v1/kubernetes/applications/{uuid}/envs": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
@@ -3970,6 +4019,9 @@
       "Tests.Feature.Kubernetes.CreateWorkloadTest::it grows storage and never makes it smaller",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it reaches no volume or file of another application"
     ],
+    "API GET api/v1/kubernetes/applications/{uuid}/vulnerabilities": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
     "API GET api/v1/kubernetes/databases": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it exposes Kubernetes database API, MCP tool, and cross-cluster/environment migration with explicit data copy",
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it creates, configures, deploys, stops, rotates SSL, exposes publicly, and deletes Kubernetes databases across engines"
@@ -4013,6 +4065,25 @@
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+    ],
+    "API GET api/v1/kubernetes/{cluster_uuid}/events": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "API GET api/v1/kubernetes/{cluster_uuid}/image-inventory": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API GET api/v1/kubernetes/{cluster_uuid}/ingress": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "API GET api/v1/kubernetes/{cluster_uuid}/ingress/logs": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "API GET api/v1/kubernetes/{cluster_uuid}/kubelink": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "API GET api/v1/kubernetes/{cluster_uuid}/metrics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
     ],
     "API GET api/v1/kubernetes/{cluster_uuid}/objects": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
@@ -4064,6 +4135,9 @@
       "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, edits and undoes",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it shows nothing of another namespace or team on any path"
     ],
+    "API GET api/v1/kubernetes/{cluster_uuid}/runners": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "API GET api/v1/kubernetes/{cluster_uuid}/settings": [
       "Tests.Feature.Kubernetes.ClusterSettingsTest::it saves how applications are served and where they keep data",
       "Tests.Feature.Kubernetes.ClusterSettingsTest::it reads and changes the settings through the API and MCP",
@@ -4076,6 +4150,26 @@
     "API GET api/v1/nodes/{uuid}": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+    ],
+    "API GET api/v1/notifications/discord": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "API GET api/v1/notifications/email": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "API GET api/v1/notifications/pushover": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "API GET api/v1/notifications/slack": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "API GET api/v1/notifications/telegram": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
     "API GET api/v1/notifications/webhook": [
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
@@ -4134,9 +4228,30 @@
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
     ],
+    "API GET api/v1/servers/{uuid}/cloudflare-tunnel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API GET api/v1/servers/{uuid}/docker-cleanup": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API GET api/v1/servers/{uuid}/docker-cleanup/executions": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API GET api/v1/servers/{uuid}/image-scanning": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "API GET api/v1/servers/{uuid}/log-drains": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API GET api/v1/servers/{uuid}/proxy": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
     "API GET api/v1/servers/{uuid}/resources": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+    ],
+    "API GET api/v1/servers/{uuid}/sentinel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
     ],
     "API GET api/v1/servers/{uuid}/transfer": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it exposes Kubernetes database API, MCP tool, and cross-cluster/environment migration with explicit data copy"
@@ -4199,6 +4314,9 @@
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
     ],
+    "API GET api/v1/services/{uuid}/dns": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "API GET api/v1/services/{uuid}/envs": [
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
@@ -4240,6 +4358,13 @@
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
     ],
+    "API GET api/v1/services/{uuid}/vulnerabilities": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "API GET api/v1/settings/email": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
     "API GET api/v1/tags": [
       "Tests.Feature.Kubernetes.WorkloadOperationsTest::it tags an application, and deploys by tag",
       "Tests.Feature.Kubernetes.CreationFlowTest::it connects and disconnects a tag",
@@ -4249,6 +4374,9 @@
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
       "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
       "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
+    ],
+    "API GET api/v1/vulnerabilities": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
     "API GET api/v1/{resource_type}/{uuid}/secret-manager": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it manages scheduled tasks as CronJobs or exec tasks with execution history and ExternalSecrets"
@@ -4474,10 +4602,42 @@
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
     ],
+    "API PATCH api/v1/kubernetes/{cluster_uuid}/image-inventory/policy": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API PATCH api/v1/kubernetes/{cluster_uuid}/image-scanning": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "API PATCH api/v1/kubernetes/{cluster_uuid}/ingress": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "API PATCH api/v1/kubernetes/{cluster_uuid}/log-drains": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "API PATCH api/v1/kubernetes/{cluster_uuid}/settings": [
       "Tests.Feature.Kubernetes.ClusterSettingsTest::it saves how applications are served and where they keep data",
       "Tests.Feature.Kubernetes.ClusterSettingsTest::it reads and changes the settings through the API and MCP",
       "Tests.Feature.Kubernetes.ClusterSettingsTest::it keeps the settings from another team, also one that was given a namespace"
+    ],
+    "API PATCH api/v1/notifications/discord": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "API PATCH api/v1/notifications/email": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "API PATCH api/v1/notifications/pushover": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "API PATCH api/v1/notifications/slack": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "API PATCH api/v1/notifications/telegram": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
     "API PATCH api/v1/notifications/webhook": [
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
@@ -4506,6 +4666,24 @@
     ],
     "API PATCH api/v1/security/integration-tokens/{uuid}": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it manages scheduled tasks as CronJobs or exec tasks with execution history and ExternalSecrets"
+    ],
+    "API PATCH api/v1/servers/{uuid}/cloudflare-tunnel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API PATCH api/v1/servers/{uuid}/docker-cleanup": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API PATCH api/v1/servers/{uuid}/image-scanning": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "API PATCH api/v1/servers/{uuid}/log-drains": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API PATCH api/v1/servers/{uuid}/proxy": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "API PATCH api/v1/servers/{uuid}/sentinel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
     ],
     "API PATCH api/v1/services/{uuid}": [
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
@@ -4539,6 +4717,10 @@
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+    ],
+    "API PATCH api/v1/settings/email": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
     "API PATCH api/v1/tags/{uuid}": [
       "Tests.Feature.Kubernetes.WorkloadOperationsTest::it tags an application, and deploys by tag",
@@ -4587,6 +4769,12 @@
       "Tests.Feature.Kubernetes.DestinationsTest::it lists and reads a namespace through the API",
       "Tests.Feature.Kubernetes.DestinationsTest::it shows a namespace and what runs there",
       "Tests.Feature.Kubernetes.DestinationsTest::it keeps a namespace from another team, and from who does not see the whole team"
+    ],
+    "API POST api/v1/applications/{uuid}/dns": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API POST api/v1/applications/{uuid}/dns/replace": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "API POST api/v1/applications/{uuid}/envs": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
@@ -4838,6 +5026,9 @@
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
     ],
+    "API POST api/v1/clusters/{uuid}/sentinel/upgrade": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
     "API POST api/v1/databases/clickhouse": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it creates, configures, deploys, stops, rotates SSL, exposes publicly, and deletes Kubernetes databases across engines"
     ],
@@ -4922,6 +5113,9 @@
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
     ],
+    "API POST api/v1/internal/sentinel/control/events": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
     "API POST api/v1/kubernetes/applications": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it creates an application and deploys it",
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it refuses the environment and the cluster of another team"
@@ -4941,6 +5135,9 @@
       "Tests.Feature.Kubernetes.WorkloadOperationsTest::it lists, shows and cancels deployments with the API of all deployments",
       "Tests.Feature.Kubernetes.DeployWorkloadTest::it lets one deployment wait, and the newest",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it reaches no deployment of another application"
+    ],
+    "API POST api/v1/kubernetes/applications/{uuid}/dns": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "API POST api/v1/kubernetes/applications/{uuid}/envs": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
@@ -5024,6 +5221,9 @@
       "Tests.Feature.Kubernetes.CreateWorkloadTest::it grows storage and never makes it smaller",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it reaches no volume or file of another application"
     ],
+    "API POST api/v1/kubernetes/applications/{uuid}/vulnerabilities/scan": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
     "API POST api/v1/kubernetes/databases": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it exposes Kubernetes database API, MCP tool, and cross-cluster/environment migration with explicit data copy",
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it creates, configures, deploys, stops, rotates SSL, exposes publicly, and deletes Kubernetes databases across engines"
@@ -5100,6 +5300,22 @@
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
     ],
+    "API POST api/v1/kubernetes/{cluster_uuid}/cloudflare-tunnel/disable": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API POST api/v1/kubernetes/{cluster_uuid}/cloudflare-tunnel/enable": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API POST api/v1/kubernetes/{cluster_uuid}/events": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "API POST api/v1/kubernetes/{cluster_uuid}/host-metrics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "API POST api/v1/kubernetes/{cluster_uuid}/ingress/restart": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
     "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/actions/{action}": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it acts, and says how it went",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it needs the ability of the action with data set \"('restart', 'deploy')\"",
@@ -5171,6 +5387,15 @@
       "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, edits and undoes",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it shows nothing of another namespace or team on any path"
     ],
+    "API POST api/v1/kubernetes/{cluster_uuid}/runners": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API POST api/v1/kubernetes/{cluster_uuid}/runners/{runner_uuid}/cancel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API POST api/v1/nodes/{uuid}/sentinel/upgrade": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
     "API POST api/v1/projects": [
       "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
       "Tests.Feature.Kubernetes.CreationFlowTest::it lists the applications of an environment with their place, address and tags"
@@ -5200,11 +5425,29 @@
     "API POST api/v1/security/integration-tokens/{uuid}/sync-zones": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it manages scheduled tasks as CronJobs or exec tasks with execution history and ExternalSecrets"
     ],
+    "API POST api/v1/sentinel/control/assignment": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "API POST api/v1/sentinel/push": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
     "API POST api/v1/servers/import": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it runs import and restore Jobs targeting a new database by default and requiring explicit overwrite"
     ],
+    "API POST api/v1/servers/{uuid}/cloudflare-tunnel/disable": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API POST api/v1/servers/{uuid}/cloudflare-tunnel/enable": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API POST api/v1/servers/{uuid}/docker-cleanup/run": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "API POST api/v1/servers/{uuid}/migrate": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it exposes Kubernetes database API, MCP tool, and cross-cluster/environment migration with explicit data copy"
+    ],
+    "API POST api/v1/servers/{uuid}/proxy/restart": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
     ],
     "API POST api/v1/servers/{uuid}/transfer/complete": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it exposes Kubernetes database API, MCP tool, and cross-cluster/environment migration with explicit data copy"
@@ -5258,6 +5501,12 @@
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+    ],
+    "API POST api/v1/services/{uuid}/dns": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "API POST api/v1/services/{uuid}/dns/replace": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "API POST api/v1/services/{uuid}/envs": [
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
@@ -5369,12 +5618,18 @@
     "API PUT api/v1/databases/{uuid}/storages/{storage_uuid}/backups": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it runs dump Jobs to existing S3 destinations and CSI VolumeSnapshots with retention pruning"
     ],
+    "API PUT api/v1/servers/{uuid}/proxy/configuration": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
     "API PUT api/v1/services/{uuid}/storages/{storage_uuid}/backups": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it runs dump Jobs to existing S3 destinations and CSI VolumeSnapshots with retention pruning"
     ],
     "App setting disable_build_cache": [
       "Tests.Feature.Kubernetes.ImageBuildTest::it uses no cache when the deployment is forced",
       "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+    ],
+    "App setting docker_images_to_keep": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "App setting gpu_count": [
       "Tests.Feature.Kubernetes.WorkloadRendererTest::it asks for servers with the labels and the GPU"
@@ -5470,9 +5725,15 @@
       "Tests.Feature.Kubernetes.WorkloadRendererTest::it serves domains through Traefik",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains"
     ],
+    "App setting is_image_scan_enabled": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
     "App setting is_include_timestamps": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it reads logs of its own pods only",
       "Tests.Feature.Kubernetes.ObjectLogsTest::it merges the pods of a workload in the order of time"
+    ],
+    "App setting is_log_drain_enabled": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "App setting is_permanent_redirect_enabled": [
       "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options",
@@ -5522,6 +5783,9 @@
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
       "Tests.Feature.Kubernetes.WorkloadRendererTest::it starts a new pod before it stops an old one"
     ],
+    "App setting traefik_certificate_resolver": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
     "App setting use_build_secrets": [
       "Tests.Feature.Kubernetes.ImageBuildTest::it gives every container of a build no token, and only what that step needs",
       "Tests.Feature.Kubernetes.ImageBuildTest::it gives a variable of the build to the build, and hides it in the log with data set \"dataset \"secret\"\"",
@@ -5556,6 +5820,9 @@
     "MCP Deploy": [
       "Tests.Feature.Kubernetes.WorkloadOperationsTest::it lists, shows and cancels deployments with the API of all deployments",
       "Tests.Feature.Kubernetes.DeployWorkloadTest::it lets one deployment wait, and the newest"
+    ],
+    "MCP DockerCleanup": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "MCP GetApplication": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it lists and shows applications",
@@ -5608,6 +5875,9 @@
     "MCP GetServer": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents find and read objects"
     ],
+    "MCP GetServerMetrics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
     "MCP GetServerResources": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents find and read objects"
     ],
@@ -5622,6 +5892,9 @@
     "MCP GetServiceDatabase": [
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+    ],
+    "MCP GetVulnerabilities": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
     "MCP ListApplicationPreviews": [
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
@@ -5748,6 +6021,9 @@
     "MCP ManageBackup": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it runs dump Jobs to existing S3 destinations and CSI VolumeSnapshots with retention pruning"
     ],
+    "MCP ManageCloudflareTunnel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "MCP ManageDatabase": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it creates, configures, deploys, stops, rotates SSL, exposes publicly, and deletes Kubernetes databases across engines"
     ],
@@ -5755,6 +6031,9 @@
       "Tests.Feature.Kubernetes.DestinationsTest::it lists and reads a namespace through the API",
       "Tests.Feature.Kubernetes.DestinationsTest::it shows a namespace and what runs there",
       "Tests.Feature.Kubernetes.DestinationsTest::it keeps a namespace from another team, and from who does not see the whole team"
+    ],
+    "MCP ManageDns": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "MCP ManageEnv": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
@@ -5765,6 +6044,9 @@
       "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+    ],
+    "MCP ManageImageScanning": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
     "MCP ManageIntegrationTokens": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it manages scheduled tasks as CronJobs or exec tasks with execution history and ExternalSecrets"
@@ -5784,9 +6066,16 @@
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it exposes Kubernetes database API, MCP tool, and cross-cluster/environment migration with explicit data copy",
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it creates, configures, deploys, stops, rotates SSL, exposes publicly, and deletes Kubernetes databases across engines"
     ],
+    "MCP ManageKubernetesObservability": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
     "MCP ManageKubernetesStack": [
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
+    ],
+    "MCP ManageNotifications": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
     "MCP ManagePreview": [
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
@@ -5795,6 +6084,9 @@
     "MCP ManageProject": [
       "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
       "Tests.Feature.Kubernetes.CreationFlowTest::it lists the applications of an environment with their place, address and tags"
+    ],
+    "MCP ManageProxy": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
     ],
     "MCP ManageRegistry": [
       "Tests.Feature.Kubernetes.CreationFlowTest::it keeps a registry login that an application pulls with",
@@ -5845,6 +6137,48 @@
     "MCP SearchResources": [
       "Tests.Feature.Kubernetes.InventoryPagesTest::it finds clusters, workloads and pods with MCP, for the team of the token only"
     ],
+    "Screen Analytics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Analytics::bandwidthBytes": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Analytics::bandwidthSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Analytics::deviceChartData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Analytics::errorRate": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Analytics::errorsSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Analytics::hasRequestSeries": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Analytics::latencySpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Analytics::loadData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Analytics::placeholder": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Analytics::refreshTrafficAnalyticsState": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Analytics::requestsSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Analytics::setRange": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Analytics::uniquesSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
     "Screen Dashboard": [
       "Tests.Feature.Kubernetes.InventoryPagesTest::it shows the clusters on the map of the dashboard"
     ],
@@ -5875,6 +6209,51 @@
     ],
     "Screen Dashboard/ClusterMap::refreshMap": [
       "Tests.Feature.Kubernetes.InventoryPagesTest::it shows the clusters on the map of the dashboard"
+    ],
+    "Screen Dashboard/ServerMetricsChart": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Dashboard/ServerMetricsChart::loadData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Dashboard/TrafficAnalytics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Dashboard/TrafficAnalytics::bandwidthBytes": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Dashboard/TrafficAnalytics::bandwidthSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Dashboard/TrafficAnalytics::deviceChartData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Dashboard/TrafficAnalytics::errorRate": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Dashboard/TrafficAnalytics::errorsSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Dashboard/TrafficAnalytics::hasRequestSeries": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Dashboard/TrafficAnalytics::latencySpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Dashboard/TrafficAnalytics::loadData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Dashboard/TrafficAnalytics::placeholder": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Dashboard/TrafficAnalytics::requestsSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Dashboard/TrafficAnalytics::setRange": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Dashboard/TrafficAnalytics::uniquesSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
     ],
     "Screen Dashboard::reorderStars": [
       "Tests.Feature.Kubernetes.CreationFlowTest::it can be starred"
@@ -5948,6 +6327,30 @@
       "Tests.Feature.Kubernetes.DestinationsTest::it shows a namespace and what runs there",
       "Tests.Feature.Kubernetes.DestinationsTest::it keeps a namespace from another team, and from who does not see the whole team"
     ],
+    "Screen Fleet/Metrics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Fleet/Metrics::containerMeta": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Fleet/Metrics::enableMetrics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Fleet/Metrics::loadData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Fleet/Metrics::placeholder": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Fleet/Metrics::pollData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Fleet/Metrics::pollSeconds": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Fleet/Metrics::setRange": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
     "Screen GlobalSearch": [
       "Tests.Feature.Kubernetes.InventoryPagesTest::it finds clusters and workloads with the search, and not what belongs to others"
     ],
@@ -5998,6 +6401,207 @@
     ],
     "Screen GlobalSearch::selectServer": [
       "Tests.Feature.Kubernetes.CreationFlowTest::it finds an application by name, image and address, only where the user may see it"
+    ],
+    "Screen ImageScan/FleetVulnerabilities": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::copyList": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::downloadList": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::getPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::gotoPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::ignoreStaleTeamChannelEvent": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::nextPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::previousPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::queryStringHandlesPagination": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::reloadPendingResults": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::resetFilters": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::resetPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::scanUpdated": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::setPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::toggleNotChecked": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::toggleProject": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::toggleServer": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/FleetVulnerabilities::toggleStatus": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/InstanceImageScanning": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Packages": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Packages::getPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Packages::gotoPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Packages::ignoreStaleTeamChannelEvent": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Packages::nextPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Packages::previousPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Packages::queryStringHandlesPagination": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Packages::resetFilters": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Packages::resetPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Packages::scanUpdated": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Packages::setPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Packages::showImage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Packages::toggleImage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Packages::toggleType": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/ScanSettings": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/ScanSettings::removeIgnore": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/ServerImageScanning": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/ServerImageScanning::deleteScannerData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/ServerImageScanning::disable": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/ServerImageScanning::enable": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/ServerImageScanning::ignoreStaleTeamChannelEvent": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/ServerImageScanning::prepareScanner": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/ServerImageScanning::scanUpdated": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/TeamImageScanning": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::copyList": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::downloadList": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::getPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::gotoPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::ignore": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::ignoreStaleTeamChannelEvent": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::nextPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::previousPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::queryStringHandlesPagination": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::rebuild": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::removeImageOverride": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::resetFilters": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::resetPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::scanNow": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::scanUpdated": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::selectImage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::setFixState": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::setPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::showImageFindings": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::toggleImage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::toggleSeverity": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::updateImage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen ImageScan/Vulnerabilities::updateImages": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
     "Screen KubernetesCluster/Access": [
       "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('write', 'deployments')\"",
@@ -6615,6 +7219,12 @@
       "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
       "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer"
     ],
+    "Screen Node/InternalDns": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Node/InternalDns::refreshEndpoints": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "Screen Node/Logs": [
       "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
       "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
@@ -6634,6 +7244,24 @@
       "Tests.Feature.Kubernetes.ObjectLogsTest::it gives the lines of a pod with their time and source",
       "Tests.Feature.Kubernetes.ObjectLogsTest::it shows all, copies and downloads",
       "Tests.Feature.Kubernetes.ObjectLogsTest::it gives only new lines of each pod when it follows"
+    ],
+    "Screen Node/Metrics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Node/Metrics::loadData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Node/Metrics::pollData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Node/Metrics::pollSeconds": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Node/Metrics::setInterval": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Node/Metrics::toggleMetrics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
     ],
     "Screen Node/Show": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
@@ -6670,6 +7298,214 @@
     "Screen Node/Show::refreshWorkloads": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+    ],
+    "Screen Notifications/Discord": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Discord::instantSave": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Discord::instantSaveDiscordEnabled": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Discord::instantSaveDiscordPingEnabled": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Discord::saveModel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Discord::sendTestNotification": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Discord::submit": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Discord::toggleDiscordEnabled": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Discord::toggleEvent": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::activeEmailProvider": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::addSmtpServer": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::cancelNewSmtpServer": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::deleteSmtpServer": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::instantSave": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::instantSaveDeploymentCommitDetails": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::renameSmtpServer": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::saveModel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::selectEmailProvider": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::sendTestEmail": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::smtpServerOptions": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::submit": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::submitResend": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::submitSmtp": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::switchSmtpServer": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::toggleEvent": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::toggleResend": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Email::toggleSmtp": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Pushover": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Pushover::instantSave": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Pushover::instantSavePushoverEnabled": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Pushover::saveModel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Pushover::sendTestNotification": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Pushover::submit": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Pushover::toggleEvent": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Pushover::togglePushoverEnabled": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Slack": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Slack::instantSave": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Slack::instantSaveSlackEnabled": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Slack::saveModel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Slack::sendTestNotification": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Slack::submit": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Slack::toggleEvent": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Slack::toggleSlackEnabled": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Telegram": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Telegram::instantSave": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Telegram::instantSaveTelegramEnabled": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Telegram::saveModel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Telegram::sendTestNotification": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Telegram::submit": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Telegram::toggleEvent": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Notifications/Telegram::toggleTelegramEnabled": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
     "Screen Notifications/Webhook": [
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
@@ -6731,6 +7567,12 @@
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
       "Tests.Feature.Kubernetes.WorkloadRendererTest::it asks for servers with the labels and the GPU"
     ],
+    "Screen Project/Application/Advanced::saveCertificateResolver": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Project/Application/Advanced::saveCertificateResolverMode": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
     "Screen Project/Application/Advanced::saveMaxRestartCount": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it shows the pods and where they run"
@@ -6746,6 +7588,45 @@
     "Screen Project/Application/Advanced::submit": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it shows the pods and where they run"
+    ],
+    "Screen Project/Application/Analytics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Application/Analytics::bandwidthBytes": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Application/Analytics::bandwidthSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Application/Analytics::deviceChartData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Application/Analytics::errorRate": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Application/Analytics::errorsSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Application/Analytics::hasRequestSeries": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Application/Analytics::latencySpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Application/Analytics::loadData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Application/Analytics::placeholder": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Application/Analytics::requestsSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Application/Analytics::setRange": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Application/Analytics::uniquesSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
     ],
     "Screen Project/Application/Backup/Create": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it runs dump Jobs to existing S3 destinations and CSI VolumeSnapshots with retention pruning"
@@ -6803,11 +7684,17 @@
     "Screen Project/Application/Deployment/Show": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it lists the deployments of a status, and rolls back to one"
     ],
+    "Screen Project/Application/Deployment/Show::deployAnyway": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
     "Screen Project/Application/Deployment/Show::downloadAllLogs": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it lists the deployments of a status, and rolls back to one"
     ],
     "Screen Project/Application/Deployment/Show::exportLogs": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it lists the deployments of a status, and rolls back to one"
+    ],
+    "Screen Project/Application/Deployment/Show::getImageScanGateProperty": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
     "Screen Project/Application/Deployment/Show::getLogLinesProperty": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it lists the deployments of a status, and rolls back to one"
@@ -6855,6 +7742,12 @@
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
       "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
     ],
+    "Screen Project/Application/Domains::addSuggestedDomain": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::applyCloudflareAutoconfigure": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "Screen Project/Application/Domains::cancelEdit": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
@@ -6865,15 +7758,57 @@
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
       "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
     ],
+    "Screen Project/Application/Domains::checkAllDns": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::checkDomainDns": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::closeCloudflareAutoconfigureModal": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::closeDnsProviderModal": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::closeDnsRecordsModal": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::confirmAddDomainDespiteDns": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "Screen Project/Application/Domains::confirmDomainUsage": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
       "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
     ],
+    "Screen Project/Application/Domains::confirmUpdateDomainDespiteDns": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "Screen Project/Application/Domains::confirmUseUnknownPort": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
       "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
+    ],
+    "Screen Project/Application/Domains::createManagedDnsRecord": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::dnsRecordConfigurationFinished": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::dnsRecordHints": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::dnsRecordsCopyText": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::dnsTargetLabel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::domainConnectAvailable": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::generateDomain": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "Screen Project/Application/Domains::ignoreStaleTeamChannelEvent": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains",
@@ -6885,10 +7820,31 @@
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
       "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
     ],
+    "Screen Project/Application/Domains::openCloudflareAutoconfigureModal": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::openDnsProviderModal": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::openDnsRecordsModal": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::openManualDnsRecords": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::pollDnsChecks": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::recheckDnsRecordsInModal": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "Screen Project/Application/Domains::refreshDomains": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
       "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
+    ],
+    "Screen Project/Application/Domains::regenerateEditingDomain": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "Screen Project/Application/Domains::removeDomain": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains",
@@ -6900,10 +7856,19 @@
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
       "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
     ],
+    "Screen Project/Application/Domains::replaceManagedDnsRecord": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/Application/Domains::resetAddDomainDnsGate": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "Screen Project/Application/Domains::resetAddDomainForm": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
       "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
+    ],
+    "Screen Project/Application/Domains::resetEditDomainDnsGate": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "Screen Project/Application/Domains::serviceRedirectWireKey": [
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
@@ -6959,10 +7924,16 @@
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it shows the pods and where they run"
     ],
+    "Screen Project/Application/General::checkFqdns": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "Screen Project/Application/General::confirmDomainUsage": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
       "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
+    ],
+    "Screen Project/Application/General::generateDomain": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "Screen Project/Application/General::generateNginxConfiguration": [
       "Tests.Feature.Kubernetes.ImageBuildTest::it serves files with a web server that listens where the application does with data set \"dataset \"own\"\"",
@@ -6979,6 +7950,9 @@
     "Screen Project/Application/General::getDockerComposeStartCommandPreviewProperty": [
       "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
       "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+    ],
+    "Screen Project/Application/General::getWildcardDomain": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
     "Screen Project/Application/General::instantSave": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
@@ -7032,6 +8006,9 @@
     "Screen Project/Application/Heading::ignoreStaleTeamChannelEvent": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it deploys, shows the stages and stops",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it stops, starts and restarts"
+    ],
+    "Screen Project/Application/Heading::imageScanGate": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
     "Screen Project/Application/Heading::loadComposeFile": [
       "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
@@ -7395,6 +8372,15 @@
     "Screen Project/ClusterApplication/DatabaseSsl::saveSslHostNames": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it creates, configures, deploys, stops, rotates SSL, exposes publicly, and deletes Kubernetes databases across engines"
     ],
+    "Screen Project/ClusterApplication/DomainDns": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/ClusterApplication/DomainDns::createRecords": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Project/ClusterApplication/DomainDns::refreshDomains": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "Screen Project/ClusterApplication/Previews": [
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
@@ -7447,6 +8433,15 @@
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
     ],
+    "Screen Project/ClusterApplication/ProxyOptions": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Project/ClusterApplication/ProxyOptions::generatePassword": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Project/ClusterApplication/ProxyOptions::save": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
     "Screen Project/ClusterApplication/RuntimeOptions": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
       "Tests.Feature.Kubernetes.WorkloadRendererTest::it asks for servers with the labels and the GPU"
@@ -7490,6 +8485,9 @@
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
       "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
     ],
+    "Screen Project/ClusterApplication/Show::generateDomain": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "Screen Project/ClusterApplication/Show::getRunningDeploymentUrlProperty": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it lists the deployments of a status, and rolls back to one"
     ],
@@ -7512,6 +8510,9 @@
     "Screen Project/ClusterApplication/Show::refresh": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it shows the pods and where they run"
+    ],
+    "Screen Project/ClusterApplication/Show::refreshAfterSslChange": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
     ],
     "Screen Project/ClusterApplication/Show::removeContainer": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
@@ -9092,6 +10093,12 @@
     "Screen Project/ProjectCanvas::submit": [
       "Tests.Feature.Kubernetes.CreationFlowTest::it shows an application on the canvases"
     ],
+    "Screen Project/ProjectsCanvas": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Project/ProjectsCanvas::saveListView": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
     "Screen Project/Resource/Create": [
       "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
@@ -9111,6 +10118,45 @@
       "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+    ],
+    "Screen Project/Service/Analytics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Service/Analytics::bandwidthBytes": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Service/Analytics::bandwidthSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Service/Analytics::deviceChartData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Service/Analytics::errorRate": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Service/Analytics::errorsSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Service/Analytics::hasRequestSeries": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Service/Analytics::latencySpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Service/Analytics::loadData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Service/Analytics::placeholder": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Service/Analytics::requestsSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Service/Analytics::setRange": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Service/Analytics::uniquesSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
     ],
     "Screen Project/Service/BackupExecutions": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it runs dump Jobs to existing S3 destinations and CSI VolumeSnapshots with retention pruning"
@@ -10354,6 +11400,21 @@
       "Tests.Feature.Kubernetes.MaintenanceTest::it answers with the page and lets the pods run on",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it switches maintenance mode and keeps its page"
     ],
+    "Screen Project/Shared/Metrics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/Metrics::loadData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/Metrics::pollData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/Metrics::pollSeconds": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/Metrics::setInterval": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
     "Screen Project/Shared/ResourceDetails": [
       "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
       "Tests.Feature.Kubernetes.CreationFlowTest::it lists the applications of an environment with their place, address and tags"
@@ -10383,6 +11444,45 @@
     ],
     "Screen Project/Shared/ResourceOperations::toggleVolumeMigration": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it exposes Kubernetes database API, MCP tool, and cross-cluster/environment migration with explicit data copy"
+    ],
+    "Screen Project/Shared/ResourceTrafficAnalytics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/ResourceTrafficAnalytics::bandwidthBytes": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/ResourceTrafficAnalytics::bandwidthSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/ResourceTrafficAnalytics::deviceChartData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/ResourceTrafficAnalytics::errorRate": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/ResourceTrafficAnalytics::errorsSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/ResourceTrafficAnalytics::hasRequestSeries": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/ResourceTrafficAnalytics::latencySpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/ResourceTrafficAnalytics::loadData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/ResourceTrafficAnalytics::placeholder": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/ResourceTrafficAnalytics::requestsSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/ResourceTrafficAnalytics::setRange": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Project/Shared/ResourceTrafficAnalytics::uniquesSpark": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
     ],
     "Screen Project/Shared/ScheduledTask/Add": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it manages scheduled tasks as CronJobs or exec tasks with execution history and ExternalSecrets"
@@ -10755,6 +11855,183 @@
       "Tests.Feature.Kubernetes.SaveWorkloadTest::it uses a login of its own team and registry only, and only with the right to",
       "Tests.Feature.Kubernetes.DeployWorkloadTest::it reads the digest with a login of its own registry and team only"
     ],
+    "Screen Server/Analytics/Show": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/CaCertificate/Show": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/CaCertificate/Show::loadCaCertificate": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/CaCertificate/Show::regenerateCaCertificate": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/CaCertificate/Show::saveCaCertificate": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/CaCertificate/Show::toggleCertificate": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Charts": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Charts::loadData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Charts::pollData": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Charts::pollSeconds": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Charts::saveMetricsSettings": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Charts::setInterval": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Charts::toggleMetrics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/CloudflareTunnel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/CloudflareTunnel::apiCloudflareConfig": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/CloudflareTunnel::automatedCloudflareConfig": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/CloudflareTunnel::ignoreStaleTeamChannelEvent": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/CloudflareTunnel::manualCloudflareConfig": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/CloudflareTunnel::refresh": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/CloudflareTunnel::replaceDnsAndConfigure": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/CloudflareTunnel::selectAddedToken": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/CloudflareTunnel::toggleCloudflareTunnels": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/CloudflareTunnel::updateCloudflareTunnel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanup": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanup::instantSave": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanup::isCleanupStale": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanup::isSchedulerHealthy": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanup::lastExecutionTime": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanup::manualCleanup": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanup::submit": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanupExecutions": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanupExecutions::downloadLogs": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanupExecutions::getLogLinesProperty": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanupExecutions::hasMoreLogs": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanupExecutions::ignoreStaleTeamChannelEvent": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanupExecutions::loadMoreLogs": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanupExecutions::polling": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanupExecutions::refreshExecutions": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerCleanupExecutions::selectExecution": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerImages": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerImages::delete": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerImages::getPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerImages::gotoPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerImages::load": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerImages::nextPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerImages::previousPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerImages::queryStringHandlesPagination": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerImages::resetPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerImages::setPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/DockerImages::setSort": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/GithubRunnerExecutions": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/GithubRunnerExecutions::cancel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/GithubRunnerExecutions::executions": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/GithubRunners": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/GithubRunners::config": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/GithubRunners::githubApps": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/GithubRunners::selectedApp": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/GithubRunners::submit": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/GithubRunners::toggleEnabled": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "Screen Server/Index": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
@@ -10763,9 +12040,120 @@
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
     ],
+    "Screen Server/LogDrains": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/LogDrains::submit": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/LogDrains::toggleLogDrain": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
     "Screen Server/Navbar::refreshServer": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+    ],
+    "Screen Server/Proxy": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/Certificates": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/Certificates::deleteTraefikAcmeBackup": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/Certificates::deleteTraefikCertificate": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/Certificates::deleteUnusedTraefikCertificates": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/Certificates::loadTraefikCertificates": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/Certificates::restoreTraefikAcmeBackup": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/CertificatesShow": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/DynamicConfigurationNavbar": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/DynamicConfigurationNavbar::delete": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/DynamicConfigurations": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/DynamicConfigurations::ignoreStaleTeamChannelEvent": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/DynamicConfigurations::initLoadDynamicConfigurations": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/DynamicConfigurations::loadDynamicConfigurations": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/Logs": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/NewDynamicConfiguration": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/NewDynamicConfiguration::addDynamicConfiguration": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy/Show": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::changeProxy": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::getConfigurationFilePathProperty": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::getIsTraefikOutdatedProperty": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::getLatestNewerTraefikVersionProperty": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::getLatestTraefikVersionProperty": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::getNewerTraefikBranchAvailableProperty": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::getOutdatedCaddyImageProperty": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::getTraefikVersionForWarningProperty": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::ignoreStaleTeamChannelEvent": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::instantSave": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::instantSaveRedirect": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::loadProxyConfiguration": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::resetCustomErrorPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::resetProxyConfiguration": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::selectProxy": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Proxy::submit": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
     ],
     "Screen Server/Resources": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
@@ -10832,6 +12220,60 @@
     "Screen Server/Resources::stopUnmanaged": [
       "Tests.Feature.Kubernetes.ObjectActionsTest::it restarts, scales, pauses and resumes from the page, with a record of each"
     ],
+    "Screen Server/Security/HostVulnerabilities": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::copyList": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::downloadList": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::getPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::gotoPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::ignoreStaleTeamChannelEvent": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::loadResult": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::nextPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::previousPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::queryStringHandlesPagination": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::rebootServer": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::removeUnusedPackages": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::resetPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::scanFinished": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::scanHostPackages": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::setPage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::sortFindings": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/HostVulnerabilities::updateVulnerablePackage": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
     "Screen Server/Security/TerminalAccess": [
       "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('write', 'deployments')\"",
       "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('terminal', 'pods')\"",
@@ -10874,6 +12316,42 @@
       "Tests.Feature.Kubernetes.AccessPageTest::it binds the roles only in the namespace, and only to the login that Coolify has",
       "Tests.Feature.Kubernetes.ObjectTerminalTest::it lets a team in that was given terminals, and tells the owner who it was"
     ],
+    "Screen Server/Sentinel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Sentinel/Logs": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Sentinel/Show": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Sentinel::handleSentinelRestarted": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Sentinel::handleSentinelSynchronized": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Sentinel::instantSave": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Sentinel::isPushUrlInsecure": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Sentinel::refreshSentinelStatus": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Sentinel::regenerateSentinelToken": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Sentinel::restartSentinel": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Sentinel::restoreDefaultConfiguration": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/Sentinel::submit": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
     "Screen Server/Show": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
@@ -10885,6 +12363,15 @@
     "Screen Server/Show::refreshServerMetadata": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+    ],
+    "Screen Server/TrafficAnalyticsSettings": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/TrafficAnalyticsSettings::saveTrafficAnalyticsSettings": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/TrafficAnalyticsSettings::toggleTrafficAnalytics": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
     ],
     "Screen Server/Transfer": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it exposes Kubernetes database API, MCP tool, and cross-cluster/environment migration with explicit data copy"
@@ -10963,6 +12450,66 @@
     ],
     "Screen SettingsBackup::submit": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it runs dump Jobs to existing S3 destinations and CSI VolumeSnapshots with retention pruning"
+    ],
+    "Screen SettingsEmail": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen SettingsEmail::activeEmailProvider": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen SettingsEmail::addSmtpServer": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen SettingsEmail::cancelNewSmtpServer": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen SettingsEmail::deleteSmtpServer": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen SettingsEmail::renameSmtpServer": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen SettingsEmail::selectEmailProvider": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen SettingsEmail::sendTestEmail": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen SettingsEmail::smtpServerOptions": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen SettingsEmail::submit": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen SettingsEmail::submitResend": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen SettingsEmail::submitSmtp": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen SettingsEmail::switchSmtpServer": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen SettingsEmail::toggleResend": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen SettingsEmail::toggleSmtp": [
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
+      "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
     "Screen SharedVariables/Canvas": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
