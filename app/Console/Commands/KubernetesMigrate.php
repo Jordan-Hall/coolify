@@ -50,9 +50,10 @@ class KubernetesMigrate extends Command
             return rescue(fn () => DB::select('select 1'), report: false) ? self::PERMANENT : self::FAILURE;
         }
         if (SchemaState::rootUserMissing()) {
-            $this->error('The root user was not created. Correct the root user values and upgrade the release.');
+            $this->error($error = 'The root user was not created. Correct the root user values and upgrade the release.');
+            rescue(fn () => Cache::put(self::ERROR, $error, now()->addDay()), report: false);
 
-            return self::FAILURE;
+            return self::PERMANENT;
         }
         $this->clearCacheOfOtherVersion();
         SchemaState::markPrepared();

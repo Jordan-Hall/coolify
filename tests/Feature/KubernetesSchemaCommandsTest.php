@@ -295,7 +295,7 @@ it('does not start Coolify when the configured root user was not created', funct
     if ($created) {
         User::factory()->create();
     }
-    $this->artisan('kubernetes:migrate')->assertExitCode($created ? 0 : 1);
+    $this->artisan('kubernetes:migrate')->assertExitCode($created ? 0 : 65);
 
     expect(SchemaState::read()->prepared)->toBe($created);
 })->with([true, false]);
