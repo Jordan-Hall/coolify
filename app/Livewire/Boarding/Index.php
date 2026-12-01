@@ -161,7 +161,7 @@ class Index extends Component
 
     public function explanation()
     {
-        if (isCloud()) {
+        if (! hasLocalServer()) {
             return $this->setServerType('remote');
         }
         $this->currentState = 'select-server-type';

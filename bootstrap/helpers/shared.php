@@ -1088,6 +1088,14 @@ function isCloud(): bool
 }
 
 /**
+ * The localhost server (id 0) is the Docker host that runs Coolify. Pods have no such host.
+ */
+function hasLocalServer(): bool
+{
+    return ! isCloud() && ! config('constants.kubernetes.enabled');
+}
+
+/**
  * Resolve the queue used for application deployments and for database, service and proxy
  * starts and restarts.
  *

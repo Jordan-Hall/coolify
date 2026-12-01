@@ -67,7 +67,7 @@ class Index extends Component
             return redirect()->route('dashboard');
         }
         $this->settings = instanceSettings();
-        if (! isCloud()) {
+        if (hasLocalServer()) {
             $this->server = Server::findOrFail(0);
         }
         $this->fqdn = $this->settings->fqdn;

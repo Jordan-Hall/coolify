@@ -35,6 +35,8 @@ service:
   # LoadBalancer, NodePort or ClusterIP
   type: LoadBalancer
   annotations: {}
+  # Also publish the dashboard, realtime and terminal ports when an ingress is enabled. These ports have no TLS.
+  besideIngress: false
   # Address of the dashboard, realtime, terminal and Node ports, the same as a Docker install.
   port: 8000
   realtimePort: 6001

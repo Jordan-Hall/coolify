@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\User;
 use App\Support\Kubernetes\SchemaState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -19,6 +21,7 @@ beforeEach(function () {
     foreach ($files as $file) {
         DB::table('migrations')->insert(['migration' => $file, 'batch' => 1]);
     }
+    SchemaState::markPrepared();
 });
 
 function removeMigrationRow(): array
@@ -211,3 +214,52 @@ it('fails when migration or seeding fails', function (string $failing, array $ex
     ['migrate', ['pg_dump', 'migrate --force']],
     ['db:seed', ['pg_dump', 'migrate --force', 'db:seed --class=ProductionSeeder --force']],
 ]);
+
+it('keeps a pod waiting until seeding is complete', function () {
+    DB::table('kubernetes_releases')->delete();
+    Sleep::whenFakingSleep(fn () => SchemaState::markPrepared());
+
+    $this->artisan('kubernetes:await-schema')
+        ->expectsOutputToContain('is not prepared yet')
+        ->assertExitCode(0);
+    Sleep::assertSleptTimes(1);
+});
+
+it('does not accept the marker of another version', function () {
+    config(['constants.coolify.version' => '9.9.9']);
+
+    $this->artisan('kubernetes:await-schema', ['--timeout' => 2])->assertExitCode(1);
+    SchemaState::markPrepared();
+    $this->artisan('kubernetes:await-schema')->assertExitCode(0);
+    config(['constants.coolify.version' => '9.9.8']);
+    SchemaState::markPrepared();
+    config(['constants.coolify.version' => '9.9.9']);
+    // A pod of the previous version that moves to another node must still start.
+    $this->artisan('kubernetes:await-schema')->assertExitCode(0);
+});
+
+it('marks the release only after the last step', function (?string $failing, bool $prepared) {
+    DB::table('kubernetes_releases')->delete();
+    fakeUpgradeProcesses($failing);
+
+    $this->artisan('kubernetes:migrate');
+    expect(SchemaState::read()->prepared)->toBe($prepared);
+})->with([['db:seed', false], ['migrate', false], [null, true]]);
+
+it('does not start Coolify when the configured root user was not created', function (bool $created) {
+    foreach (['ROOT_USER_EMAIL' => 'root@example.test', 'ROOT_USER_PASSWORD' => 'weak'] as $key => $value) {
+        Env::getRepository()->set($key, $value);
+    }
+    DB::table('kubernetes_releases')->delete();
+    fakeUpgradeProcesses();
+    if ($created) {
+        User::factory()->create();
+    }
+    try {
+        $this->artisan('kubernetes:migrate')->assertExitCode($created ? 0 : 1);
+    } finally {
+        Env::getRepository()->clear('ROOT_USER_EMAIL');
+        Env::getRepository()->clear('ROOT_USER_PASSWORD');
+    }
+    expect(SchemaState::read()->prepared)->toBe($created);
+})->with([true, false]);

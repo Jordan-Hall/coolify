@@ -20,9 +20,9 @@ data:
   "DB_USERNAME" (ternary "coolify" .Values.postgresql.external.username .Values.postgresql.enabled)
   "REDIS_HOST" (ternary (printf "%s-redis" $name) .Values.redis.external.host .Values.redis.enabled)
   "REDIS_PORT" (ternary "6379" (.Values.redis.external.port | toString) .Values.redis.enabled)
-  "PUSHER_BACKEND_HOST" (printf "%s-realtime" $name)
+  "PUSHER_BACKEND_HOST" (printf "%s-ws" $name)
   "PUSHER_BACKEND_PORT" "6001"
-  "REALTIME_HOST" (printf "%s-realtime" $name)
+  "REALTIME_HOST" (printf "%s-ws" $name)
   "TERMINAL_AUTH_HOST" $name
   "FLUX_HOST" (printf "%s-flux" $name)
   "FLUX_INTERNAL_URL" (printf "http://%s-flux:7080" $name)

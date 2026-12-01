@@ -2,7 +2,7 @@
 {{- $root := . }}
 {{- range list
   (dict "suffix" "" "component" "web" "ports" (list (list "http" 8080)))
-  (dict "suffix" "-realtime" "component" "realtime" "ports" (list (list "realtime" 6001) (list "terminal" 6002)))
+  (dict "suffix" "-ws" "component" "realtime" "ports" (list (list "realtime" 6001) (list "terminal" 6002)))
   (dict "suffix" "-flux" "component" "flux" "ports" (list (list "flux" 7443) (list "flux-internal" 7080)))
 }}
 {{- $arg := dict "root" $root "component" .component }}
@@ -21,11 +21,14 @@ spec:
   {{- end }}
 {{- end }}
 {{- if ne .Values.service.type "ClusterIP" }}
+{{- /* An ingress is the only way in unless direct ports are asked for. Node agents always connect to Flux. */}}
+{{- $direct := or (not .Values.ingress.enabled) .Values.service.besideIngress }}
 {{- range list
   (dict "suffix" "-public" "component" "web" "ports" (list (list "http" .Values.service.port)))
-  (dict "suffix" "-realtime-public" "component" "realtime" "ports" (list (list "realtime" .Values.service.realtimePort) (list "terminal" .Values.service.terminalPort)))
+  (dict "suffix" "-ws-public" "component" "realtime" "ports" (list (list "realtime" .Values.service.realtimePort) (list "terminal" .Values.service.terminalPort)))
   (dict "suffix" "-flux-public" "component" "flux" "ports" (list (list "flux" .Values.service.fluxPort)))
 }}
+{{- if or $direct (eq .component "flux") }}
 {{- $arg := dict "root" $root "component" .component }}
 ---
 apiVersion: v1
@@ -44,5 +47,6 @@ spec:
   {{- range .ports }}
     - {name: {{ index . 0 }}, port: {{ index . 1 }}, targetPort: {{ index . 0 }}}
   {{- end }}
+{{- end }}
 {{- end }}
 {{- end }}

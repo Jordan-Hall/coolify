@@ -82,7 +82,7 @@ class ProductionSeeder extends Seeder
             ]);
         }
 
-        if (! isCloud()) {
+        if (hasLocalServer()) {
             $coolify_key_name = '@host.docker.internal';
             $ssh_keys_directory = Storage::disk('ssh-keys')->files();
             $coolify_key = collect($ssh_keys_directory)->firstWhere(fn ($item) => str($item)->contains($coolify_key_name));
@@ -112,7 +112,7 @@ class ProductionSeeder extends Seeder
             }
         }
 
-        if (! isCloud()) {
+        if (hasLocalServer()) {
             if (Server::find(0) == null) {
                 $server_details = [
                     'id' => 0,
@@ -157,6 +157,11 @@ class ProductionSeeder extends Seeder
                     'server_id' => 0,
                 ]);
             }
+        }
+
+        // In Docker, the start of Flux creates them. Here Flux is a pod that starts with the others.
+        if (config('constants.kubernetes.enabled')) {
+            InstanceSettings::ensureFluxSecrets();
         }
 
         get_public_ips();

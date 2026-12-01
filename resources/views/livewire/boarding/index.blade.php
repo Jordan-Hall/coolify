@@ -98,8 +98,9 @@
                         <div class="w-full space-y-6">
                             <section>
                                 <h3 class="text-base font-semibold">Add a server</h3>
-                                <p class="mb-3 text-sm text-neutral-500 dark:text-neutral-400">Use this machine or connect a server you already manage.</p>
+                                <p class="mb-3 text-sm text-neutral-500 dark:text-neutral-400">{{ hasLocalServer() ? 'Use this machine or connect a server you already manage.' : 'Connect a server you already manage.' }}</p>
                                 <div class="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
+                            @if (hasLocalServer())
                             <button
                                 class="group relative cursor-pointer min-h-36 rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
                                 wire:target="setServerType('localhost')" wire:click="setServerType('localhost')">
@@ -121,6 +122,7 @@
                                     </div>
                                 </div>
                             </button>
+                            @endif
 
 
 

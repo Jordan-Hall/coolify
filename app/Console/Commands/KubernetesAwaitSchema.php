@@ -28,11 +28,15 @@ class KubernetesAwaitSchema extends Command
 
                     return self::FAILURE;
                 }
-                if ($state->missing === []) {
+                if ($state->missing === [] && $state->prepared) {
                     return self::SUCCESS;
                 }
                 $count = count($state->missing);
-                $reason = $count === 1 ? '1 migration is not applied' : "{$count} migrations are not applied";
+                $reason = match (true) {
+                    $count === 0 => 'it is not prepared yet',
+                    $count === 1 => '1 migration is not applied',
+                    default => "{$count} migrations are not applied",
+                };
             } catch (Throwable $exception) {
                 $reason = $exception->getMessage();
             }

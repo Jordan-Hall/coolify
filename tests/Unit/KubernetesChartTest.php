@@ -112,11 +112,11 @@ it('gives the pods the addresses of the Services', function (string $release, st
     expect($config)->toMatchArray([
         'COOLIFY_RUNTIME' => 'kubernetes',
         'DB_HOST' => "{$name}-db", 'REDIS_HOST' => "{$name}-redis",
-        'PUSHER_BACKEND_HOST' => "{$name}-realtime", 'REALTIME_HOST' => "{$name}-realtime", 'TERMINAL_AUTH_HOST' => $name,
+        'PUSHER_BACKEND_HOST' => "{$name}-ws", 'REALTIME_HOST' => "{$name}-ws", 'TERMINAL_AUTH_HOST' => $name,
         'FLUX_HOST' => "{$name}-flux", 'FLUX_INTERNAL_URL' => "http://{$name}-flux:7080",
         'FLUX_EVENTS_URL' => "http://{$name}:8080/api/v1/internal/sentinel/control/events",
     ]);
-    foreach (['-db', '-redis', '-realtime', '-flux', ''] as $suffix) {
+    foreach (['-db', '-redis', '-ws', '-flux', ''] as $suffix) {
         expect($objects)->toHaveKey("Service/{$name}{$suffix}");
     }
     expect($objects["Service/{$name}"]['spec']['ports'][0]['port'])->toBe(8080);
@@ -232,4 +232,24 @@ it('passes the checks of Helm', function () {
     $process->run();
 
     expect($process->getExitCode())->toBe(0, $process->getOutput());
+});
+
+it('does not publish the dashboard beside an ingress unless asked', function (array $set, array $expected) {
+    $public = array_values(preg_grep('#^Service/.*-public$#', array_keys(renderChart($set + ['domain' => 'coolify.example.test', 'ingress.enabled' => 'true']))));
+    sort($public);
+
+    expect($public)->toBe($expected);
+})->with([
+    [[], ['Service/coolify-flux-public']],
+    [['service.besideIngress' => 'true'], ['Service/coolify-flux-public', 'Service/coolify-public', 'Service/coolify-ws-public']],
+]);
+
+it('does not use the realtime host name that Coolify ignores', function () {
+    // config/broadcasting.php treats "coolify-realtime" as the removed container of an old Docker install.
+    $objects = renderChart();
+    $config = $objects['ConfigMap/coolify-config']['data'];
+
+    expect($config['PUSHER_BACKEND_HOST'])->toBe('coolify-ws')
+        ->and($config['REALTIME_HOST'])->toBe('coolify-ws')
+        ->and($objects)->toHaveKey('Service/coolify-ws');
 });

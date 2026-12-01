@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\User;
 use App\Support\Kubernetes\SchemaState;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -39,7 +40,14 @@ class KubernetesMigrate extends Command
         if (! $this->artisan('migrate', '--force') || ! $this->artisan('db:seed', '--class=ProductionSeeder', '--force')) {
             return self::FAILURE;
         }
+        // The first visitor may register as the root user, so do not start when the configured one was refused.
+        if (env('ROOT_USER_EMAIL') && env('ROOT_USER_PASSWORD') && ! User::query()->exists()) {
+            $this->error('The root user was not created. Correct the root user values and upgrade the release.');
+
+            return self::FAILURE;
+        }
         $this->clearCacheOfOtherVersion();
+        SchemaState::markPrepared();
 
         return self::SUCCESS;
     }
