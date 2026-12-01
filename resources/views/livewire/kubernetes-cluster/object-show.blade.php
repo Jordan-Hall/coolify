@@ -12,7 +12,7 @@
         @if ($object->kind === 'Pod')
             <x-back-link :href="route('kubernetes-cluster.pods', ['cluster_uuid' => $cluster->uuid])">All pods of {{ $cluster->name }}</x-back-link>
         @else
-            <x-back-link :href="route('kubernetes-cluster.show', ['cluster_uuid' => $cluster->uuid])">{{ $cluster->name }}</x-back-link>
+            <x-back-link :href="$cluster->link(currentTeam()->id)">{{ $cluster->name }}</x-back-link>
         @endif
         <div class="flex flex-wrap items-center gap-2">
             <h1 class="text-[24px]! leading-7! font-semibold! tracking-tight!">{{ $object->name }}</h1>

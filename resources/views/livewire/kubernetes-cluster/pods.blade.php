@@ -1,7 +1,7 @@
 <div class="w-full" wire:poll.10s.visible>
     <x-slot:title>Pods of {{ str($cluster->name)->limit(24) }} | Cluster | Coolify</x-slot>
     <header class="mb-5">
-        <x-back-link :href="route('kubernetes-cluster.show', ['cluster_uuid' => $cluster->uuid])">{{ $cluster->name }}</x-back-link>
+        <x-back-link :href="$cluster->team_id === currentTeam()->id ? $cluster->link($cluster->team_id) : route('server.index')">{{ $cluster->name }}</x-back-link>
         <h1 class="text-[24px]! leading-7! font-semibold! tracking-tight!">All pods</h1>
     </header>
     <div class="flex flex-col gap-4">

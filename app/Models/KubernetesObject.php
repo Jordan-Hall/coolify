@@ -70,7 +70,7 @@ class KubernetesObject extends Model
     }
 
     /** @return list<array{kind: string, name: string, object: ?self}> The chain above the object, the nearest first. */
-    public function owners(): array
+    public function owners(?array $namespaces = null): array
     {
         $owners = [];
         $seen = [$this->uid => true];
@@ -78,6 +78,9 @@ class KubernetesObject extends Model
         while ($owner !== null && ! isset($seen[$owner['uid']])) {
             $seen[$owner['uid']] = true;
             $object = self::query()->where('kubernetes_cluster_id', $this->kubernetes_cluster_id)->where('uid', $owner['uid'])->first();
+            if ($object !== null && $namespaces !== null && ! in_array($object->namespace, $namespaces, true)) {
+                break;
+            }
             $owners[] = ['kind' => $owner['kind'], 'name' => $owner['name'], 'object' => $object];
             $owner = $object?->owner;
         }

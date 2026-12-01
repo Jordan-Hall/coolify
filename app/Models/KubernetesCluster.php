@@ -68,6 +68,17 @@ class KubernetesCluster extends BaseModel
         return $this->hasMany(KubernetesObject::class);
     }
 
+    /** Where a team starts with this cluster. */
+    public function link(int $teamId): string
+    {
+        return route($this->team_id === $teamId ? 'kubernetes-cluster.show' : 'kubernetes-cluster.pods', ['cluster_uuid' => $this->uuid]);
+    }
+
+    public function namespaces(): HasMany
+    {
+        return $this->hasMany(KubernetesNamespace::class);
+    }
+
     public function events(): HasMany
     {
         return $this->hasMany(KubernetesEvent::class);

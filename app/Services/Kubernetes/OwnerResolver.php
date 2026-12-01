@@ -19,7 +19,7 @@ final class OwnerResolver
         'acid.zalan.do' => 'Postgres Operator', 'elasticsearch.k8s.elastic.co' => 'ECK', 'rabbitmq.com' => 'RabbitMQ Operator',
     ];
 
-    private const array SYSTEM_NAMESPACES = ['kube-system', 'kube-public', 'kube-node-lease'];
+    public const array SYSTEM_NAMESPACES = ['kube-system', 'kube-public', 'kube-node-lease'];
 
     /** Kinds that belong to the cluster, not to an application. */
     private const array SYSTEM_KINDS = ['Node', 'CSINode', 'APIService', 'PriorityClass', 'RuntimeClass', 'FlowSchema', 'PriorityLevelConfiguration', 'ServiceCIDR', 'IPAddress', 'Lease'];

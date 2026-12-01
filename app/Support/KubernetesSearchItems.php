@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesObject;
+use App\Services\Kubernetes\Access\KubernetesAccess;
 
 /** The Ctrl+K search entries of the Kubernetes clusters. They change often, so they are not cached. */
 final class KubernetesSearchItems
@@ -16,12 +17,13 @@ final class KubernetesSearchItems
         if (! kubernetesEnabled()) {
             return [];
         }
-        $clusters = KubernetesCluster::query()->where('team_id', $teamId)->orderBy('name')->get()->keyBy('id');
+        $access = app(KubernetesAccess::class);
+        $clusters = $access->clusters($teamId)->orderBy('name')->get()->keyBy('id');
         $items = $clusters->flatMap(fn (KubernetesCluster $cluster): array => [
-            self::item($cluster->name, 'Kubernetes cluster', route('kubernetes-cluster.show', ['cluster_uuid' => $cluster->uuid]), 'kubernetes k8s k3s cluster'),
+            self::item($cluster->name, 'Kubernetes cluster', $cluster->link($teamId), 'kubernetes k8s k3s cluster'),
             self::item($cluster->name.' > All pods', 'Kubernetes cluster', route('kubernetes-cluster.pods', ['cluster_uuid' => $cluster->uuid]), 'kubernetes k8s pods containers'),
         ]);
-        $workloads = KubernetesObject::query()->whereIn('kubernetes_cluster_id', $clusters->keys())->workloads()
+        $workloads = $access->objects($teamId, $clusters)->workloads()
             ->orderBy('name')->limit(self::LIMIT)->get(['id', 'kubernetes_cluster_id', 'uid', 'kind', 'namespace', 'name'])
             ->map(fn (KubernetesObject $object): array => self::item(
                 $object->name, "{$object->kind} in {$object->namespace} on {$clusters[$object->kubernetes_cluster_id]->name}",

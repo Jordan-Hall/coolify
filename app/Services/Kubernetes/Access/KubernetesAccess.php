@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Services\Kubernetes\Access;
+
+use App\Models\KubernetesCluster;
+use App\Models\KubernetesNamespace;
+use App\Models\KubernetesNamespaceGrant;
+use App\Models\KubernetesObject;
+use App\Models\Team;
+use App\Models\User;
+use App\Services\Access\AccessResolver;
+use App\Services\Kubernetes\OwnerResolver;
+use App\Services\Kubernetes\Ownership;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+
+/**
+ * Decides who may see and do what in a cluster. The cluster cannot: all teams share the login that Coolify has.
+ *
+ * The team that attached a cluster sees all of it. Another team sees the namespaces that were granted to it.
+ * Coolify writes, and opens terminals, only in namespaces where an admin of the cluster allowed that.
+ */
+final class KubernetesAccess
+{
+    public function __construct(private AccessResolver $resolver) {}
+
+    /** @return Builder<KubernetesCluster> The clusters where the team sees anything. */
+    public function clusters(int $teamId): Builder
+    {
+        return KubernetesCluster::query()->where(fn (Builder $query) => $query
+            ->where('team_id', $teamId)
+            ->orWhereHas('namespaces.grants', fn (Builder $grants) => $grants->where('team_id', $teamId)));
+    }
+
+    /** May the user see something of this cluster as a member of the team? */
+    public function sees(User $user, int $teamId, KubernetesCluster $cluster): bool
+    {
+        return $this->resolver->allowsTeamWide($user, Ability::View->level(), $teamId)
+            && $this->namespaces($teamId, $cluster) !== [];
+    }
+
+    /** @return list<string>|null The namespaces that the team sees, or null when it sees everything. */
+    public function namespaces(int $teamId, KubernetesCluster $cluster): ?array
+    {
+        return $cluster->team_id === $teamId ? null
+            : $cluster->namespaces()->whereHas('grants', fn (Builder $grants) => $grants->where('team_id', $teamId))->orderBy('name')->pluck('name')->all();
+    }
+
+    /**
+     * Limits a query of objects to those of the cluster that the team sees.
+     *
+     * @param  Builder<KubernetesObject>  $objects
+     * @return Builder<KubernetesObject>
+     */
+    public function scope(Builder $objects, int $teamId, KubernetesCluster $cluster): Builder
+    {
+        $namespaces = $this->namespaces($teamId, $cluster);
+        $objects->where('kubernetes_cluster_id', $cluster->id);
+
+        return $namespaces === null ? $objects : $objects->whereIn('namespace', $namespaces);
+    }
+
+    /**
+     * The objects that the team sees in some of its clusters.
+     *
+     * @param  Collection<int, KubernetesCluster>  $clusters
+     * @return Builder<KubernetesObject>
+     */
+    public function objects(int $teamId, Collection $clusters): Builder
+    {
+        return KubernetesObject::query()->where(function (Builder $any) use ($teamId, $clusters): void {
+            // Without a cluster there is nothing, instead of no limit.
+            $any->whereRaw('1 = 0');
+            $clusters->each(fn (KubernetesCluster $cluster) => $any->orWhere(fn (Builder $one) => $this->scope($one, $teamId, $cluster)));
+        });
+    }
+
+    public function allows(User $user, int $teamId, KubernetesObject $object, Ability $ability): bool
+    {
+        return $this->refusal($user, $teamId, $object, $ability) === null;
+    }
+
+    /** Why the user may not do this as a member of the team, or null when they may. */
+    public function refusal(User $user, int $teamId, KubernetesObject $object, Ability $ability): ?Refusal
+    {
+        $cluster = $object->cluster;
+        $namespaces = $this->namespaces($teamId, $cluster);
+        if (! $this->resolver->allowsTeamWide($user, Ability::View->level(), $teamId)
+            || ($namespaces !== null && ! in_array($object->namespace, $namespaces, true))) {
+            return Refusal::Hidden;
+        }
+        if (! $this->userMay($user, $teamId, $ability)) {
+            return Refusal::User;
+        }
+        $namespace = $object->namespace === null ? null : $cluster->namespaces()->where('name', $object->namespace)->first();
+        if ($namespaces !== null && $ability->grant() !== null && ! $this->granted($teamId, $namespace, $ability)) {
+            return Refusal::Team;
+        }
+        if ($ability === Ability::View || $ability === Ability::Logs) {
+            return null;
+        }
+        // A server is in no namespace: only the team of the cluster comes here, and it needs no switch for its own servers.
+        if ($object->api_version === 'v1' && $object->kind === 'Node' && in_array($ability, [Ability::Operate, Ability::Change], true)) {
+            return $user->isAdminOfTeam($teamId) ? null : Refusal::User;
+        }
+
+        return match (true) {
+            $object->namespace === null, $object->ownership === Ownership::Protected, self::isProtected($cluster, $object->namespace) => Refusal::Protected,
+            $ability === Ability::Terminal => $namespace?->is_terminal_enabled ? null : Refusal::TerminalOff,
+            default => $namespace?->is_writable ? null : Refusal::ReadOnly,
+        };
+    }
+
+    /** Namespaces where nobody writes or opens a terminal through Coolify, also not an owner. */
+    public static function isProtected(KubernetesCluster $cluster, string $namespace): bool
+    {
+        return in_array($namespace, [...OwnerResolver::SYSTEM_NAMESPACES, ...$cluster->systemNamespaces()], true);
+    }
+
+    private function userMay(User $user, int $teamId, Ability $ability): bool
+    {
+        if (! $this->resolver->allowsTeamWide($user, $ability->level(), $teamId)) {
+            return false;
+        }
+
+        // Like the terminal of a server.
+        return $ability !== Ability::Terminal
+            || ($user->isAdminOfTeam($teamId) && ! (Team::find($teamId)?->is_two_factor_required && blank($user->two_factor_confirmed_at)));
+    }
+
+    private function granted(int $teamId, ?KubernetesNamespace $namespace, Ability $ability): bool
+    {
+        $grant = $namespace?->grants()->where('team_id', $teamId)->first();
+
+        return $grant instanceof KubernetesNamespaceGrant && in_array($ability->grant(), $grant->abilities, true);
+    }
+}

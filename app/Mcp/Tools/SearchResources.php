@@ -10,6 +10,7 @@ use App\Models\KubernetesCluster;
 use App\Models\KubernetesObject;
 use App\Models\Project;
 use App\Models\Service;
+use App\Services\Kubernetes\Access\KubernetesAccess;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -101,8 +102,9 @@ class SearchResources extends Tool
         }
 
         // The clusters of a team follow the same rule as its servers.
+        $access = app(KubernetesAccess::class);
         $clusters = kubernetesEnabled() && $this->coversTeam($request, $teamId)
-            ? KubernetesCluster::query()->where('team_id', $teamId)->get()->keyBy('id') : collect();
+            ? $access->clusters($teamId)->get()->keyBy('id') : collect();
         $escaped = '%'.KubernetesObject::escapeLike(mb_strtolower($needle)).'%';
         if (in_array('kubernetes_cluster', $typesList, true)) {
             $clusters->filter(fn (KubernetesCluster $cluster): bool => $cluster->uuid === $needle || str_contains(mb_strtolower($cluster->name), mb_strtolower($needle)))
@@ -113,7 +115,7 @@ class SearchResources extends Tool
         }
         foreach (['kubernetes_workload', 'kubernetes_pod'] as $type) {
             if ($clusters->isNotEmpty() && in_array($type, $typesList, true)) {
-                KubernetesObject::query()->whereIn('kubernetes_cluster_id', $clusters->keys())
+                $access->objects($teamId, $clusters)
                     ->when($type === 'kubernetes_pod', fn ($q) => $q->pods(), fn ($q) => $q->workloads()->whereNot('kind', 'Pod'))
                     ->where(fn ($q) => $q->where('uid', $needle)->orWhereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$escaped]))
                     ->orderBy('name')->limit($limit)->get()

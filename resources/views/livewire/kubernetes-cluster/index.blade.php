@@ -6,7 +6,7 @@
     <div class="flex flex-col gap-4">
         @foreach ($clusters as $cluster)
             @php([$status, $statusType] = $cluster->statusBadge())
-            <a wire:key="kubernetes-cluster-{{ $cluster->uuid }}" href="{{ route('kubernetes-cluster.show', ['cluster_uuid' => $cluster->uuid]) }}" {{ wireNavigate() }}
+            <a wire:key="kubernetes-cluster-{{ $cluster->uuid }}" href="{{ $cluster->link(currentTeam()->id) }}" {{ wireNavigate() }}
                 class="flex items-center gap-3 overflow-hidden rounded-xl border border-neutral-200 bg-white px-4 py-3 shadow-sm hover:no-underline dark:border-white/[0.08] dark:bg-white/[0.05]">
                 <div class="resource-glyph flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500">
                     <x-reicon name="cluster" class="size-4" />

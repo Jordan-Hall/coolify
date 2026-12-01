@@ -9,8 +9,10 @@ use App\Models\Application;
 use App\Models\ApplicationDeploymentQueue;
 use App\Models\Environment;
 use App\Models\KubernetesCluster;
+use App\Models\KubernetesObject;
 use App\Models\Project;
 use App\Models\Service;
+use App\Services\Kubernetes\Access\KubernetesAccess;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Collection;
 use Laravel\Mcp\Request;
@@ -166,15 +168,18 @@ class GetInfrastructureOverview extends Tool
             return [];
         }
 
-        return KubernetesCluster::query()->where('team_id', $teamId)->orderBy('name')->get()->map(function (KubernetesCluster $cluster): array {
+        $access = app(KubernetesAccess::class);
+
+        return $access->clusters($teamId)->orderBy('name')->get()->map(function (KubernetesCluster $cluster) use ($access, $teamId): array {
+            $objects = fn () => $access->scope(KubernetesObject::query(), $teamId, $cluster);
             $count = fn ($query): array => $query->toBase()->selectRaw('health, count(*) as count')->groupBy('health')->pluck('count', 'health')->all();
 
             return [
                 'uuid' => $cluster->uuid, 'name' => $cluster->name, 'version' => $cluster->version,
                 'is_connected' => $cluster->is_connected, 'inventory_at' => $cluster->inventory_at?->toIso8601String(),
                 // Counts of the last inventory. They say nothing about now while is_connected is false.
-                'servers_by_health' => $count($cluster->objects()->where('api_version', 'v1')->where('kind', 'Node')),
-                'pods_by_health' => $count($cluster->objects()->pods()),
+                'servers_by_health' => $count($objects()->where('api_version', 'v1')->where('kind', 'Node')),
+                'pods_by_health' => $count($objects()->pods()),
             ];
         })->all();
     }

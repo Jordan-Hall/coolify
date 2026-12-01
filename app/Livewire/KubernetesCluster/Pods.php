@@ -31,6 +31,11 @@ class Pods extends Component
 
     public int $perPage = 25;
 
+    protected function clusterAbility(): string
+    {
+        return 'see';
+    }
+
     public function mount(string $cluster_uuid): void
     {
         $this->findCluster($cluster_uuid);
@@ -65,7 +70,7 @@ class Pods extends Component
                 ->orderBy('namespace')->orderBy('name')->paginate(max(1, min(100, $this->perPage))),
             'counts' => $counts,
             'total' => $counts->sum(),
-            'namespaces' => $this->cluster->objects()->pods()->distinct()->orderBy('namespace')->pluck('namespace'),
+            'namespaces' => $this->visibleObjects()->pods()->distinct()->orderBy('namespace')->pluck('namespace'),
             'stale' => $this->staleness('v1', 'pods'),
         ]);
     }
@@ -74,7 +79,7 @@ class Pods extends Component
     {
         $search = mb_strtolower(trim($this->search));
 
-        return $this->cluster->objects()->pods()->getQuery()
+        return $this->visibleObjects()->pods()
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", ['%'.KubernetesObject::escapeLike($search).'%'])
                 ->orWhere('status->ip', $search)
