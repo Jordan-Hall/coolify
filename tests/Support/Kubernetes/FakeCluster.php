@@ -108,6 +108,8 @@ class FakeCluster
     /** Writes an object as someone who is not Coolify. */
     public function put(array $object, string $manager = 'kubectl'): array
     {
+        unset($object['metadata']['resourceVersion']);
+
         return $this->merge($object, $manager, true);
     }
 
@@ -122,19 +124,24 @@ class FakeCluster
         unset($manifest['status']);
         $live = $this->objects[$key] ?? null;
         $owners = $this->managers[$key] ?? [];
-        $wanted = $this->flatten($manifest);
-        $has = $live ? $this->flatten($live) : [];
+        foreach (['uid', 'resourceVersion'] as $field) {
+            if (isset($manifest['metadata'][$field]) && $manifest['metadata'][$field] !== ($live['metadata'][$field] ?? null)) {
+                throw new KubernetesException(ErrorCode::Conflict, "The $field is another.");
+            }
+        }
+        $wanted = $this->flatten($this->byName($manifest));
+        $has = $live ? $this->flatten($this->byName($live)) : [];
         $conflicts = [];
         foreach ($wanted as $path => $value) {
             $owner = $owners[$path] ?? $manager;
             if ($owner !== $manager && ($has[$path] ?? null) != $value) {
-                $conflicts[] = ['field' => '.'.str_replace("\0", '.', $path), 'message' => "conflict with \"$owner\""];
+                $conflicts[] = ['field' => str_replace('.[', '[', '.'.str_replace("\0", '.', $path)), 'message' => "conflict with \"$owner\""];
             }
         }
         if ($conflicts !== [] && ! $force) {
             throw new KubernetesException(ErrorCode::Conflict, 'Another manager owns '.count($conflicts).' of the fields.', $conflicts);
         }
-        $new = $live ?? ['apiVersion' => $ref->apiVersion, 'kind' => $ref->kind, 'metadata' => []];
+        $new = $this->byName($live ?? ['apiVersion' => $ref->apiVersion, 'kind' => $ref->kind, 'metadata' => []]);
         foreach ($owners as $path => $owner) {
             if ($owner === $manager && ! array_key_exists($path, $wanted)) {
                 data_forget($new, explode("\0", $path));
@@ -145,6 +152,7 @@ class FakeCluster
             data_set($new, explode("\0", $path), $value);
             $owners[$path] = $manager;
         }
+        $new = $this->asList($new);
         if ($new == $live) {
             return $live;
         }
@@ -209,6 +217,30 @@ class FakeCluster
         $this->lines[$pod['metadata']['uid'].'/'.$container] = $lines;
 
         return $pod;
+    }
+
+    /** Lists where the API server knows each item by its name. */
+    private function byName(array $value): array
+    {
+        foreach ($value as $key => $item) {
+            if (in_array($key, ['containers', 'env'], true) && is_array($item) && $item !== [] && array_is_list($item) && array_all($item, fn (mixed $one): bool => isset($one['name']))) {
+                $item = array_combine(array_map(fn (array $one): string => '[name="'.$one['name'].'"]', $item), $item);
+            }
+            $value[$key] = is_array($item) ? $this->byName($item) : $item;
+        }
+
+        return $value;
+    }
+
+    private function asList(array $value): array
+    {
+        foreach ($value as $key => $item) {
+            $item = is_array($item) ? $this->asList($item) : $item;
+            $isNamed = in_array($key, ['containers', 'env'], true) && is_array($item) && array_all(array_keys($item), fn (int|string $name): bool => str_starts_with((string) $name, '[name='));
+            $value[$key] = $isNamed ? array_values(array_filter($item)) : $item;
+        }
+
+        return $value;
     }
 
     /** @return array<string, mixed> Values by path. A list is one value. */

@@ -96,6 +96,8 @@ return new class extends Migration
             $table->boolean('include_coolify_default_variables')->default(true);
             $table->boolean('redact_all_env_values_in_logs')->default(false);
             $table->timestamp('deleting_at')->nullable();
+            $table->boolean('is_deleting_volumes')->default(false);
+            $table->text('deletion_message')->nullable();
             $table->timestamps();
             // Two workloads would write the same object.
             $table->unique(['kubernetes_cluster_id', 'namespace', 'object_name']);
@@ -136,6 +138,7 @@ return new class extends Migration
             $table->text('ending_message')->nullable();
             $table->boolean('is_forced')->default(false);
             $table->unsignedBigInteger('applied_generation')->nullable();
+            $table->timestamp('progressed_at')->nullable();
             $table->unsignedInteger('new_pods')->default(0);
             $table->unsignedInteger('old_pods')->default(0);
             $table->boolean('is_cancel_requested')->default(false);

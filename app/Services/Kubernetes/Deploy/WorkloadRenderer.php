@@ -2,6 +2,7 @@
 
 namespace App\Services\Kubernetes\Deploy;
 
+use App\Services\Kubernetes\OwnerResolver;
 use stdClass;
 
 /**
@@ -21,13 +22,13 @@ final readonly class WorkloadRenderer
     /** @return list<array> Everything that is there before the pods. */
     public function surroundings(): array
     {
-        return [...$this->secrets(), ...$this->claims(), $this->networkPolicy(), ...$this->services(), ...$this->disruptionBudget()];
+        return $this->spec->adopted !== null ? [] : [...$this->secrets(), ...$this->claims(), $this->networkPolicy(), ...$this->services(), ...$this->disruptionBudget()];
     }
 
     /** @return list<array> What sends requests to the pods, or changes how many there are. It comes after the pods. */
     public function traffic(): array
     {
-        return [...new IngressRenderer($this->spec, $this->labels())->objects(), ...$this->autoscaler()];
+        return $this->spec->adopted !== null ? [] : [...new IngressRenderer($this->spec, $this->labels())->objects(), ...$this->autoscaler()];
     }
 
     /** @return list<array> */
@@ -39,6 +40,9 @@ final readonly class WorkloadRenderer
     public function deployment(): array
     {
         $spec = $this->spec;
+        if ($spec->adopted !== null) {
+            return $this->adopted($spec->adopted);
+        }
 
         return $this->object('apps/v1', 'Deployment', $spec->name, ['spec' => self::known([
             // The autoscaler counts the pods, and a fixed number would work against it.
@@ -51,6 +55,38 @@ final readonly class WorkloadRenderer
                 : ['type' => 'Recreate'],
             'template' => $this->template(),
         ])]);
+    }
+
+    /** Only the fields that were taken over. The uid makes sure that it is never another object, and never a new one. */
+    private function adopted(Adopted $adopted): array
+    {
+        $spec = $this->spec;
+        $variables = array_map(fn (int|string $key, string $value): array => ['name' => (string) $key, 'value' => $value], array_keys($spec->environment), array_values($spec->environment));
+        $container = self::known([
+            'image' => $adopted->has('image') ? $spec->image : null,
+            'resources' => $adopted->has('resources') ? $this->resources() : null,
+            'env' => $adopted->has('env') && $variables !== [] ? $variables : null,
+        ]);
+        $template = self::known([
+            'metadata' => $spec->restarts > 0 ? ['annotations' => ['coolify.io/restarts' => (string) $spec->restarts]] : null,
+            'spec' => $container === [] ? null : ['containers' => [['name' => $adopted->container, ...$container]]],
+        ]);
+
+        return self::known([
+            'apiVersion' => 'apps/v1', 'kind' => $adopted->kind,
+            'metadata' => ['name' => $spec->name, 'namespace' => $spec->namespace, 'uid' => $adopted->uid, 'labels' => [self::WORKLOAD => $spec->uuid, OwnerResolver::ADOPTED_LABEL => 'true']],
+            'spec' => self::known(['replicas' => $adopted->has('replicas') ? $spec->replicas : null, 'template' => $template ?: null]) ?: null,
+        ]);
+    }
+
+    private function resources(): ?array
+    {
+        $spec = $this->spec;
+
+        return self::known([
+            'requests' => self::known(['cpu' => $spec->cpuRequest, 'memory' => $spec->memoryRequest]) ?: null,
+            'limits' => self::known(['cpu' => $spec->cpuLimit, 'memory' => $spec->memoryLimit, 'nvidia.com/gpu' => $spec->gpus > 0 ? (string) $spec->gpus : null]) ?: null,
+        ]) ?: null;
     }
 
     /** A command that runs once, in a pod of its own, before or after the pods are new. */
@@ -157,10 +193,7 @@ final readonly class WorkloadRenderer
             'args' => $spec->arguments ?: null,
             'ports' => array_map(fn (int $port): array => ['name' => "p$port", 'containerPort' => $port, 'protocol' => 'TCP'], $ports) ?: null,
             'envFrom' => $spec->environment === [] ? null : [['secretRef' => ['name' => $this->secretName('env', $spec->environment)]]],
-            'resources' => self::known([
-                'requests' => self::known(['cpu' => $spec->cpuRequest, 'memory' => $spec->memoryRequest]) ?: null,
-                'limits' => self::known(['cpu' => $spec->cpuLimit, 'memory' => $spec->memoryLimit, 'nvidia.com/gpu' => $spec->gpus > 0 ? (string) $spec->gpus : null]) ?: null,
-            ]) ?: null,
+            'resources' => $this->resources(),
             'startupProbe' => $check === null ? null : [...$check->probe(), 'periodSeconds' => 2, 'timeoutSeconds' => $check->timeout,
                 'failureThreshold' => max(1, (int) ceil(($check->startPeriod + $check->interval * $check->retries) / 2))],
             'readinessProbe' => $check === null ? null : [...$check->probe(), 'periodSeconds' => $check->interval, 'timeoutSeconds' => $check->timeout, 'failureThreshold' => min(3, $check->retries)],

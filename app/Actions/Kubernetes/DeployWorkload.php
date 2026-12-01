@@ -74,6 +74,9 @@ final class DeployWorkload
     /** What was deployed last, with as many pods as it should have. Settings that were saved since wait for a deployment. */
     private static function again(KubernetesWorkload $workload, ?User $user, string $trigger, string $state): KubernetesDeployment
     {
+        if ($state === 'stopped' && $workload->isAdopted() && ! $workload->adoption()->has('replicas')) {
+            throw new KubernetesException(ErrorCode::Invalid, 'Coolify did not take over the number of pods, so it cannot stop them.');
+        }
         $last = $workload->deployed() ?? throw new KubernetesException(ErrorCode::Refused, 'Deploy the application first.');
         $workload->update(['desired_state' => $state]);
         $isStopped = $state === 'stopped';
@@ -93,6 +96,10 @@ final class DeployWorkload
             throw new KubernetesException(ErrorCode::Refused, "Applications of this team may not run in the namespace {$workload->namespace}.");
         }
         $problems = $spec->problems();
+        if ($workload->isAdopted()) {
+            (filled($workload->pre_deployment_command) || filled($workload->post_deployment_command)) && $problems[] = 'An adopted application has no deployment commands.';
+            $trigger === 'rollback' && ! $workload->adoption()->has('image') && $problems[] = 'Coolify did not take over the image, so it cannot roll it back.';
+        }
         if ($problems !== []) {
             throw new KubernetesException(ErrorCode::Invalid, implode(' ', $problems));
         }

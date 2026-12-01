@@ -7,6 +7,8 @@ final class OwnerResolver
 {
     public const string WORKLOAD_LABEL = 'coolify.io/workload';
 
+    public const string ADOPTED_LABEL = 'coolify.io/adopted';
+
     /** Operators by the group of the kind that they own objects with. */
     public const array OPERATORS = [
         'postgresql.cnpg.io' => 'CloudNativePG', 'pingcap.com' => 'TiDB Operator', 'core.pingcap.com' => 'TiDB Operator', 'longhorn.io' => 'Longhorn',
@@ -40,7 +42,8 @@ final class OwnerResolver
             isset($annotations['kubernetes.io/config.mirror']) => 'kubelet',
             isset($annotations['argocd.argoproj.io/tracking-id']), isset($labels['argocd.argoproj.io/instance']) => 'Argo CD',
             isset($labels['kustomize.toolkit.fluxcd.io/name']), isset($labels['helm.toolkit.fluxcd.io/name']) => 'Flux',
-            $managedBy === 'coolify' && filled($labels[self::WORKLOAD_LABEL] ?? null) => 'Coolify',
+            // What Coolify adopted keeps the label of who made it.
+            filled($labels[self::WORKLOAD_LABEL] ?? null) && ($managedBy === 'coolify' || isset($labels[self::ADOPTED_LABEL])) => 'Coolify',
             isset($annotations['meta.helm.sh/release-name']), $managedBy === 'Helm' => 'Helm',
             isset($labels['olm.owner']) => 'Operator Lifecycle Manager',
             filled($managedBy) && ! in_array($managedBy, ['coolify', 'kubectl', 'manual'], true) => mb_substr((string) $managedBy, 0, 255),

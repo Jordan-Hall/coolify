@@ -31,6 +31,9 @@ final class Rollout
 
     private const int MOST_HOURS = 3;
 
+    /** As the progressDeadlineSeconds of a Deployment. */
+    private const int SECONDS_STUCK = 600;
+
     /** What has the data of people. It is never removed here. */
     private const array DATA = ['PersistentVolumeClaim'];
 
@@ -106,6 +109,12 @@ final class Rollout
             return $this->stop(Status::Failed, 'Another application of this cluster has the domain '.implode(', ', $taken).'.');
         }
         $manifests = $this->renderer->all();
+        if ($this->workload->isAdopted()) {
+            $this->write($this->unchanged(), dry: true);
+            $this->deployment->line('The cluster accepts everything.');
+
+            return $this->next(Stage::Migrate);
+        }
         foreach ($manifests as $manifest) {
             $live = $this->read(ObjectRef::of($manifest));
             if ($live !== null && ! $this->isOurs($live)) {
@@ -142,34 +151,35 @@ final class Rollout
         $live = $this->read($this->ref());
         if ($this->deployment->applied_generation === null) {
             $this->takeBackScaling();
-            $this->apply([$this->renderer->deployment()]);
+            $this->workload->isAdopted() ? $this->write($this->unchanged()) : $this->apply([$this->renderer->deployment()]);
             $live = $this->read($this->ref());
-            $this->deployment->update(['applied_generation' => $live['metadata']['generation'] ?? 0]);
+            $this->deployment->update(['applied_generation' => $live['metadata']['generation'] ?? 0, 'progressed_at' => now()]);
             $this->deployment->line('New pods start.');
         }
         if ($live === null) {
-            throw new KubernetesException(ErrorCode::NotFound, 'The Deployment was removed from the cluster.');
+            throw new KubernetesException(ErrorCode::NotFound, "The {$this->workload->object_kind} was removed from the cluster.");
         }
         $status = $live['status'] ?? [];
-        $wanted = (int) ($live['spec']['replicas'] ?? 1);
+        [$wanted, $updated, $all, $available] = array_map(intval(...), $this->workload->object_kind === 'DaemonSet'
+            ? [$status['desiredNumberScheduled'] ?? 0, $status['updatedNumberScheduled'] ?? 0, $status['currentNumberScheduled'] ?? 0, $status['numberAvailable'] ?? 0]
+            : [$live['spec']['replicas'] ?? 1, $status['updatedReplicas'] ?? 0, $status['replicas'] ?? 0, $status['availableReplicas'] ?? 0]);
         if (($status['observedGeneration'] ?? 0) < ($live['metadata']['generation'] ?? 0)) {
             return true;
         }
-        $updated = (int) ($status['updatedReplicas'] ?? 0);
-        $old = max(0, (int) ($status['replicas'] ?? 0) - $updated);
+        $old = max(0, $all - $updated);
         // Ready old pods are counted with the available ones.
-        $serving = min($updated, max(0, (int) ($status['availableReplicas'] ?? 0) - $old));
+        $serving = min($updated, max(0, $available - $old));
         $stage = match (true) {
             $serving === 0 && $wanted > 0 => Stage::Start,
             $serving < $wanted => Stage::Switch,
             default => Stage::Drain,
         };
         if ($serving !== $this->deployment->new_pods || $old !== $this->deployment->old_pods) {
-            $this->deployment->update(['new_pods' => $serving, 'old_pods' => $old]);
+            $this->deployment->update(['new_pods' => $serving, 'old_pods' => $old, 'progressed_at' => now()]);
             $this->deployment->line("$serving of $wanted new pods serve. $old old pods still run.");
         }
         $this->deployment->stage->isBefore($stage) && $this->next($stage);
-        if ($updated >= $wanted && (int) ($status['replicas'] ?? 0) === $updated && (int) ($status['availableReplicas'] ?? 0) >= $wanted) {
+        if ($updated >= $wanted && $all === $updated && $available >= $wanted) {
             $this->apply($this->renderer->traffic());
 
             return $this->next(Stage::Done);
@@ -179,7 +189,9 @@ final class Rollout
         }
         $progress = array_find($status['conditions'] ?? [], fn (array $condition): bool => $condition['type'] === 'Progressing');
         $replica = array_find($status['conditions'] ?? [], fn (array $condition): bool => $condition['type'] === 'ReplicaFailure' && $condition['status'] === 'True');
-        if (($progress['reason'] ?? null) === 'ProgressDeadlineExceeded') {
+        // Only a Deployment tells by itself that it does not get on.
+        $isStuck = $this->workload->object_kind !== 'Deployment' && $this->deployment->progressed_at?->diffInSeconds(now()) >= self::SECONDS_STUCK;
+        if ($isStuck || ($progress['reason'] ?? null) === 'ProgressDeadlineExceeded') {
             return $this->stop(Status::Failed, implode(' ', array_filter(['The new pods did not get ready in time.', $replica['message'] ?? null, ...$this->reasons($live['metadata']['uid'])])));
         }
 
@@ -269,7 +281,7 @@ final class Rollout
         $this->deployment->update(['ending' => $status, 'ending_message' => $message]);
         $before = $this->before();
         // Nothing has changed before this.
-        if ($before !== null && ! $this->deployment->stage->isBefore(Stage::Migrate)) {
+        if ($before !== null && ! $this->deployment->stage->isBefore($this->workload->isAdopted() ? Stage::Start : Stage::Migrate)) {
             try {
                 $this->removeJob('pre');
                 $renderer = new WorkloadRenderer($before->workloadSpec());
@@ -315,6 +327,9 @@ final class Rollout
     /** Removes what earlier versions had and this one has not. What others made is never in it. */
     private function prune(KubernetesDeployment $stays): void
     {
+        if ($this->workload->isAdopted()) {
+            return;
+        }
         $key = fn (array $manifest): string => "{$manifest['kind']}/{$manifest['metadata']['name']}";
         $versions = $this->workload->deployments()->where('id', '<=', $this->deployment->id)->latest('id')->limit(2 * self::KEPT + 5)->get();
         $kept = [];
@@ -362,7 +377,7 @@ final class Rollout
     /** An autoscaler that goes would otherwise change the number of pods once more. */
     private function takeBackScaling(): void
     {
-        if ($this->deployment->workloadSpec()->maxReplicas === null) {
+        if (! $this->workload->isAdopted() && $this->deployment->workloadSpec()->maxReplicas === null) {
             $this->remove(new ObjectRef('autoscaling/v2', 'HorizontalPodAutoscaler', $this->workload->object_name, $this->workload->namespace));
         }
     }
@@ -370,12 +385,12 @@ final class Rollout
     /** @param list<array> $manifests */
     private function apply(array $manifests): void
     {
-        $results = $this->gateway->apply($this->cluster, $this->ready($manifests), $this->deployment->is_forced);
+        $results = $this->gateway->apply($this->cluster, $this->ready($manifests), $this->deployment->is_forced && ! $this->workload->isAdopted());
         $failed = array_find($results, fn ($result): bool => $result->outcome === Outcome::Failed);
         if ($failed === null) {
             return;
         }
-        if ($this->isScalingOnly($failed->conflicts)) {
+        if (! $this->workload->isAdopted() && $this->isScalingOnly($failed->conflicts)) {
             // Only the number of pods, which the autoscaler or a person changed since. The rest is not forced.
             $at = array_search($failed, $results, true);
             $forced = $this->gateway->apply($this->cluster, $this->ready([$manifests[$at]]), true);
@@ -397,7 +412,7 @@ final class Rollout
      */
     private function ready(array $manifests): array
     {
-        return array_map(function (array $manifest): array {
+        return $this->workload->isAdopted() ? $manifests : array_map(function (array $manifest): array {
             if ($manifest['kind'] === 'Deployment' && ! isset($manifest['spec']['replicas'])) {
                 $spec = $this->deployment->workloadSpec();
                 $live = $this->read($this->ref())['spec']['replicas'] ?? $spec->replicas;
@@ -416,7 +431,57 @@ final class Rollout
 
     private function ref(): ObjectRef
     {
-        return new ObjectRef('apps/v1', 'Deployment', $this->workload->object_name, $this->workload->namespace);
+        return new ObjectRef('apps/v1', $this->workload->object_kind, $this->workload->object_name, $this->workload->namespace);
+    }
+
+    /** The version of an adopted object, when its taken fields are still as Coolify last left them. */
+    private function unchanged(): string
+    {
+        $live = $this->read($this->ref());
+        if ($live === null || $live['metadata']['uid'] !== $this->workload->adopted['uid'] || ! in_array($live['metadata']['labels'][WorkloadRenderer::WORKLOAD] ?? null, [null, $this->workload->uuid], true)) {
+            throw new KubernetesException(ErrorCode::Refused, "The {$this->workload->object_kind} {$this->workload->object_name} that was adopted is no longer in the cluster, or belongs to another application.");
+        }
+        $before = $this->before();
+        if ($before !== null && ! $this->deployment->is_forced) {
+            [$result] = $this->gateway->dryRun($this->cluster, [new WorkloadRenderer($before->workloadSpec())->deployment()]);
+            $isSame = $result->outcome === Outcome::Unchanged || ($result->outcome === Outcome::Changed && $result->before['spec'] == $result->after['spec']);
+            if (! $isSame && $result->code !== null && $result->code !== ErrorCode::Conflict) {
+                throw new KubernetesException($result->code, (string) $result->error);
+            }
+            if (! $isSame) {
+                throw new KubernetesException(ErrorCode::Conflict, 'What Coolify adopted was changed outside of Coolify.', $result->conflicts);
+            }
+        }
+
+        return (string) $live['metadata']['resourceVersion'];
+    }
+
+    /** Sends the taken fields of an adopted object. They are taken from the managers that the person saw, and from nobody else. */
+    private function write(string $version, bool $dry = false): void
+    {
+        $manifest = $this->renderer->deployment();
+        $send = fn (array $manifest, bool $force) => ($dry ? $this->gateway->dryRun($this->cluster, [$manifest], $force) : $this->gateway->apply($this->cluster, [$manifest], $force))[0];
+        $result = $send($manifest, false);
+        if ($result->outcome === Outcome::Failed && $result->conflicts !== [] && array_all($result->conflicts, $this->isTaken(...))) {
+            // With the version, nothing that changed since the look at it is overwritten.
+            $manifest['metadata']['resourceVersion'] = $version;
+            $result = $send($manifest, true);
+            if ($result->code === ErrorCode::Conflict && $result->conflicts === []) {
+                throw new KubernetesException(ErrorCode::Busy, 'The object changes all the time.');
+            }
+        }
+        if ($result->outcome === Outcome::Failed) {
+            throw new KubernetesException($result->code ?? ErrorCode::Invalid, "{$result->object->kind} {$result->object->name}: {$result->error}", $result->conflicts);
+        }
+    }
+
+    /** @param array{field: string, message: string} $conflict */
+    private function isTaken(array $conflict): bool
+    {
+        $manager = FieldManagers::name($conflict['message']);
+
+        return $this->workload->adoption()->covers($conflict['field'])
+            && (in_array($manager, $this->workload->adopted['managers'], true) || ($this->deployment->is_forced && FieldManagers::isPerson($manager)));
     }
 
     private function read(ObjectRef $ref): ?array

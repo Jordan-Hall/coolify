@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\KubernetesDeploymentStatus;
+use App\Services\Kubernetes\Deploy\Adopted;
 use App\Services\Kubernetes\Deploy\HealthCheck;
 use App\Services\Kubernetes\Deploy\Ingress;
 use App\Services\Kubernetes\Deploy\PodProfile;
@@ -45,7 +46,7 @@ class KubernetesWorkload extends BaseModel
         return [
             ...array_fill_keys(['adopted', 'ports', 'published_ports', 'domain_routes', 'capabilities', 'command', 'arguments', 'custom_labels', 'ingress_allowed_ips', 'ingress_request_headers', 'ingress_response_headers'], 'array'),
             ...array_fill_keys(['secret_key', 'http_basic_auth_password', 'http_basic_auth_password_hash'], 'encrypted'),
-            ...array_fill_keys(['read_only_root', 'health_check_enabled', 'force_https', 'permanent_redirect', 'is_http_basic_auth_enabled', 'is_gzip_enabled', 'is_stripprefix_enabled', 'is_env_sorting_enabled', 'include_coolify_default_variables', 'redact_all_env_values_in_logs'], 'boolean'),
+            ...array_fill_keys(['is_deleting_volumes', 'read_only_root', 'health_check_enabled', 'force_https', 'permanent_redirect', 'is_http_basic_auth_enabled', 'is_gzip_enabled', 'is_stripprefix_enabled', 'is_env_sorting_enabled', 'include_coolify_default_variables', 'redact_all_env_values_in_logs'], 'boolean'),
             ...array_fill_keys(['replicas', 'max_replicas', 'cpu_target', 'gpus', 'run_as_user', 'fs_group', 'drain_seconds', 'stop_seconds', 'restarts', 'health_check_port', 'health_check_interval', 'health_check_timeout', 'health_check_retries', 'health_check_start_period', 'deployment_command_timeout'], 'integer'),
             'pod_profile' => PodProfile::class,
             'deleting_at' => 'datetime',
@@ -183,7 +184,13 @@ class KubernetesWorkload extends BaseModel
             profile: $this->pod_profile, runAsUser: $this->run_as_user, fsGroup: $this->fs_group, capabilities: $this->capabilities ?? [],
             readOnlyRoot: $this->read_only_root, labels: $this->custom_labels ?? [], published: $this->published_ports ?? [],
             pullConfig: $this->pullConfig(), drainSeconds: $this->drain_seconds, stopSeconds: $this->stop_seconds, restarts: $this->restarts,
+            adopted: $this->adoption(),
         );
+    }
+
+    public function adoption(): ?Adopted
+    {
+        return $this->adopted === null ? null : new Adopted($this->object_kind, $this->adopted['uid'], $this->adopted['container'], $this->adopted['fields'], $this->adopted['variables'] ?? []);
     }
 
     private function ingress(): ?Ingress

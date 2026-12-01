@@ -23,7 +23,7 @@ class KubernetesDeployment extends BaseModel
         return [
             'spec' => 'encrypted:array', 'log' => 'encrypted:array', 'is_cancel_requested' => 'boolean', 'is_forced' => 'boolean', 'ending' => KubernetesDeploymentStatus::class,
             'status' => KubernetesDeploymentStatus::class, 'stage' => KubernetesDeploymentStage::class,
-            'started_at' => 'datetime', 'heartbeat_at' => 'datetime', 'finished_at' => 'datetime',
+            'started_at' => 'datetime', 'heartbeat_at' => 'datetime', 'finished_at' => 'datetime', 'progressed_at' => 'datetime',
         ];
     }
 

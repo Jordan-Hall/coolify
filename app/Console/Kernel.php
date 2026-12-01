@@ -15,6 +15,7 @@ use App\Jobs\CleanupUnusedSshKeys;
 use App\Jobs\DeleteExpiredNodeVolumeCopiesJob;
 use App\Jobs\DistributeFluxTrustBundleJob;
 use App\Jobs\InspectNodeClusterNetworksJob;
+use App\Jobs\Kubernetes\DeleteKubernetesWorkloadJob;
 use App\Jobs\Kubernetes\DeployKubernetesWorkloadJob;
 use App\Jobs\Kubernetes\ReconcileKubernetesInventoryJob;
 use App\Jobs\Kubernetes\RefreshKubernetesClusterJob;
@@ -98,7 +99,7 @@ class Kernel extends ConsoleKernel
             ->everyMinute()
             ->onOneServer()
             ->when(fn () => kubernetesEnabled());
-        $this->scheduleInstance->call(fn () => DeployKubernetesWorkloadJob::resume())
+        $this->scheduleInstance->call(fn () => [DeployKubernetesWorkloadJob::resume(), DeleteKubernetesWorkloadJob::resume()])
             ->name('kubernetes:resume-deployments')
             ->everyMinute()
             ->onOneServer()

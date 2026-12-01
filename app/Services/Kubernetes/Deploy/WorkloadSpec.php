@@ -59,6 +59,7 @@ final readonly class WorkloadSpec
         public int $stopSeconds = 30,
         public int $restarts = 0,
         public array $fileModes = [],
+        public ?Adopted $adopted = null,
     ) {}
 
     public function toArray(): array
@@ -66,7 +67,8 @@ final readonly class WorkloadSpec
         $array = get_object_vars($this);
 
         return [...$array, 'profile' => $this->profile->value, 'volumes' => array_map(get_object_vars(...), $this->volumes), 'routes' => array_map(get_object_vars(...), $this->routes),
-            'ingress' => $this->ingress === null ? null : get_object_vars($this->ingress), 'healthCheck' => $this->healthCheck === null ? null : get_object_vars($this->healthCheck)];
+            'ingress' => $this->ingress === null ? null : get_object_vars($this->ingress), 'healthCheck' => $this->healthCheck === null ? null : get_object_vars($this->healthCheck),
+            'adopted' => $this->adopted === null ? null : get_object_vars($this->adopted)];
     }
 
     public static function fromArray(array $data): self
@@ -77,6 +79,7 @@ final readonly class WorkloadSpec
             'routes' => array_map(fn (array $route): Route => new Route(...$route), $data['routes']),
             'ingress' => $data['ingress'] === null ? null : new Ingress(...$data['ingress']),
             'healthCheck' => $data['healthCheck'] === null ? null : new HealthCheck(...$data['healthCheck']),
+            'adopted' => ($data['adopted'] ?? null) === null ? null : new Adopted(...$data['adopted']),
         ]);
     }
 
@@ -108,7 +111,7 @@ final readonly class WorkloadSpec
         $paths = array_map(fn (Volume $volume): string => rtrim($volume->path, '/'), $this->volumes);
         $values = [...array_values($this->environment), ...array_values($this->files)];
         $checks = [
-            'A name in Kubernetes has at most 40 small letters, digits and dashes, and starts with a letter.' => preg_match('/\A[a-z]([-a-z0-9]{0,38}[a-z0-9])?\z/', $this->name) === 1,
+            'A name in Kubernetes has at most 40 small letters, digits and dashes, and starts with a letter.' => preg_match('/\A[a-z]([-a-z0-9]{0,38}[a-z0-9])?\z/', $this->name) === 1 || $this->adopted !== null,
             'A port is a number from 1 to 65535.' => array_all(array_filter([...$this->allPorts(), $this->healthCheck?->port], is_int(...)), fn (int $port): bool => $port >= 1 && $port <= 65535),
             'A port of the servers is a number from 30000 to 32767.' => array_all(array_keys($this->published), fn (int $port): bool => $port >= 30000 && $port <= 32767),
             'The number of pods is from 0 to 1000.' => $this->replicas >= 0 && max($this->replicas, $this->maxReplicas ?? 0) <= 1000,
@@ -125,9 +128,21 @@ final readonly class WorkloadSpec
             'Two volumes have the same path.' => count(array_unique($paths)) === count($paths),
             'The restricted profile allows no other capability than NET_BIND_SERVICE.' => ! $isRestricted || array_diff($this->capabilities, ['NET_BIND_SERVICE']) === [],
             'The restricted profile does not allow the user root.' => ! $isRestricted || $this->runAsUser !== 0,
+            'An adopted application has only the settings that Coolify took over.' => $this->adopted === null || $this->hasOnlyAdopted($this->adopted),
+            'A variable that was adopted cannot be removed here. Give it another value.' => $this->adopted === null || ! $this->adopted->has('env') || array_diff($this->adopted->variables, array_map(strval(...), array_keys($this->environment))) === [],
             'A capability reaches out of the pod.' => array_diff($this->capabilities, PodSecurity::CAPABILITIES) === [],
         ];
 
         return array_keys(array_filter($checks, fn (bool $isGood): bool => ! $isGood));
+    }
+
+    private function hasOnlyAdopted(Adopted $adopted): bool
+    {
+        $others = [$this->volumes, $this->routes, $this->published, $this->files, $this->command, $this->arguments, $this->capabilities, $this->labels];
+
+        return array_all($others, fn (array $other): bool => $other === [])
+            && $this->healthCheck === null && $this->pullConfig === null && $this->maxReplicas === null && $this->gpus === 0
+            && $this->runAsUser === null && $this->fsGroup === null && ! $this->readOnlyRoot
+            && ($adopted->has('env') || $this->environment === []);
     }
 }
