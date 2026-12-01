@@ -19,6 +19,7 @@ use crate::cluster::Cluster;
 use crate::credential::Credential;
 use crate::discovery::{Discovery, discover};
 use crate::error::{Code, Error};
+use crate::helm::{self, Helm};
 use crate::object::{self, Act, Apply, Check, Read};
 use crate::session::{Health, Registry, Session};
 use crate::store::{Page, ResourceSync};
@@ -31,6 +32,7 @@ const MAX_PAGE: usize = 8 * 1024 * 1024;
 pub struct App {
     token: String,
     limits: Limits,
+    helm: Helm,
     pub registry: Registry,
     places: Places,
     tickets: Tickets,
@@ -41,6 +43,7 @@ impl App {
         Self {
             token,
             limits,
+            helm: Helm::default(),
             registry: Registry::default(),
             places: Places::new(limits),
             tickets: Tickets::new(limits),
@@ -67,6 +70,9 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/v1/clusters/{id}/replace", post(replace))
         .route("/v1/clusters/{id}/replace/dry-run", post(dry_replace))
         .route("/v1/clusters/{id}/act", post(act))
+        .route("/v1/clusters/{id}/helm/release", post(helm_release))
+        .route("/v1/clusters/{id}/helm/upgrade", post(helm_upgrade))
+        .route("/v1/clusters/{id}/helm/rollback", post(helm_rollback))
         .route("/v1/clusters/{id}/usage", get(usage))
         .route("/v1/clusters/{id}/log", post(log))
         .route("/v1/clusters/{id}/log/follow", post(follow))
@@ -261,6 +267,40 @@ async fn act(
     Body(request): Body<Act>,
 ) -> Answer<object::Receipt> {
     Ok(Json(object::act(&*session(&app, &id)?, request).await?))
+}
+
+async fn helm_release(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Body(find): Body<helm::Find>,
+) -> Answer<helm::Release> {
+    Ok(Json(helm::release(&*session(&app, &id)?, find).await?))
+}
+
+async fn helm_upgrade(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Body(request): Body<helm::Upgrade>,
+) -> Answer<helm::Upgraded> {
+    let session = session(&app, &id)?;
+    let write = tokio::spawn(async move { app.helm.upgrade(&session, request).await });
+    let done = write
+        .await
+        .map_err(|_| Error::new(Code::Refused, "The write stopped."))?;
+    Ok(Json(done?))
+}
+
+async fn helm_rollback(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Body(request): Body<helm::Rollback>,
+) -> Answer<helm::Entry> {
+    let session = session(&app, &id)?;
+    let write = tokio::spawn(async move { app.helm.rollback(&session, request).await });
+    let done = write
+        .await
+        .map_err(|_| Error::new(Code::Refused, "The write stopped."))?;
+    Ok(Json(done?))
 }
 
 async fn usage(State(app): Shared, Path(id): Path<String>) -> Answer<object::Usage> {
