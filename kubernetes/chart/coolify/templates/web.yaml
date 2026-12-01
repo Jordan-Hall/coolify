@@ -43,6 +43,6 @@ spec:
             failureThreshold: 6
           lifecycle:
             # Let the Service stop sending requests first.
-            preStop: {exec: {command: [sleep, "10"]}}
+            preStop: {exec: {command: [sh, -c, "sleep 10; kill -TERM 1"]}}
           resources: {{- toYaml .Values.web.resources | nindent 12 }}
       volumes: {{- include "coolify.volumes" $arg | nindent 8 }}

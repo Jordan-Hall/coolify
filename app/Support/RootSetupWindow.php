@@ -28,6 +28,17 @@ class RootSetupWindow
         Cache::forever(self::CACHE_KEY, now()->addMinutes(self::MINUTES)->getTimestamp());
     }
 
+    /** The command that opens the window again. On Kubernetes, the worker pod opens it. */
+    public static function restartCommand(): string
+    {
+        if (! config('constants.kubernetes.enabled')) {
+            return 'docker restart coolify';
+        }
+
+        return 'kubectl -n '.config('constants.kubernetes.namespace').' rollout restart deployment'
+            .' -l app.kubernetes.io/instance='.config('constants.kubernetes.release').',app.kubernetes.io/component=worker';
+    }
+
     /**
      * The Redis store returns numbers as strings, so the value is not always an int.
      */

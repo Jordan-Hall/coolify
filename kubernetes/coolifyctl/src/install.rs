@@ -443,7 +443,7 @@ fn summary(system: &dyn System, options: &Options, first: bool, ui: &Ui) {
     }
     if first && options.root_user.is_none() {
         ui.print(&format!(
-            "\n  ! Create the root account within 10 minutes. If the time ends, run\n    k3s kubectl -n {NAMESPACE} rollout restart deployment/coolify"
+            "\n  ! Create the root account within 10 minutes. If the time ends, run\n    k3s kubectl -n {NAMESPACE} rollout restart deployment/coolify-worker"
         ));
     }
     ui.print("\n  ! Save the keys of this installation to a safe place outside this server:\n    coolifyctl recovery-kit --output FILE\n");

@@ -62,6 +62,27 @@ allowPrivilegeEscalation: false
 capabilities: {drop: [ALL]}
 {{- end }}
 
+{{/* Runs the program .run as a child of a shell. The image stops with SIGQUIT and a first process ignores
+     signals that it does not handle, so without this most programs run until Kubernetes kills them. */}}
+{{- define "coolify.run" -}}
+command:
+  - sh
+  - -c
+  - |
+    trap 'kill -TERM "$child" 2>/dev/null' TERM QUIT
+    "$@" &
+    child=$!
+    while :; do
+      wait "$child"
+      code=$?
+      kill -0 "$child" 2>/dev/null || exit "$code"
+    done
+  - coolify
+  {{- range .run }}
+  - {{ . | quote }}
+  {{- end }}
+{{- end }}
+
 {{/* A container of the Coolify image: role, command and resources differ, the rest is the same. */}}
 {{- define "coolify.container" -}}
 image: {{ include "coolify.image" .root | quote }}

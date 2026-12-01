@@ -76,7 +76,12 @@ spec:
           {{- else }}
           command: [sh, -c]
           # The password comes from the standard input, so it is not in the process list.
-          args: ['printf "requirepass %s\n" "$REDIS_PASSWORD" | exec redis-server - --save 20 1 --loglevel warning --dir /data']
+          args:
+            # A pipe would leave the shell as the first process, and Redis would not get the stop signal.
+            - |
+              exec redis-server - --save 20 1 --loglevel warning --dir /data <<EOF
+              requirepass $REDIS_PASSWORD
+              EOF
           env:
             - name: REDIS_PASSWORD
               valueFrom: {secretKeyRef: {name: {{ include "coolify.secretName" $root }}, key: REDIS_PASSWORD}}

@@ -40,7 +40,7 @@ class CreateNewUser implements CreatesNewUsers
             throw ValidationException::withMessages([
                 'email' => RootSetupWindow::isPending()
                     ? 'Coolify has not finished starting. Wait a few seconds, then try again.'
-                    : 'The setup window for the root account is closed. Restart Coolify on the server (docker restart coolify) to open it again.',
+                    : 'The setup window for the root account is closed. Restart Coolify on the server ('.RootSetupWindow::restartCommand().') to open it again.',
             ]);
         }
 

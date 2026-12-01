@@ -24,8 +24,7 @@ spec:
       containers:
         - name: worker
           {{- include "coolify.container" (dict "root" . "role" "worker") | nindent 10 }}
-          command: [sh, -c]
-          args: ["php artisan app:init && exec php artisan horizon"]
+          {{- include "coolify.run" (dict "run" (list "sh" "-c" "php artisan app:init && exec php artisan horizon")) | nindent 10 }}
           livenessProbe:
             exec: {command: [php, artisan, "horizon:status"]}
             initialDelaySeconds: 60
@@ -59,7 +58,6 @@ spec:
       containers:
         - name: scheduler
           {{- include "coolify.container" (dict "root" . "role" "scheduler") | nindent 10 }}
-          command: [sh, -c]
-          args: ["php artisan optimize && exec php artisan schedule:work"]
+          {{- include "coolify.run" (dict "run" (list "sh" "-c" "php artisan optimize && exec php artisan schedule:work")) | nindent 10 }}
           resources: {{- toYaml .Values.scheduler.resources | nindent 12 }}
       volumes: {{- include "coolify.volumes" $arg | nindent 8 }}

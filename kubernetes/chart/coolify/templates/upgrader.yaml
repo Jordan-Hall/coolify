@@ -132,7 +132,7 @@ spec:
         - name: upgrader
           {{- include "coolify.container" (dict "root" . "role" "upgrader") | nindent 10 }}
             - {name: upgrade-job, mountPath: /etc/coolify/upgrade, readOnly: true}
-          command: [php, artisan, "kubernetes:upgrader"]
+          {{- include "coolify.run" (dict "run" (list "php" "artisan" "kubernetes:upgrader")) | nindent 10 }}
           resources: {{- toYaml .Values.upgrader.resources | nindent 12 }}
       volumes:
         {{- include "coolify.volumes" $arg | nindent 8 }}

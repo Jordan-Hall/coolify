@@ -345,3 +345,69 @@ it('tells Coolify who owns it and where its chart is', function () {
         ->and($data['COOLIFY_CHART'])->toBe('oci://registry.test/charts/coolify')
         ->and($data)->toHaveKey('COOLIFY_CHART_VERSION');
 });
+
+/** Runs the command of a container with a stand-in for its program, and returns what the program saw. */
+function stopChartCommand(array $container, string $program, int $signal, string $script): array
+{
+    $dir = sys_get_temp_dir().'/coolify-stop-'.bin2hex(random_bytes(6));
+    mkdir($dir);
+    file_put_contents("$dir/$program", "#!/bin/bash\n$script\n");
+    chmod("$dir/$program", 0755);
+    $process = new Process([...$container['command'], ...$container['args'] ?? []], null, ['PATH' => "$dir:/usr/bin:/bin", 'REDIS_PASSWORD' => 'secret', 'DIR' => $dir]);
+    $process->start();
+    for ($i = 0; $i < 100 && ! file_exists("$dir/ready"); $i++) {
+        usleep(50_000);
+    }
+    $start = microtime(true);
+    $process->signal($signal);
+    for ($i = 0; $i < 100 && $process->isRunning(); $i++) {
+        usleep(50_000);
+    }
+    $result = ['stopped' => ! $process->isRunning(), 'seconds' => microtime(true) - $start, 'code' => $process->getExitCode(), 'output' => $process->getOutput()];
+    $process->stop(0);
+    exec('rm -rf '.escapeshellarg($dir));
+
+    return $result;
+}
+
+// The image has STOPSIGNAL SIGQUIT, and the first process of a container ignores a signal that it does not handle.
+it('stops every program of Coolify when Kubernetes stops the pod', function (string $workload, int $signal) {
+    $container = chartPods(renderChart())["Deployment/$workload"]['spec']['containers'][0];
+    $result = stopChartCommand($container, 'php', $signal, <<<'BASH'
+[ "$2" = app:init ] || [ "$2" = optimize ] && exit 0
+trap 'echo "graceful"; sleep 0.3; echo "done"; exit 3' TERM
+touch "$DIR/ready"
+while :; do sleep 0.05; done
+BASH);
+
+    expect($result)->toMatchArray(['stopped' => true, 'code' => 3, 'output' => "graceful\ndone\n"])
+        ->and($result['seconds'])->toBeLessThan(3);
+})->with(['coolify-worker', 'coolify-scheduler', 'coolify-flux'])->with([SIGTERM, SIGQUIT]);
+
+it('supervises every long-running program', function () {
+    foreach (chartPods(renderChart(['owner' => 'coolifyctl', 'chart' => 'oci://x.test/coolify'])) as $name => $pod) {
+        foreach ($pod['spec']['containers'] as $container) {
+            if (str_starts_with($name, 'Deployment/') && $name !== 'Deployment/coolify') {
+                expect(str_contains($container['command'][2] ?? '', "' TERM QUIT"))->toBeTrue("$name {$container['name']}");
+            }
+        }
+    }
+});
+
+it('stops the web server after the Service stopped sending requests', function () {
+    $web = chartPods(renderChart())['Deployment/coolify']['spec']['containers'][0];
+
+    expect($web['lifecycle']['preStop']['exec']['command'])->toBe(['sh', '-c', 'sleep 10; kill -TERM 1']);
+});
+
+it('stops Redis without a wait and gives it the password privately', function () {
+    $redis = chartPods(renderChart())['StatefulSet/coolify-redis']['spec']['containers'][0];
+    $result = stopChartCommand($redis, 'redis-server', SIGTERM, <<<'BASH'
+trap 'exit 0' TERM
+echo "$*"; cat; touch "$DIR/ready"
+while :; do sleep 0.05; done
+BASH);
+
+    expect($result)->toMatchArray(['stopped' => true, 'code' => 0])
+        ->and($result['output'])->toBe("- --save 20 1 --loglevel warning --dir /data\nrequirepass secret\n");
+});
