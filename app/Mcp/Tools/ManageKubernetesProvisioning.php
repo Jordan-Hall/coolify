@@ -15,6 +15,7 @@ use App\Services\Kubernetes\Provisioning\ServerSecurityPatchService;
 use App\Services\Kubernetes\Provisioning\SysboxRuntimeService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Tool;
@@ -46,6 +47,9 @@ class ManageKubernetesProvisioning extends Tool
                 return Response::text(json_encode(K3sBootstrapService::onboardingOptions()));
             }
             if ($action === 'provision_k3s') {
+                if (! Gate::forUser($user)->allows('create', KubernetesCluster::class)) {
+                    return Response::error('Forbidden: only cluster admins may provision K3s clusters.');
+                }
                 $team = Team::query()->findOrFail($teamId);
                 $res = K3sBootstrapService::provisionK3sCluster($team, $payload);
 
@@ -55,6 +59,9 @@ class ManageKubernetesProvisioning extends Tool
             $cluster = app(KubernetesAccess::class)->clusters($teamId)->where('uuid', (string) $request->get('cluster_uuid'))->first();
             if (! $cluster instanceof KubernetesCluster) {
                 return Response::error('Cluster not found.');
+            }
+            if (! Gate::forUser($user)->allows($action === 'sysbox_status' ? 'view' : 'update', $cluster)) {
+                return Response::error('Forbidden: insufficient cluster permissions.');
             }
 
             $result = match ($action) {

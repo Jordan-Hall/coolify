@@ -214,7 +214,7 @@ enum DatabaseEngine: string
             self::Mongodb => "mongodump --host {$h} --username \"\$MONGO_INITDB_ROOT_USERNAME\" --password \"\$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --archive --gzip",
             self::Redis, self::Valkey, self::Keydb, self::Dragonfly => "redis-cli -h {$h} -a \"\$REDIS_PASSWORD\" --rdb - | gzip",
             self::Clickhouse => "clickhouse-client --host {$h} --user \"\$CLICKHOUSE_USER\" --password \"\$CLICKHOUSE_PASSWORD\" --query 'SHOW DATABASES' | gzip",
-            self::Surrealdb => "surreal export --conn http://{$host}:8000 --user \"\$SURREAL_USER\" --pass \"\$SURREAL_PASS\" | gzip",
+            self::Surrealdb => 'surreal export --conn '.escapeshellarg("http://{$host}:8000").' --user "$SURREAL_USER" --pass "$SURREAL_PASS" | gzip',
         };
     }
 
@@ -229,7 +229,7 @@ enum DatabaseEngine: string
             self::Mongodb => "mongorestore --host {$h} --username \"\$MONGO_INITDB_ROOT_USERNAME\" --password \"\$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --archive=/tmp/import.gz --gzip --nsTo={$db}.*",
             self::Redis, self::Valkey, self::Keydb, self::Dragonfly => "gunzip -c /tmp/import.gz | redis-cli -h {$h} -a \"\$REDIS_PASSWORD\" --pipe",
             self::Clickhouse => "gunzip -c /tmp/import.gz | clickhouse-client --host {$h} --user \"\$CLICKHOUSE_USER\" --password \"\$CLICKHOUSE_PASSWORD\" --database {$db}",
-            self::Surrealdb => "gunzip -c /tmp/import.gz > /tmp/import.surql && surreal import --conn http://{$host}:8000 --user \"\$SURREAL_USER\" --pass \"\$SURREAL_PASS\" --db {$db} /tmp/import.surql",
+            self::Surrealdb => 'gunzip -c /tmp/import.gz > /tmp/import.surql && surreal import --conn '.escapeshellarg("http://{$host}:8000")." --user \"\$SURREAL_USER\" --pass \"\$SURREAL_PASS\" --db {$db} /tmp/import.surql",
         };
     }
 

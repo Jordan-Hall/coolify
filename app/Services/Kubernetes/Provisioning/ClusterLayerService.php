@@ -18,6 +18,23 @@ final class ClusterLayerService
             throw new KubernetesException(ErrorCode::Invalid, 'Unknown cluster layer: '.$layer);
         }
 
+        if ($layer === 'firewall' && isset($config['rules']) && is_array($config['rules'])) {
+            foreach ($config['rules'] as $rule) {
+                $cidr = trim((string) ($rule['cidr'] ?? ''));
+                $proto = strtoupper(trim((string) ($rule['protocol'] ?? 'TCP')));
+                $port = (int) ($rule['port'] ?? 0);
+                if (! self::isValidCidr($cidr)) {
+                    throw new KubernetesException(ErrorCode::Invalid, "Invalid firewall CIDR: {$cidr}");
+                }
+                if (! in_array($proto, ['TCP', 'UDP', 'SCTP'], true)) {
+                    throw new KubernetesException(ErrorCode::Invalid, "Invalid firewall protocol: {$proto}");
+                }
+                if ($port < 1 || $port > 65535) {
+                    throw new KubernetesException(ErrorCode::Invalid, "Invalid firewall port: {$port}");
+                }
+            }
+        }
+
         $record = KubernetesClusterLayer::updateOrCreate(
             ['kubernetes_cluster_id' => $cluster->id, 'layer' => $layer],
             [
@@ -114,5 +131,22 @@ final class ClusterLayerService
             ]],
             default => [],
         };
+    }
+
+    private static function isValidCidr(string $cidr): bool
+    {
+        $parts = explode('/', $cidr);
+        if (count($parts) !== 2 || ! ctype_digit($parts[1])) {
+            return false;
+        }
+        $prefix = (int) $parts[1];
+        if (filter_var($parts[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return $prefix >= 0 && $prefix <= 32;
+        }
+        if (filter_var($parts[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            return $prefix >= 0 && $prefix <= 128;
+        }
+
+        return false;
     }
 }

@@ -33,8 +33,11 @@ final class ImportDatabase
         }
 
         $sourcePath = trim((string) ($attributes['source_path'] ?? ''));
-        if ($sourcePath === '' || str_contains($sourcePath, '..') || str_contains($sourcePath, "\0")) {
+        if ($sourcePath === '' || str_contains($sourcePath, '..') || str_contains($sourcePath, "\0") || str_contains($sourcePath, '\\') || ! preg_match('/^[A-Za-z0-9._\/-]+$/', $sourcePath)) {
             throw new KubernetesException(ErrorCode::Invalid, 'Invalid import source path.');
+        }
+        if ($sourceType === 'upload' && str_starts_with($sourcePath, '/')) {
+            throw new KubernetesException(ErrorCode::Invalid, 'Uploaded import path must be a relative upload key.');
         }
 
         $s3 = null;

@@ -180,12 +180,17 @@ final readonly class BackupRenderer
             $envFrom[] = ['secretRef' => ['name' => $this->s3SecretName()]];
         }
 
+        $volumes = [];
+        $volumeMounts = [];
         if ($target instanceof KubernetesDatabase) {
             $renderer = new DatabaseRenderer($target);
             $envFrom[] = ['secretRef' => ['name' => $renderer->secretName()]];
             $dumpCmd = $target->engineSpec()->dumpCommand($target->internalHost(), $this->backup->databases_to_backup);
             $image = $target->image;
         } else {
+            $pvcName = $this->resolvePvcName();
+            $volumes[] = ['name' => 'backup-source', 'persistentVolumeClaim' => ['claimName' => $pvcName, 'readOnly' => true]];
+            $volumeMounts[] = ['name' => 'backup-source', 'mountPath' => '/backup-source', 'readOnly' => true];
             $dumpCmd = 'tar -czf - /backup-source';
             $image = 'alpine:3.20';
         }
@@ -194,23 +199,32 @@ final readonly class BackupRenderer
             ? ' > /tmp/backup.gz && aws --endpoint-url "$S3_ENDPOINT" s3 cp /tmp/backup.gz '.escapeshellarg('s3://'.$this->backup->s3Storage->bucket.'/'.ltrim($s3Key, '/'))
             : ' > /tmp/backup.gz';
 
+        $container = [
+            'name' => 'backup',
+            'image' => $image,
+            'command' => ['/bin/sh', '-c', $dumpCmd.$uploadCmd],
+            'envFrom' => $envFrom,
+            'securityContext' => ['allowPrivilegeEscalation' => false, 'capabilities' => ['drop' => ['ALL']]],
+        ];
+        if ($volumeMounts !== []) {
+            $container['volumeMounts'] = $volumeMounts;
+        }
+        $podSpec = [
+            'automountServiceAccountToken' => false,
+            'restartPolicy' => 'Never',
+            'containers' => [$container],
+        ];
+        if ($volumes !== []) {
+            $podSpec['volumes'] = $volumes;
+        }
+
         return [
             'backoffLimit' => 1,
             'activeDeadlineSeconds' => max(60, (int) $this->backup->timeout),
             'ttlSecondsAfterFinished' => 86400,
             'template' => [
                 'metadata' => ['labels' => $this->labels()],
-                'spec' => [
-                    'automountServiceAccountToken' => false,
-                    'restartPolicy' => 'Never',
-                    'containers' => [[
-                        'name' => 'backup',
-                        'image' => $image,
-                        'command' => ['/bin/sh', '-c', $dumpCmd.$uploadCmd],
-                        'envFrom' => $envFrom,
-                        'securityContext' => ['allowPrivilegeEscalation' => false, 'capabilities' => ['drop' => ['ALL']]],
-                    ]],
-                ],
+                'spec' => $podSpec,
             ],
         ];
     }

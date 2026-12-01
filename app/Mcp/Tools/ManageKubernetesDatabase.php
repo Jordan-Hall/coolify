@@ -81,7 +81,11 @@ class ManageKubernetesDatabase extends Tool
         $db = KubernetesDatabase::query()->where('team_id', $teamId)->where('uuid', $uuid)->firstOrFail();
 
         return match ($action) {
-            'get' => Response::text(json_encode(['uuid' => $db->uuid, 'name' => $db->name, 'engine' => $db->engine, 'status' => $db->status, 'ssl_enabled' => $db->ssl_enabled, 'is_public' => $db->is_public, 'internal_host' => $db->internalHost()])),
+            'get' => (function () use ($db, $user): Response {
+                Gate::forUser($user)->authorize('view', $db);
+
+                return Response::text(json_encode(['uuid' => $db->uuid, 'name' => $db->name, 'engine' => $db->engine, 'status' => $db->status, 'ssl_enabled' => $db->ssl_enabled, 'is_public' => $db->is_public, 'internal_host' => $db->internalHost()]));
+            })(),
             'update' => Response::text(json_encode(SaveDatabase::run($user, $db, $payload)->only(['uuid', 'name', 'image', 'ssl_enabled', 'is_public']))),
             'deploy' => Response::text(json_encode(['applied' => count(DeployDatabase::deploy($db, $user)), 'status' => $db->refresh()->status])),
             'stop' => Response::text(json_encode(['status' => DeployDatabase::stop($db, $user)->status])),

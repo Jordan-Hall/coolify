@@ -26,8 +26,20 @@ final class LogCollectorService
         }
 
         $enabled = (bool) ($config['enabled'] ?? true);
-        $destination = (string) ($config['destination'] ?? 'axiom');
+        $destination = trim((string) ($config['destination'] ?? 'axiom'));
         $endpoint = trim((string) ($config['endpoint'] ?? ''));
+
+        if ($enabled) {
+            if ($endpoint === '' || preg_match('/[\r\n\0"\'{}]/', $endpoint) || (! filter_var($endpoint, FILTER_VALIDATE_URL) && ! preg_match('/^[a-zA-Z0-9.-]+(:[0-9]{1,5})?$/', $endpoint))) {
+                throw new KubernetesException(ErrorCode::Invalid, 'Log drain endpoint must be a valid URL or host:port with no control or quote characters.');
+            }
+            if (filter_var($endpoint, FILTER_VALIDATE_URL)) {
+                $scheme = strtolower((string) parse_url($endpoint, PHP_URL_SCHEME));
+                if (! in_array($scheme, ['http', 'https'], true)) {
+                    throw new KubernetesException(ErrorCode::Invalid, 'Log drain endpoint URL must use http or https.');
+                }
+            }
+        }
 
         $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
         $cfg['log_drain'] = [

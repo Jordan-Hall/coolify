@@ -30,6 +30,8 @@ class KubernetesProvisioningController extends Controller
 
     public function provisionK3s(Request $request): JsonResponse
     {
+        Gate::authorize('create', KubernetesCluster::class);
+
         return $this->runAction(function () use ($request): JsonResponse {
             $team = Team::query()->findOrFail((int) getTeamIdFromToken());
             $result = K3sBootstrapService::provisionK3sCluster($team, $request->all());
@@ -41,6 +43,7 @@ class KubernetesProvisioningController extends Controller
                 'version' => $result['cluster']->version,
                 'servers' => array_map(fn (KubernetesServer $s): array => $s->only(['uuid', 'name', 'ip', 'role', 'status']), $result['servers']),
                 'cloud_init' => $result['cloud_init'],
+                'worker_cloud_init' => $result['worker_cloud_init'],
             ], 201);
         });
     }
@@ -164,6 +167,9 @@ class KubernetesProvisioningController extends Controller
         abort_if($cluster === null, 404, 'Cluster not found.');
         if ($write) {
             abort_if($cluster->team_id !== $teamId, 403);
+            Gate::authorize('update', $cluster);
+        } else {
+            Gate::authorize('view', $cluster);
         }
 
         return $cluster;

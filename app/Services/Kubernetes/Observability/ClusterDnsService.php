@@ -15,8 +15,8 @@ final class ClusterDnsService
     {
         $cfg = is_array($workload->cluster->observability_config) ? $workload->cluster->observability_config : [];
         $target = trim((string) ($targetOverride ?? ($cfg['ingress_ip'] ?? null) ?? parse_url((string) $workload->cluster->endpoint, PHP_URL_HOST) ?? ''));
-        if ($target === '') {
-            throw new KubernetesException(ErrorCode::Invalid, 'Cluster ingress IP or hostname target is required for DNS sync.');
+        if ($target === '' || (! filter_var($target, FILTER_VALIDATE_IP) && ! filter_var($target, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME))) {
+            throw new KubernetesException(ErrorCode::Invalid, 'Cluster ingress IP or valid hostname target is required for DNS sync.');
         }
         $recordType = filter_var($target, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? 'AAAA'
             : (filter_var($target, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ? 'A' : 'CNAME');

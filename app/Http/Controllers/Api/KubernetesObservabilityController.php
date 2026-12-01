@@ -208,6 +208,9 @@ class KubernetesObservabilityController extends Controller
         abort_if($cluster === null, 404, 'Cluster not found.');
         if ($write) {
             abort_if($cluster->team_id !== $teamId, 403);
+            Gate::authorize('update', $cluster);
+        } else {
+            Gate::authorize('view', $cluster);
         }
 
         return $cluster;

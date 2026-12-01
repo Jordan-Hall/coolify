@@ -21,8 +21,10 @@ use App\Models\KubernetesExternalSecret;
 use App\Models\Project;
 use App\Models\ScheduledTask;
 use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\Database\DatabaseEngine;
 use App\Services\Kubernetes\KubernetesException;
+use App\Services\Kubernetes\KubernetesGateway;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -280,7 +282,23 @@ class KubernetesDatabasesController extends Controller
         $db = $this->findDatabase($uuid, 'view');
         $import = KubernetesDatabaseImport::query()->where('kubernetes_database_id', $db->id)->where('uuid', $import_uuid)->firstOrFail();
 
-        return response()->json($import);
+        if ($import->status === 'running' && filled($import->job_name)) {
+            try {
+                $job = app(KubernetesGateway::class)->read(
+                    $db->cluster,
+                    new ObjectRef('batch/v1', 'Job', (string) $import->job_name, $db->namespace),
+                );
+                if ((int) data_get($job, 'status.succeeded', 0) > 0) {
+                    $import->update(['status' => 'success', 'finished_at' => now()]);
+                } elseif ((int) data_get($job, 'status.failed', 0) > 0) {
+                    $import->update(['status' => 'failed', 'finished_at' => now()]);
+                }
+            } catch (KubernetesException) {
+                // Job may have been TTL-cleaned after completion.
+            }
+        }
+
+        return response()->json($import->refresh());
     }
 
     public function scheduledTasks(string $uuid): JsonResponse

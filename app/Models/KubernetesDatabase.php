@@ -57,6 +57,8 @@ class KubernetesDatabase extends BaseModel
         static::deleted(function (self $database): void {
             $database->tags()->detach();
             EnvironmentVariable::query()->where(['resourceable_type' => self::class, 'resourceable_id' => $database->id])->get()->each->delete();
+            KubernetesExternalSecret::query()->where(['resourceable_type' => self::class, 'resourceable_id' => $database->id])->delete();
+            KubernetesBackup::query()->where(['backupable_type' => self::class, 'backupable_id' => $database->id])->get()->each->delete();
         });
     }
 

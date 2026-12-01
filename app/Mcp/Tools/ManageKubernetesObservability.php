@@ -14,6 +14,7 @@ use App\Services\Kubernetes\Observability\LogCollectorService;
 use App\Services\Kubernetes\Observability\SecurityScanService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Tool;
@@ -41,6 +42,10 @@ class ManageKubernetesObservability extends Tool
         }
 
         $action = (string) $request->get('action');
+        $readOnly = in_array($action, ['metrics', 'kubelink', 'ingress', 'image_inventory'], true);
+        if (! Gate::forUser($user)->allows($readOnly ? 'view' : 'update', $cluster)) {
+            return Response::error('Forbidden: insufficient cluster permissions.');
+        }
         $payload = is_array($request->get('payload')) ? $request->get('payload') : [];
 
         try {

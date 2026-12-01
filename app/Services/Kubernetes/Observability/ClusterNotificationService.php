@@ -5,8 +5,10 @@ namespace App\Services\Kubernetes\Observability;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesClusterEvent;
 use App\Models\Team;
+use App\Notifications\Kubernetes\ClusterEventNotification;
+use Illuminate\Support\Facades\Notification;
 
-/** Emits Kubernetes cluster events and routes them through Coolify's existing team notification channels. */
+/** Emits Kubernetes cluster events and dispatches real Laravel notifications through existing team channels. */
 final class ClusterNotificationService
 {
     public const array EVENT_TYPES = [
@@ -28,8 +30,7 @@ final class ClusterNotificationService
         string $message,
         array $payload = [],
     ): KubernetesClusterEvent {
-        $channels = self::enabledChannels($cluster->team_id);
-
+        $team = Team::query()->find($cluster->team_id);
         $event = KubernetesClusterEvent::create([
             'team_id' => $cluster->team_id,
             'kubernetes_cluster_id' => $cluster->id,
@@ -37,10 +38,24 @@ final class ClusterNotificationService
             'severity' => $severity,
             'title' => $title,
             'message' => $message,
-            'channels_notified' => $channels,
+            'channels_notified' => [],
             'payload' => $payload,
             'notified_at' => now(),
         ]);
+
+        $channels = [];
+        if ($team instanceof Team) {
+            $notification = new ClusterEventNotification($cluster, $event);
+            $via = $notification->via($team);
+            $channels = array_values(array_map(
+                fn (string $class): string => strtolower(str_replace('Channel', '', class_basename($class))),
+                $via,
+            ));
+            if ($via !== []) {
+                Notification::send($team, $notification);
+            }
+            $event->update(['channels_notified' => $channels]);
+        }
 
         auditLog('kubernetes.cluster.event', [
             'resource' => 'kubernetes_cluster',
@@ -51,34 +66,6 @@ final class ClusterNotificationService
             'channels' => $channels,
         ]);
 
-        return $event;
-    }
-
-    /** @return list<string> */
-    public static function enabledChannels(int $teamId): array
-    {
-        $team = Team::query()->find($teamId);
-        if (! $team instanceof Team) {
-            return [];
-        }
-        $enabled = [];
-        $map = [
-            'discord' => 'discordNotificationSettings',
-            'slack' => 'slackNotificationSettings',
-            'telegram' => 'telegramNotificationSettings',
-            'email' => 'emailNotificationSettings',
-            'webhook' => 'webhookNotificationSettings',
-            'pushover' => 'pushoverNotificationSettings',
-        ];
-        foreach ($map as $name => $relation) {
-            if (method_exists($team, $relation)) {
-                $settings = $team->{$relation};
-                if ($settings !== null && (bool) ($settings->{"{$name}_enabled"} ?? $settings->smtp_enabled ?? $settings->resend_enabled ?? false)) {
-                    $enabled[] = $name;
-                }
-            }
-        }
-
-        return $enabled;
+        return $event->refresh();
     }
 }
