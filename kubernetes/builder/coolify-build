@@ -1,0 +1,207 @@
+#!/bin/sh
+# coolify-build source|plan|build. One step of an image build, each in a container of its own:
+#   source  has the Git credential, and runs nothing of the repository
+#   plan    has the variables, and decides what BuildKit does
+#   build   has the registry login, and runs nothing of the repository either. BuildKit does, in another container.
+set -eu
+: "${WORKSPACE:=/workspace}" "${VARIABLES:=/variables}" "${CREDENTIALS:=/credentials}" "${INLINE:=/inline}"
+: "${BUILDKIT_HOST:=unix:///run/buildkit/buildkitd.sock}" "${RESULT:=/dev/termination-log}" "${BASE_DIRECTORY:=}"
+export BUILDKIT_HOST HOME=/tmp
+SRC="$WORKSPACE/source"
+PLAN="$WORKSPACE/plan"
+
+fail() { echo "error: $*" >&2; exit 1; }
+
+# inside ROOT PATH: the real path, refused when a link in the repository leads out of it.
+inside() {
+    root=$(realpath "$1") && path=$(realpath "$1/$2" 2>/dev/null) && [ -e "$path" ] || fail "the repository has no $2"
+    case "$path/" in "$root"/*) echo "$path" ;; *) fail "$2 leads out of the repository" ;; esac
+}
+
+names() { [ ! -d "$1" ] || find -L "$1" -mindepth 1 -maxdepth 1 -type f ! -name '.*' -exec basename {} \; | sort; }
+
+source_step() {
+    mkdir -p "$SRC"
+    [ -n "${REPOSITORY:-}" ] || return 0
+    export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false GIT_LFS_SKIP_SMUDGE=1
+    origin=$(printf '%s' "$REPOSITORY" | sed -nE 's#^(https?://[^/]+).*#\1#p')
+    # The credential goes to the host of the repository, and for what somebody else wrote to the repository only.
+    scope="$origin"
+    [ "${UNTRUSTED:-}" != 1 ] || scope="$REPOSITORY"
+    if [ -f "$CREDENTIALS/token" ]; then
+        [ -n "$origin" ] || fail "a token needs an https repository"
+        [ "${UNTRUSTED:-}" != 1 ] || git config --global credential.useHttpPath true
+        git config --global "credential.$scope.helper" "!f() { test \"\$1\" = get && echo username=\$(cat $CREDENTIALS/username 2>/dev/null || echo x-access-token) && echo password=\$(cat $CREDENTIALS/token); }; f"
+    elif [ -f "$CREDENTIALS/key" ]; then
+        (umask 077; cat "$CREDENTIALS/key" > /tmp/key; echo >> /tmp/key)
+        if [ -s "$CREDENTIALS/known_hosts" ]; then check="-o StrictHostKeyChecking=yes -o UserKnownHostsFile=$CREDENTIALS/known_hosts"
+        else check="-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/tmp/known_hosts"; fi
+        export GIT_SSH_COMMAND="ssh -i /tmp/key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 $check"
+    fi
+    git config --global advice.detachedHead false
+    [ -n "${COMMIT:-}" ] || fail "no commit is given"
+    git init -q -b coolify "$SRC"
+    cd "$SRC"
+    git remote add origin -- "$REPOSITORY"
+    depth=--depth=1
+    [ "${FULL_HISTORY:-}" != 1 ] || depth=
+    # A server may not give a commit by its name. Then its branch or pull request leads to it.
+    git fetch -q $depth origin "$COMMIT" 2>/tmp/fetch.err || git fetch -q origin "${GIT_REF:-HEAD}" || { cat /tmp/fetch.err >&2; fail "the repository cannot be read"; }
+    git checkout -q "$COMMIT" || fail "the repository has no commit $COMMIT"
+    if [ "${LFS:-1}" = 1 ] && git ls-files -z -- .gitattributes '*/.gitattributes' | xargs -0 -r grep -qs 'filter=lfs'; then git lfs pull || fail "the LFS files cannot be read"; fi
+    if [ "${SUBMODULES:-1}" = 1 ] && [ -f .gitmodules ]; then
+        protocols='-c protocol.file.allow=never -c protocol.ext.allow=never'
+        git $protocols submodule sync -q --recursive && git $protocols submodule update -q --init --recursive ${depth:+--depth 1} || fail "the submodules cannot be read"
+    fi
+    # No image needs the history, and it is where a credential would be.
+    commit="$(git rev-parse HEAD): $(git log -1 --format=%s | cut -c1-200)"
+    rm -rf "$SRC/.git"
+    echo "The source is at $commit"
+}
+
+# Puts text after the FROM of every stage, before any other instruction.
+after_from() { awk -v text="$(cat "$1")" 'BEGIN { IGNORECASE = 1 } { print } text != "" && /^[[:space:]]*[Ff][Rr][Oo][Mm][[:space:]]/ { f = 1 } f && !/\\[[:space:]]*$/ { print text; f = 0 }' "$2"; }
+
+# Gives every command the secrets as variables. They are in no layer.
+with_secrets() {
+    mounts=""
+    for name in $(names "$VARIABLES/secrets"); do mounts="$mounts--mount=type=secret,id=$name,env=$name "; done
+    awk -v mounts="$mounts" '{ if (!more && match($0, /^[[:space:]]*[Rr][Uu][Nn][[:space:]]+/)) { $0 = substr($0, 1, RLENGTH) mounts substr($0, RLENGTH + 1) } print; more = /\\[[:space:]]*$/ }' "$1"
+}
+
+static_stage() {
+    [ -f "$INLINE/nginx.conf" ] && rm -rf "$1/.coolify-nginx.conf" && cp "$INLINE/nginx.conf" "$1/.coolify-nginx.conf" || fail "there is no nginx configuration"
+}
+
+plan_step() {
+    rm -rf "$PLAN"; mkdir -p "$PLAN"
+    context=$(inside "$SRC" "$BASE_DIRECTORY")
+    set --
+    for name in $(names "$VARIABLES/args") $(names "$VARIABLES/secrets"); do
+        file="$VARIABLES/args/$name"; [ -f "$file" ] || file="$VARIABLES/secrets/$name"
+        set -- "$@" --env "$name=$(cat "$file")"
+    done
+    case "$BUILD_PACK" in
+        dockerfile)
+            file=$(inside "$context" "${DOCKERFILE:-Dockerfile}")
+            [ -f "$file" ] || fail "the repository has no ${DOCKERFILE:-Dockerfile}"
+            cp "$file" "$PLAN/Dockerfile"
+            [ ! -f "$file.dockerignore" ] || cp "$file.dockerignore" "$PLAN/Dockerfile.dockerignore"
+            echo "$context" > "$PLAN/context"
+            ;;
+        inline)
+            cp "$INLINE/Dockerfile" "$PLAN/Dockerfile"; mkdir -p "$PLAN/empty"; echo "$PLAN/empty" > "$PLAN/context"
+            ;;
+        nixpacks)
+            [ -z "${INSTALL_COMMAND:-}" ] || set -- "$@" --install-cmd "$INSTALL_COMMAND"
+            [ -z "${BUILD_COMMAND:-}" ] || set -- "$@" --build-cmd "$BUILD_COMMAND"
+            [ -z "${START_COMMAND:-}" ] || set -- "$@" --start-cmd "$START_COMMAND"
+            nixpacks plan "$context" "$@" --format json >"$PLAN/nixpacks.json" 2>"$PLAN/error" || { cat "$PLAN/error" >&2; fail "Nixpacks does not know how to build this"; }
+            nixpacks build "$context" "$@" --no-error-without-start --no-cache --out "$PLAN/nixpacks" || fail "Nixpacks cannot plan this"
+            # Nixpacks leaves out what Git ignores, and a lock file may be among that.
+            cp -a "$context" "$PLAN/context.d"; rm -rf "$PLAN/context.d/.nixpacks"; mv "$PLAN/nixpacks/.nixpacks" "$PLAN/context.d/.nixpacks"
+            cp "$PLAN/context.d/.nixpacks/Dockerfile" "$PLAN/Dockerfile"
+            # What Nixpacks declares for a secret would put it in a layer.
+            for name in $(names "$VARIABLES/secrets"); do
+                sed -i -E "/^ARG /s/ $name( |\$)/\\1/g; s/ $name=\\\$$name( |\$)/\\1/g; /^(ARG|ENV) *\$/d" "$PLAN/Dockerfile"
+            done
+            with_secrets "$PLAN/Dockerfile" > "$PLAN/next"; mv "$PLAN/next" "$PLAN/Dockerfile"
+            if [ -n "${PUBLISH_DIRECTORY:-}" ]; then
+                static_stage "$PLAN/context.d"
+                printf '\nFROM %s\nCOPY --from=0 "/app/%s" /usr/share/nginx/html\nCOPY .coolify-nginx.conf /etc/nginx/conf.d/default.conf\n' "$STATIC_IMAGE" "${PUBLISH_DIRECTORY#/}" >> "$PLAN/Dockerfile"
+            fi
+            echo "$PLAN/context.d" > "$PLAN/context"
+            ;;
+        railpack)
+            [ -z "${INSTALL_COMMAND:-}" ] || set -- "$@" --env "RAILPACK_INSTALL_CMD=$INSTALL_COMMAND"
+            [ -z "${BUILD_COMMAND:-}" ] || set -- "$@" --build-cmd "$BUILD_COMMAND"
+            [ -z "${START_COMMAND:-}" ] || set -- "$@" --start-cmd "$START_COMMAND"
+            [ -z "${PUBLISH_DIRECTORY:-}" ] || set -- "$@" --env "RAILPACK_SPA_OUTPUT_DIR=$PUBLISH_DIRECTORY"
+            railpack prepare "$context" "$@" --plan-out "$PLAN/railpack-plan.json" --info-out "$PLAN/railpack-info.json" || fail "Railpack does not know how to build this"
+            echo "$context" > "$PLAN/context"
+            ;;
+        static)
+            root=$(inside "$context" "${PUBLISH_DIRECTORY:-.}")
+            [ -n "$(ls -A "$root")" ] || fail "the publish directory ${PUBLISH_DIRECTORY:-.} is empty"
+            mkdir -p "$PLAN/context.d/html"
+            # Nothing that a web server must not give away, and links stay links.
+            tar -C "$root" --exclude=./.git -cf - . | tar -C "$PLAN/context.d/html" -xf -
+            static_stage "$PLAN/context.d"
+            printf 'FROM %s\nCOPY html /usr/share/nginx/html\nCOPY .coolify-nginx.conf /etc/nginx/conf.d/default.conf\n' "$STATIC_IMAGE" > "$PLAN/Dockerfile"
+            echo "$PLAN/context.d" > "$PLAN/context"
+            ;;
+        *) fail "there is no build pack $BUILD_PACK" ;;
+    esac
+    case "$BUILD_PACK" in dockerfile | inline)
+        if [ "${INJECT_ARGS:-}" = 1 ]; then
+            for name in $(names "$VARIABLES/args"); do echo "ARG $name"; done > "$PLAN/args"
+            after_from "$PLAN/args" "$PLAN/Dockerfile" > "$PLAN/next"; mv "$PLAN/next" "$PLAN/Dockerfile"
+        fi
+        if [ "${INJECT_SECRETS:-}" = 1 ]; then with_secrets "$PLAN/Dockerfile" > "$PLAN/next"; mv "$PLAN/next" "$PLAN/Dockerfile"; fi
+    esac
+}
+
+build_step() {
+    context=$(cat "$PLAN/context")
+    # What the plan names is a directory of this build, whatever the repository links to.
+    case "$(realpath "$context")/" in "$(realpath "$WORKSPACE")"/*) ;; *) fail "the source leads out of the repository" ;; esac
+    case "$(realpath "$PLAN")" in "$(realpath "$WORKSPACE")/plan") ;; *) fail "the plan leads out of the workspace" ;; esac
+    insecure=
+    [ "${REGISTRY_INSECURE:-}" != 1 ] || insecure=,registry.insecure=true
+    set -- --progress=plain --local "context=$context" --local "dockerfile=$PLAN" --metadata-file /tmp/metadata.json
+    if [ "$BUILD_PACK" = railpack ]; then
+        set -- "$@" --frontend gateway.v0 --opt "source=$RAILPACK_FRONTEND" --opt filename=railpack-plan.json
+        hash=
+        for name in $(names "$VARIABLES/args") $(names "$VARIABLES/secrets"); do
+            file="$VARIABLES/args/$name"; [ -f "$file" ] || file="$VARIABLES/secrets/$name"
+            set -- "$@" --secret "id=$name,src=$file"
+            hash="$hash$name=$(cat "$file")
+"
+        done
+        # The commands of Railpack are secrets of its plan too.
+        for pair in "RAILPACK_INSTALL_CMD=${INSTALL_COMMAND:-}" "RAILPACK_SPA_OUTPUT_DIR=${PUBLISH_DIRECTORY:-}"; do
+            [ -n "${pair#*=}" ] || continue
+            printf '%s' "${pair#*=}" > "/tmp/${pair%%=*}"
+            set -- "$@" --secret "id=${pair%%=*},src=/tmp/${pair%%=*}"
+            hash="$hash$pair"
+        done
+        [ -z "$hash" ] || set -- "$@" --opt "build-arg:secrets-hash=$(printf '%s' "$hash" | sha256sum | cut -d' ' -f1)"
+    else
+        set -- "$@" --frontend dockerfile.v0 --opt filename=Dockerfile
+        [ -z "${TARGET:-}" ] || set -- "$@" --opt "target=$TARGET"
+        for name in $(names "$VARIABLES/args"); do set -- "$@" --opt "build-arg:$name=$(cat "$VARIABLES/args/$name")"; done
+        for name in $(names "$VARIABLES/secrets"); do set -- "$@" --secret "id=$name,src=$VARIABLES/secrets/$name"; done
+    fi
+    [ -z "${PLATFORM:-}" ] || set -- "$@" --opt "platform=$PLATFORM"
+    if [ "${NO_CACHE:-}" = 1 ]; then set -- "$@" --no-cache
+    elif [ -n "${CACHE_IMAGE:-}" ]; then
+        set -- "$@" --import-cache "type=registry,ref=$CACHE_IMAGE$insecure"
+        # A later build trusts the cache, so what somebody else wrote puts nothing in it.
+        [ "${UNTRUSTED:-}" = 1 ] || set -- "$@" --export-cache "type=registry,ref=$CACHE_IMAGE,mode=max,ignore-error=true$insecure"
+    fi
+    names=
+    for image in $IMAGES; do names="${names:+$names,}$image"; done
+    until buildctl debug workers >/dev/null 2>&1; do
+        tries=$((${tries:-0} + 1)); [ "$tries" -lt 60 ] || { buildctl debug workers >&2 || true; fail "BuildKit does not start"; }
+        sleep 1
+    done
+    if [ "${UNTRUSTED:-}" = 1 ]; then
+        # BuildKit has no login here, or a Dockerfile could read every image that the login opens.
+        mkdir -p /tmp/nologin
+        DOCKER_CONFIG=/tmp/nologin buildctl build "$@" --output "type=oci,tar=false,dest=$WORKSPACE/image" || fail "the build failed"
+        for image in $IMAGES; do crane push ${insecure:+--insecure} "$WORKSPACE/image" "$image" >/dev/null || fail "the image cannot be pushed"; done
+    else
+        buildctl build "$@" --output "type=image,\"name=$names\",push=true$insecure" || fail "the build failed"
+    fi
+    digest=$(sed -nE 's/.*"containerimage.digest": *"(sha256:[0-9a-f]{64})".*/\1/p' /tmp/metadata.json | head -1)
+    [ -n "$digest" ] || fail "BuildKit did not tell the digest"
+    printf '%s' "$digest" > "$RESULT"
+    echo "Pushed $digest"
+}
+
+case "${1:-}" in
+    source) source_step ;;
+    plan) plan_step ;;
+    build) build_step ;;
+    *) fail "coolify-build source|plan|build" ;;
+esac
