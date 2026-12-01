@@ -69,6 +69,30 @@ it('publishes only what has the digest that the building job reported', function
         ->and(array_search('Check the installer and the chart', $names))->toBeLessThan(array_search('Push the built images', $names));
 });
 
+it('refuses an image with a blob that is not what its name says', function (Closure $change, bool $accepted) {
+    $steps = forkWorkflow('fork-release')['jobs']['publish']['steps'];
+    $names = array_column($steps, 'name');
+    $dir = sys_get_temp_dir().'/fork-release-'.bin2hex(random_bytes(6));
+    foreach (['amd64', 'arm64'] as $arch) {
+        mkdir("$dir/images/image-$arch/blobs/sha256", 0700, true);
+        file_put_contents("$dir/images/image-$arch/blobs/sha256/".hash('sha256', $arch), $arch);
+    }
+    $change("$dir/images/image-amd64/blobs/sha256");
+    $process = proc_open(['bash', '-e', '-o', 'pipefail', '-c', array_column($steps, 'run', 'name')['Check the built images']], [], $pipes, null, ['PATH' => getenv('PATH'), 'RUNNER_TEMP' => $dir]);
+    $exit = proc_close($process);
+    exec('rm -rf '.escapeshellarg($dir));
+
+    expect($exit === 0)->toBe($accepted)
+        ->and(array_search('Check the built images', $names))->toBeLessThan(array_search('Push the built images', $names));
+})->with([
+    'right' => [fn () => null, true],
+    'changed' => [fn (string $dir) => file_put_contents("$dir/".hash('sha256', 'amd64'), 'evil'), false],
+    'added' => [fn (string $dir) => file_put_contents("$dir/".str_repeat('a', 64), 'evil'), false],
+    'linked' => [fn (string $dir) => symlink('/etc/hosts', "$dir/".hash_file('sha256', '/etc/hosts')), false],
+    'empty' => [fn (string $dir) => unlink("$dir/".hash('sha256', 'amd64')), false],
+    'not last' => [fn (string $dir) => file_put_contents("$dir/".str_repeat('0', 64), 'evil'), false],
+]);
+
 it('accepts only the same installer and chart', function () {
     $jobs = forkWorkflow('fork-release')['jobs'];
     $run = array_column($jobs['publish']['steps'], 'run', 'name')['Check the installer and the chart'];

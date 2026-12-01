@@ -129,6 +129,20 @@ jobs:
           cd "$RUNNER_TEMP/kubernetes"
           [ -n "$DIGEST" ] && [ "$(sha256sum -- * | sha256sum | cut -d ' ' -f 1)" = "$DIGEST" ]
 
+      - name: Check the built images
+        run: |
+          # Every blob must be the content that its name says, because the push does not check that
+          for arch in amd64 arm64; do
+            cd "$RUNNER_TEMP/images/image-$arch/blobs"
+            [ -z "$(find . -mindepth 1 ! -type f ! -path ./sha256)" ]
+            [ ! -L sha256 ]
+            cd sha256
+            [ -n "$(ls)" ]
+            for blob in *; do
+              [ "$(sha256sum < "$blob" | cut -d ' ' -f 1)" = "$blob" ]
+            done
+          done
+
       - name: Log in to ghcr.io
         env:
           GH_TOKEN: ${{ github.token }}
