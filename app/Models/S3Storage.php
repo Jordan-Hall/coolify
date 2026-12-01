@@ -601,14 +601,14 @@ class S3Storage extends BaseModel
      * connect to the validated IP of the host, and WebDAV pins it, so a DNS change cannot send them to another address.
      * SFTP also checks the saved host key, and refuses to connect before testConnection() saved it.
      */
-    public function filesystem(): FilesystemAdapter
+    public function filesystem(int $timeout = self::REQUEST_TIMEOUT_SECONDS): FilesystemAdapter
     {
         if ($this->storageType() === BackupStorageType::Sftp) {
             $this->requireSftpHostKey();
         }
 
         return match ($this->storageType()) {
-            BackupStorageType::S3 => $this->s3Filesystem(),
+            BackupStorageType::S3 => $this->s3Filesystem($timeout),
             BackupStorageType::Sftp => $this->sftpFilesystem(),
             BackupStorageType::Ftps => $this->adapterFilesystem(new FtpsFilesystemAdapter(
                 host: trim((string) parse_url((string) $this->endpoint, PHP_URL_HOST), '[]'),
@@ -697,7 +697,25 @@ class S3Storage extends BaseModel
         return $this->adapterFilesystem(new WebdavFilesystemAdapter($client, $baseUrl));
     }
 
-    private function s3Filesystem(): FilesystemAdapter
+    /** Uploads a file of the Coolify pod, without a server. */
+    public function uploadFile(string $path, string $key, int $timeout): void
+    {
+        $stream = fopen($path, 'r');
+        if ($stream === false) {
+            throw new \RuntimeException('The file cannot be read.');
+        }
+        try {
+            if (! $this->filesystem($timeout)->writeStream($key, $stream)) {
+                throw new \RuntimeException('The storage did not accept the file.');
+            }
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+    }
+
+    private function s3Filesystem(int $timeout): FilesystemAdapter
     {
         return Storage::build([
             'driver' => 's3',
@@ -709,8 +727,9 @@ class S3Storage extends BaseModel
             'use_path_style_endpoint' => $this->usesPathStyleEndpoint(),
             'http' => array_merge($this->httpClientOptions(), [
                 'connect_timeout' => self::CONNECTION_TIMEOUT_SECONDS,
-                'timeout' => self::REQUEST_TIMEOUT_SECONDS,
+                'timeout' => $timeout,
             ]),
+            'throw' => $timeout !== self::REQUEST_TIMEOUT_SECONDS,
         ]);
     }
 

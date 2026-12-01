@@ -19,6 +19,7 @@ use App\Models\StandaloneSqlite;
 use App\Models\SwarmDocker;
 use App\Services\Access\AccessResolver;
 use App\Support\DeletesEmptyDirectories;
+use App\Support\Kubernetes\CoreDatabase;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -215,13 +216,19 @@ function pipeToFileKeepingExitStatus(string $source, string $sink, string $escap
     return 'status=$( { { '.$source.'; echo $? >&3; } | '.$sink.' > '.$escapedFile.'; } 3>&1 ) && [ "$status" -eq 0 ]';
 }
 
-function deleteBackupsLocally(string|array|null $filenames, Server $server, bool $throwError = false): void
+function deleteBackupsLocally(string|array|null $filenames, ?Server $server, bool $throwError = false): void
 {
     if (empty($filenames)) {
         return;
     }
     if (is_string($filenames)) {
         $filenames = [$filenames];
+    }
+    if (! $server) {
+        // Only Coolify's own database on Kubernetes has backups without a server.
+        CoreDatabase::delete($filenames);
+
+        return;
     }
     $quotedFiles = array_map(fn ($file) => escapeshellarg($file), $filenames);
     instant_remote_process(['rm -f '.implode(' ', $quotedFiles)], $server, throwError: $throwError);
@@ -466,10 +473,10 @@ function deleteOldBackupsLocally($backup): Collection
     if ($backup->database_type === ServiceDatabase::class) {
         $server = $backup->database->service->server;
     } else {
-        $server = $backup->database->destination->server;
+        $server = $backup->isKubernetesCore() ? null : $backup->database->destination->server;
     }
 
-    if (! $server) {
+    if (! $server && ! $backup->isKubernetesCore()) {
         return collect();
     }
 

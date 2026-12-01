@@ -105,6 +105,14 @@ class ScheduledDatabaseBackup extends BaseModel
         ];
     }
 
+    /** The schedule of Coolify's own database on Kubernetes: no server and no container is involved. */
+    public function isKubernetesCore(): bool
+    {
+        return config('constants.kubernetes.enabled')
+            && $this->database_type === (new StandalonePostgresql)->getMorphClass()
+            && (int) $this->database_id === 0;
+    }
+
     public function server()
     {
         if ($this->database) {

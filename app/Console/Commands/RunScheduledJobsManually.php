@@ -85,6 +85,11 @@ class RunScheduledJobsManually extends Command
             }
 
             $server = $scheduled_backup->server();
+            if (blank($server) && $scheduled_backup->isKubernetesCore()) {
+                $finalScheduledBackups->push($scheduled_backup);
+
+                continue;
+            }
             if (blank($server)) {
                 $this->warn("Deleting backup {$scheduled_backup->id} - missing server");
                 $scheduled_backup->delete();

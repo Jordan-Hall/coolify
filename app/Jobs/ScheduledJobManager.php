@@ -446,7 +446,7 @@ class ScheduledJobManager implements ShouldQueue
                     'database_id' => $backup->database_id,
                     'database_type' => $backup->database_type,
                     'team_id' => $backup->team_id ?? null,
-                    'server_id' => $server->id,
+                    'server_id' => $server?->id,
                 ]);
             }
         } catch (\Throwable $e) {
@@ -824,6 +824,10 @@ class ScheduledJobManager implements ShouldQueue
             return 'database_deleted';
         }
 
+        if (blank($server) && $backup->isKubernetesCore()) {
+            return null;
+        }
+
         if (blank($server)) {
             $backup->delete();
 
@@ -1039,7 +1043,7 @@ class ScheduledJobManager implements ShouldQueue
 
     private function dispatchOccurrence(
         string $frequency,
-        Server $server,
+        ?Server $server,
         string $scheduleKey,
         string $jobType,
         int $resourceId,
@@ -1082,8 +1086,12 @@ class ScheduledJobManager implements ShouldQueue
         return VALID_CRON_STRINGS[$frequency] ?? $frequency;
     }
 
-    private function serverTimezone(Server $server): string
+    private function serverTimezone(?Server $server): string
     {
+        if (! $server) {
+            return $this->instanceTimezone();
+        }
+
         $timezone = data_get($server->settings, 'server_timezone', config('app.timezone'));
 
         return validate_timezone($timezone) ? $timezone : config('app.timezone');

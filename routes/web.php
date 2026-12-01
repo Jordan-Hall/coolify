@@ -167,6 +167,7 @@ use App\Models\Server;
 use App\Models\ServiceDatabase;
 use App\Providers\RouteServiceProvider;
 use App\Services\TerminalSessionService;
+use App\Support\Kubernetes\CoreDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\File\Exception\FileNotFoundException;
@@ -744,14 +745,16 @@ Route::middleware(['auth'])->group(function () {
             }
             $filename = data_get($execution, 'filename');
             if (! $execution->local_storage_deleted && filled($filename)) {
-                if ($execution->scheduledDatabaseBackup->database->getMorphClass() === ServiceDatabase::class) {
+                if ($execution->scheduledDatabaseBackup->isKubernetesCore()) {
+                    $server = null;
+                } elseif ($execution->scheduledDatabaseBackup->database->getMorphClass() === ServiceDatabase::class) {
                     $server = $execution->scheduledDatabaseBackup->database->service->destination->server;
                 } else {
                     $server = $execution->scheduledDatabaseBackup->database->destination->server;
                 }
 
                 try {
-                    return streamBackupFromServer($server, $filename, 'application/octet-stream');
+                    return $server ? streamBackupFromServer($server, $filename, 'application/octet-stream') : CoreDatabase::download($filename);
                 } catch (FileNotFoundException) {
                     // Fall back to an S3 copy.
                 }

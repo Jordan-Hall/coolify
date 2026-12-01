@@ -244,7 +244,7 @@ class CleanupStuckedResources extends Command
             foreach ($scheduled_backups as $scheduled_backup) {
                 try {
                     $server = $scheduled_backup->server();
-                    if (! $server) {
+                    if (! $server && ! $scheduled_backup->isKubernetesCore()) {
                         echo "Deleting stuck scheduledbackup: {$scheduled_backup->name}\n";
                         $scheduled_backup->delete();
                     }

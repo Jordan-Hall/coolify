@@ -5,7 +5,7 @@
 
     <x-settings.layout>
     <div class="application-settings-form mx-auto flex w-full max-w-none min-w-0 flex-col gap-6">
-        @if ($server->isFunctional())
+        @if (! $server || $server->isFunctional())
             @if (isset($database) && isset($backup))
                 <form wire:submit="submit">
                     {{-- Exclude is_backup_before_update_enabled (instantSave) so the bar does not flash. --}}

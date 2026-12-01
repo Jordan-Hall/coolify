@@ -3,7 +3,6 @@
 use App\Models\User;
 use App\Support\Kubernetes\SchemaState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Env;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -247,19 +246,24 @@ it('marks the release only after the last step', function (?string $failing, boo
 })->with([['db:seed', false], ['migrate', false], [null, true]]);
 
 it('does not start Coolify when the configured root user was not created', function (bool $created) {
-    foreach (['ROOT_USER_EMAIL' => 'root@example.test', 'ROOT_USER_PASSWORD' => 'weak'] as $key => $value) {
-        Env::getRepository()->set($key, $value);
-    }
+    // The secret may be incomplete or gone, so only the flag counts.
+    config(['constants.kubernetes.root_user_required' => true]);
     DB::table('kubernetes_releases')->delete();
     fakeUpgradeProcesses();
     if ($created) {
         User::factory()->create();
     }
-    try {
-        $this->artisan('kubernetes:migrate')->assertExitCode($created ? 0 : 1);
-    } finally {
-        Env::getRepository()->clear('ROOT_USER_EMAIL');
-        Env::getRepository()->clear('ROOT_USER_PASSWORD');
-    }
+    $this->artisan('kubernetes:migrate')->assertExitCode($created ? 0 : 1);
+
     expect(SchemaState::read()->prepared)->toBe($created);
 })->with([true, false]);
+
+it('does not trust a marker from before a root user was configured', function () {
+    config(['constants.kubernetes.root_user_required' => true]);
+    $this->artisan('kubernetes:await-schema', ['--timeout' => 2])
+        ->expectsOutputToContain('the configured root user does not exist')
+        ->assertExitCode(1);
+
+    User::factory()->create();
+    $this->artisan('kubernetes:await-schema')->assertExitCode(0);
+});
