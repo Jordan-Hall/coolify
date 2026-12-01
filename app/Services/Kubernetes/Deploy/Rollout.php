@@ -8,6 +8,7 @@ use App\Enums\KubernetesDeploymentStage as Stage;
 use App\Enums\KubernetesDeploymentStatus as Status;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesDeployment;
+use App\Models\KubernetesObject;
 use App\Models\KubernetesVolume;
 use App\Models\KubernetesWorkload;
 use App\Services\Kubernetes\Access\KubernetesAccess;
@@ -379,6 +380,7 @@ final class Rollout
         }
         // Nothing has changed before this.
         if ($before !== null && ! $this->deployment->stage->isBefore($this->workload->isAdopted() ? Stage::Start : Stage::Migrate)) {
+            $stricter = $this->guarded($before->workloadSpec());
             try {
                 // Its domains ask for what the later version asked for already.
                 $this->deployment->stage === Stage::Done && $this->keepGuards($before);
@@ -398,7 +400,7 @@ final class Rollout
                     return true;
                 }
                 $message .= ' The version before it could not be put back: '.$exception->getMessage();
-                $failed = $this->workload->isAdopted() ? [] : $this->closeDoors($before);
+                $failed = $this->workload->isAdopted() ? [] : $this->closeDoors($before, $stricter);
                 $failed = [...$failed, ...$this->attempt([fn () => $this->keepGuards($before)])];
                 if (array_any($failed, $this->isTemporary(...)) && ! $this->isLate()) {
                     return true;
@@ -438,11 +440,10 @@ final class Rollout
      *
      * @return list<KubernetesException>
      */
-    private function closeDoors(KubernetesDeployment $before): array
+    private function closeDoors(KubernetesDeployment $before, ?WorkloadSpec $stricter): array
     {
         $spec = $before->workloadSpec();
         $old = new WorkloadRenderer($spec);
-        $stricter = $this->guarded($spec);
         $guarded = new WorkloadRenderer($stricter ?? $spec);
         $apply = fn (array $manifest): \Closure => fn () => $this->apply([$manifest], $spec);
         // What both versions have is no weaker now, even where it is refused.
@@ -692,6 +693,12 @@ final class Rollout
                 }
             }
         }
+        // A domain that could not be taken away is in no version any more, and has no guard of one.
+        $this->workload->cluster->objects()->where('namespace', $this->workload->namespace)->whereNull('owner_uid')->whereIn('kind', self::ENTRIES)
+            ->where('labels->'.WorkloadRenderer::WORKLOAD, $this->workload->uuid)
+            ->each(function (KubernetesObject $object) use ($kept, &$gone): void {
+                isset($kept["{$object->kind}/{$object->name}"]) || $gone["{$object->kind}/{$object->name}"] = $object->ref();
+            });
         $failed = $this->attempt(array_map(fn (ObjectRef $ref): \Closure => fn () => $this->remove($ref), array_values($gone)));
         $failed === [] || throw (array_find($failed, $this->isTemporary(...)) ?? $failed[0]);
     }

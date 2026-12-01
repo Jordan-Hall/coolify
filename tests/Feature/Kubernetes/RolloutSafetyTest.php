@@ -376,6 +376,19 @@ it('keeps no revoked guard in the version that stays, when a domain cannot be ta
     'unreachable for too long' => [ErrorCode::Unreachable, true],
 ]);
 
+it('takes away a domain later that it could not take away, though no version knows it any more', function () {
+    $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)]]);
+    $world->finish(($this->deploy)());
+    $world->workload->deployments()->update(['spec_hash' => 'x']);
+    $last = $world->workload->deployed();
+    $last->update(['spec' => ['ingress' => null] + $last->spec]);
+    $world->workload->update(['domain_routes' => []]);
+    ReconcileKubernetesInventory::run($world->cluster);
+    expect($world->names('Ingress'))->not->toBe([]);
+    $world->finish(($this->deploy)());
+    expect($world->names('Ingress'))->toBe([]);
+});
+
 it('serves no domain when its ingress cannot ask for the password that the later version has', function () {
     $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)]]);
     $world->cluster->forceFill(['ingress_class' => 'nginx'])->save();
