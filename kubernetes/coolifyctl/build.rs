@@ -12,7 +12,7 @@ fn main() {
     }
     fs::write(Path::new(&env::var("OUT_DIR").unwrap()).join("chart.rs"), code + "];\n").unwrap();
     println!("cargo:rerun-if-changed={}", chart.display());
-    for name in ["COOLIFY_VERSION", "COOLIFY_IMAGE", "COOLIFY_CHART"] {
+    for name in ["COOLIFY_VERSION", "COOLIFY_IMAGE", "COOLIFY_CHART", "COOLIFY_CDN"] {
         println!("cargo:rerun-if-env-changed={name}");
     }
 }

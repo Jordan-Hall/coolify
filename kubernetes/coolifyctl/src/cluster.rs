@@ -121,6 +121,28 @@ impl Cluster<'_> {
         Ok(())
     }
 
+    /// The dashboard can upgrade Coolify too, so the cluster knows the version better than the saved state.
+    pub fn refuse_downgrade(&self) -> Result<()> {
+        let history = self.history()?;
+        if history.is_empty() {
+            return Ok(());
+        }
+        let values: Value = serde_json::from_str(&self.helm(&["get", "values", RELEASE, "--output", "json"])?).context("The values of the release cannot be read")?;
+        let running = history
+            .iter()
+            .rev()
+            .find(|revision| revision["status"] == "deployed")
+            .map(|revision| &revision["app_version"]);
+        for version in running.into_iter().chain([&values["image"]["tag"]]).filter_map(Value::as_str) {
+            ensure!(
+                release::compare(version, release::VERSION).is_le(),
+                "Coolify {version} is installed and cannot go back to {}. Restore a backup of that version instead",
+                release::VERSION
+            );
+        }
+        Ok(())
+    }
+
     /// The objects of the installed release.
     pub fn manifest(&self) -> Result<Vec<Value>> {
         let text = self.helm(&["get", "manifest", RELEASE])?;

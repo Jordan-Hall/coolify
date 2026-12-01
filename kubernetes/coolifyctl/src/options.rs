@@ -67,7 +67,7 @@ const SETTINGS: &[(&str, &str, &str)] = &[
     ("domain", "COOLIFY_DOMAIN", ""),
     ("acme_email", "COOLIFY_ACME_EMAIL", ""),
     ("extra_ca", "COOLIFY_EXTRA_CA", ""),
-    ("cdn", "COOLIFY_CDN", ""),
+    ("cdn", "COOLIFY_CDN", release::CDN),
     ("image", "COOLIFY_IMAGE", ""),
     ("registry", "REGISTRY_URL", ""),
     ("channel", "COOLIFY_CHANNEL", "stable"),

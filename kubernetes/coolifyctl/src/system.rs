@@ -109,6 +109,10 @@ pub trait System {
 
 pub fn write_atomic(path: &Path, bytes: &[u8], mode: u32) -> Result<()> {
     let context = || format!("cannot write {}", path.display());
+    // A device or a directory is never replaced.
+    if let Ok(metadata) = fs::symlink_metadata(path) {
+        anyhow::ensure!(metadata.is_file() || metadata.is_symlink(), "{} is not a file", path.display());
+    }
     let directory = path.parent().with_context(context)?;
     fs::create_dir_all(directory).with_context(context)?;
     let part = directory.join(format!(".{}.part", path.file_name().with_context(context)?.to_string_lossy()));
@@ -125,14 +129,15 @@ pub fn last_lines(text: &str) -> String {
     lines[lines.len().saturating_sub(5)..].join(" / ")
 }
 
+#[derive(Default)]
 pub struct Server {
-    log: PathBuf,
+    log: Option<PathBuf>,
 }
 
 impl Server {
     pub fn new(log: PathBuf) -> Result<Self> {
         write_atomic(&log, b"", 0o600)?;
-        Ok(Self { log })
+        Ok(Self { log: Some(log) })
     }
 }
 
@@ -197,7 +202,9 @@ impl System for Server {
     }
 
     fn log(&self, text: &str) {
-        if let Ok(mut file) = fs::OpenOptions::new().append(true).open(&self.log) {
+        if let Some(log) = &self.log
+            && let Ok(mut file) = fs::OpenOptions::new().append(true).open(log)
+        {
             let _ = writeln!(file, "{text}");
         }
     }
@@ -357,5 +364,18 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let error = server(directory.path()).run(&Cmd::new(["sh", "-c", "echo no space >&2; exit 1"])).unwrap_err();
         assert!(error.to_string().contains("no space"));
+    }
+
+    #[test]
+    fn a_device_is_never_replaced() {
+        assert!(write_atomic(Path::new("/dev/null"), b"", 0o600).unwrap_err().to_string().contains("not a file"));
+        assert!(write_atomic(tempfile::tempdir().unwrap().path(), b"", 0o600).is_err());
+    }
+
+    #[test]
+    fn a_server_without_a_log_writes_nothing() {
+        let server = Server::default();
+        assert_eq!(server.run(&Cmd::new(["echo", "x"])).unwrap(), "x\n");
+        server.log("nothing");
     }
 }

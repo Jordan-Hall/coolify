@@ -13,6 +13,7 @@ use clap::{Parser, Subcommand};
 use std::{
     fs,
     io::{IsTerminal, Write},
+    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
     path::PathBuf,
     process::ExitCode,
 };
@@ -63,21 +64,20 @@ fn run(command: Command) -> Result<()> {
         && args.plan
     {
         // A plan writes no file, so it has no log either.
-        let text = install::plan(&Server::new(PathBuf::from("/dev/null"))?, &resolved(args)?)?;
+        let text = install::plan(&Server::default(), &resolved(args)?)?;
         println!("{text}");
         return Ok(());
     }
     let uid = Cmd::new(["id", "-u"]);
-    ensure!(Server::new(PathBuf::from("/dev/null"))?.run(&uid)?.trim() == "0", "Run this as root");
-    let date = Server::new(PathBuf::from("/dev/null"))?.run(&Cmd::new(["date", "+%Y%m%d-%H%M%S"]))?;
+    ensure!(Server::default().run(&uid)?.trim() == "0", "Run this as root");
+    let date = Server::default().run(&Cmd::new(["date", "+%Y%m%d-%H%M%S"]))?;
     let (name, steps) = match &command {
         Command::Install(_) => ("install", install::STEPS),
         Command::Restore { .. } => ("restore", restore::STEPS),
         Command::RecoveryKit { .. } => ("recovery-kit", 0),
     };
     // One command at a time. The lock ends with this process.
-    fs::create_dir_all("/run/lock")?;
-    let lock = fs::OpenOptions::new().create(true).truncate(false).write(true).open("/run/lock/coolifyctl")?;
+    let lock = lock_file(std::path::Path::new("/run/coolifyctl"))?;
     ensure!(lock.try_lock().is_ok(), "Another coolifyctl command runs on this server");
     let log = PathBuf::from(format!("/var/log/coolify/{name}-{}.log", date.trim()));
     fs::create_dir_all("/var/log/coolify")?;
@@ -103,6 +103,18 @@ fn run(command: Command) -> Result<()> {
     result.with_context(|| format!("The log is {}", log.display()))
 }
 
+/// The lock is in a directory of root, so no other user can hold it or replace it with a link.
+fn lock_file(directory: &std::path::Path) -> Result<fs::File> {
+    fs::DirBuilder::new().recursive(true).mode(0o700).create(directory)?;
+    let metadata = fs::symlink_metadata(directory)?;
+    ensure!(
+        metadata.is_dir() && metadata.mode() & 0o077 == 0,
+        "{} must be a directory of root only",
+        directory.display()
+    );
+    Ok(fs::OpenOptions::new().create(true).truncate(false).write(true).mode(0o600).open(directory.join("lock"))?)
+}
+
 fn resolved(args: &options::InstallArgs) -> Result<options::InstallArgs> {
     let mut args = args.clone();
     args.extra_ca = args.extra_ca.as_deref().map(absolute).transpose()?;
@@ -122,6 +134,17 @@ fn confirm() -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_one_command_runs_and_the_lock_is_private() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("lock");
+        let first = lock_file(&path).unwrap();
+        first.try_lock().unwrap();
+        assert!(lock_file(&path).unwrap().try_lock().is_err());
+        fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o777)).unwrap();
+        assert!(lock_file(&path).is_err());
+    }
 
     #[test]
     fn the_command_line_is_valid() {

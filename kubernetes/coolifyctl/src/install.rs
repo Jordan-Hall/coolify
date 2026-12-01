@@ -76,6 +76,7 @@ pub fn run(system: &dyn System, args: &InstallArgs, downloads: Option<Downloads>
     let kit = options.recovery_kit.as_deref().map(|path| read_kit(system, path)).transpose()?;
     if system.exists(KUBECONFIG) && system.exists(crate::cluster::HELM) {
         cluster.prepare_release().context("Nothing was changed")?;
+        cluster.refuse_downgrade()?;
         if kit.is_some() {
             ensure!(
                 cluster.history()?.is_empty(),
@@ -138,6 +139,9 @@ pub fn run(system: &dyn System, args: &InstallArgs, downloads: Option<Downloads>
     if recovered {
         values["existingSecret"] = RECOVERED_SECRET.into();
     }
+    // Again, because K3s may have been stopped at the first check.
+    cluster.prepare_release()?;
+    cluster.refuse_downgrade()?;
     let first = cluster.history()?.is_empty();
     helm_upgrade(&cluster, &values)?;
     redirect(&cluster, &options)?;
@@ -703,6 +707,32 @@ pub mod tests {
         )
         .unwrap();
         assert_eq!(applied(&second, "Secret").unwrap()["stringData"]["APP_KEY"], "value");
+    }
+
+    #[test]
+    fn a_version_that_the_dashboard_installed_is_not_downgraded() {
+        for (history, values) in [
+            (r#"[{"revision":1,"status":"deployed","app_version":"9.0.0"}]"#, r#"{"owner":"coolifyctl"}"#),
+            (
+                r#"[{"revision":1,"status":"deployed","app_version":"0.0.0"}]"#,
+                r#"{"owner":"coolifyctl","image":{"tag":"9.0.0"}}"#,
+            ),
+        ] {
+            for running in [true, false] {
+                let server = server();
+                server.write(STATE, r#"{"version":"0.0.0"}"#, 0o600).unwrap();
+                if running {
+                    server.write(KUBECONFIG, "", 0o600).unwrap();
+                    server.write(crate::cluster::HELM, "", 0o755).unwrap();
+                }
+                server.prints("helm history", history);
+                server.prints("get values", values);
+                server.prints("get jobs", r#"{"items":[]}"#);
+                assert!(install(&server, &InstallArgs::default()).unwrap_err().to_string().contains("9.0.0 is installed"));
+                assert!(!server.ran("helm upgrade"));
+                assert_eq!(server.ran("curl"), !running);
+            }
+        }
     }
 
     #[test]
