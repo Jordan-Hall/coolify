@@ -220,6 +220,24 @@ it('creates the first user from a Secret', function () {
         ->toBe(['ROOT_USERNAME' => 'username', 'ROOT_USER_EMAIL' => 'email', 'ROOT_USER_PASSWORD' => 'password']);
 });
 
+it('requires the configured root user in every pod, but gives its password to the migration Job only', function () {
+    $objects = renderChart(['rootUser.existingSecret' => 'first-user']);
+    $seen = 0;
+    foreach ($objects as $name => $object) {
+        $pod = $object['spec']['template']['spec'] ?? [];
+        foreach ([...$pod['initContainers'] ?? [], ...$pod['containers'] ?? []] as $container) {
+            $environment = array_column($container['env'] ?? [], null, 'name');
+            if (! isset($environment['COOLIFY_POD_ROLE'])) {
+                continue;
+            }
+            $seen++;
+            expect($environment['ROOT_USER_REQUIRED']['value'] ?? null)->toBe('true')
+                ->and(isset($environment['ROOT_USER_PASSWORD']))->toBe($environment['COOLIFY_POD_ROLE']['value'] === 'migration');
+        }
+    }
+    expect($seen)->toBeGreaterThan(5);
+});
+
 it('uses the pinned image', function () {
     $digest = 'sha256:'.str_repeat('a', 64);
     $objects = renderChart(['image.repository' => 'registry.test/coolify', 'image.digest' => $digest]);

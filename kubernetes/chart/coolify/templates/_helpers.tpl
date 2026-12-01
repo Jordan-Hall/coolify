@@ -76,9 +76,12 @@ envFrom:
 env:
   - {name: COOLIFY_POD_ROLE, value: {{ .role }}}
 {{- if .root.Values.rootUser.existingSecret }}
+  - {name: ROOT_USER_REQUIRED, value: "true"}
+{{- if eq .role "migration" }}
 {{- range $variable, $key := dict "ROOT_USERNAME" "username" "ROOT_USER_EMAIL" "email" "ROOT_USER_PASSWORD" "password" }}
   - name: {{ $variable }}
     valueFrom: {secretKeyRef: {name: {{ $.root.Values.rootUser.existingSecret }}, key: {{ $key }}, optional: true}}
+{{- end }}
 {{- end }}
 {{- end }}
 volumeMounts:

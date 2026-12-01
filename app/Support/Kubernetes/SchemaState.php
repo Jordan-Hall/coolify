@@ -37,6 +37,12 @@ final readonly class SchemaState
         );
     }
 
+    /** The first visitor may register as the root user, so a release with a configured one must not start without it. */
+    public static function rootUserMissing(): bool
+    {
+        return config('constants.kubernetes.root_user_required') && ! DB::table('users')->exists();
+    }
+
     /** The last step of the migration Job: pods of this version may start. */
     public static function markPrepared(): void
     {

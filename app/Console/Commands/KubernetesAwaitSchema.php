@@ -28,11 +28,12 @@ class KubernetesAwaitSchema extends Command
 
                     return self::FAILURE;
                 }
-                if ($state->missing === [] && $state->prepared) {
+                if ($state->missing === [] && $state->prepared && ! SchemaState::rootUserMissing()) {
                     return self::SUCCESS;
                 }
                 $count = count($state->missing);
                 $reason = match (true) {
+                    $count === 0 && $state->prepared => 'the configured root user does not exist',
                     $count === 0 => 'it is not prepared yet',
                     $count === 1 => '1 migration is not applied',
                     default => "{$count} migrations are not applied",

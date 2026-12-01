@@ -77,6 +77,8 @@ return [
     'kubernetes' => [
         'enabled' => env('COOLIFY_RUNTIME') === 'kubernetes',
         'role' => env('COOLIFY_POD_ROLE'),
+        // The chart has a root user secret: without a user, nobody else may register as the root user.
+        'root_user_required' => (bool) env('ROOT_USER_REQUIRED', false),
     ],
 
     'migration' => [
