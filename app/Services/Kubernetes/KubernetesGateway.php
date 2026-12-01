@@ -8,9 +8,11 @@ use App\Services\Kubernetes\Data\CommandResult;
 use App\Services\Kubernetes\Data\Container;
 use App\Services\Kubernetes\Data\Credential;
 use App\Services\Kubernetes\Data\Discovery;
+use App\Services\Kubernetes\Data\Edited;
 use App\Services\Kubernetes\Data\Health;
 use App\Services\Kubernetes\Data\LogLine;
 use App\Services\Kubernetes\Data\LogPage;
+use App\Services\Kubernetes\Data\Manifest;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\Data\Receipt;
 use App\Services\Kubernetes\Data\Snapshot;
@@ -48,6 +50,15 @@ interface KubernetesGateway
 
     /** One object as it is now. The values of a Secret or ConfigMap come only when they are asked for. */
     public function read(KubernetesCluster $cluster, ObjectRef $object, bool $contents = false): array;
+
+    /** One object to edit. The values of a Secret are "(hidden)", unless they are asked for. */
+    public function manifest(KubernetesCluster $cluster, ObjectRef $object, bool $contents = false): Manifest;
+
+    /**
+     * Puts an edited object in the place of the one that was seen, or only checks it. It keeps the owners, the state and
+     * every value that is still "(hidden)". An object that changed since then is a conflict.
+     */
+    public function replace(KubernetesCluster $cluster, ObjectRef $object, string $uid, string $resourceVersion, Manifest $manifest, bool $dry = false): Edited;
 
     /**
      * What apply would do. The cluster checks every manifest.

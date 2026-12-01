@@ -10,9 +10,11 @@ use App\Services\Kubernetes\Data\CommandResult;
 use App\Services\Kubernetes\Data\Container;
 use App\Services\Kubernetes\Data\Credential;
 use App\Services\Kubernetes\Data\Discovery;
+use App\Services\Kubernetes\Data\Edited;
 use App\Services\Kubernetes\Data\Health;
 use App\Services\Kubernetes\Data\LogLine;
 use App\Services\Kubernetes\Data\LogPage;
+use App\Services\Kubernetes\Data\Manifest;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\Data\ObservedObject;
 use App\Services\Kubernetes\Data\Outcome;
@@ -131,6 +133,67 @@ class FakeKubernetesGateway implements KubernetesGateway
         $live = $this->cluster($cluster)->get($object);
 
         return $contents ? $live : $this->withoutContents($live);
+    }
+
+    public function manifest(KubernetesCluster $cluster, ObjectRef $object, bool $contents = false): Manifest
+    {
+        $live = $this->cluster($cluster)->get($object);
+
+        return $this->asManifest($contents ? $live : $this->forEditor($live));
+    }
+
+    public function replace(KubernetesCluster $cluster, ObjectRef $object, string $uid, string $resourceVersion, Manifest $manifest, bool $dry = false): Edited
+    {
+        $fake = $this->cluster($cluster);
+        if ($uid === '' || $resourceVersion === '' || (array) $manifest->ref() != (array) $object) {
+            throw new KubernetesException(ErrorCode::Invalid, 'An edit cannot change the kind, the name or the namespace of an object.');
+        }
+        $before = $fake->get($object);
+        if ($before['metadata']['uid'] !== $uid || $before['metadata']['resourceVersion'] !== $resourceVersion) {
+            throw new KubernetesException(ErrorCode::Conflict, 'The object changed since it was shown.');
+        }
+        if (! $dry) {
+            $this->sent[] = ['replace', $cluster->uuid, $object, $manifest];
+        }
+        $new = $manifest->array();
+        foreach (['uid', 'resourceVersion', 'generation', 'creationTimestamp', 'ownerReferences', 'finalizers', 'namespace'] as $field) {
+            unset($new['metadata'][$field]);
+            isset($before['metadata'][$field]) && $new['metadata'][$field] = $before['metadata'][$field];
+        }
+        if (($new['metadata']['annotations'] ?? []) === []) {
+            unset($new['metadata']['annotations']);
+        }
+        unset($new['status']);
+        isset($before['status']) && $new['status'] = $before['status'];
+        if ($object->kind === 'Secret') {
+            foreach ($new['data'] ?? [] as $key => $value) {
+                $new['data'][$key] = $value === '(hidden)' ? $before['data'][$key] ?? throw new KubernetesException(ErrorCode::Invalid, "The value of $key is not known. Write it.") : $value;
+            }
+        }
+        $outcome = $before == $new ? Outcome::Unchanged : Outcome::Changed;
+        $after = $dry || $outcome === Outcome::Unchanged ? $new : $fake->store($fake->key($object), $new);
+        if ($object->kind === 'Secret') {
+            foreach ($after['data'] ?? [] as $key => $value) {
+                $after['data'][$key] = ($before['data'][$key] ?? null) === $value ? '(hidden)' : '(hidden, new)';
+            }
+        }
+
+        return new Edited($outcome, $this->asManifest($this->forEditor($before)), $this->asManifest($after));
+    }
+
+    private function forEditor(array $object): array
+    {
+        unset($object['metadata']['managedFields'], $object['metadata']['annotations']['kubectl.kubernetes.io/last-applied-configuration']);
+        if ($object['kind'] === 'Secret' && isset($object['data'])) {
+            $object['data'] = array_map(fn (): string => '(hidden)', $object['data']);
+        }
+
+        return $object;
+    }
+
+    private function asManifest(array $object): Manifest
+    {
+        return Manifest::fromJson(json_encode($object));
     }
 
     public function dryRun(KubernetesCluster $cluster, array $manifests, bool $force = false): array

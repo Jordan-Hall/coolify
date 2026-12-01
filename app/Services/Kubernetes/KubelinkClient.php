@@ -9,9 +9,11 @@ use App\Services\Kubernetes\Data\CommandResult;
 use App\Services\Kubernetes\Data\Container;
 use App\Services\Kubernetes\Data\Credential;
 use App\Services\Kubernetes\Data\Discovery;
+use App\Services\Kubernetes\Data\Edited;
 use App\Services\Kubernetes\Data\Health;
 use App\Services\Kubernetes\Data\LogLine;
 use App\Services\Kubernetes\Data\LogPage;
+use App\Services\Kubernetes\Data\Manifest;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\Data\Receipt;
 use App\Services\Kubernetes\Data\Snapshot;
@@ -89,6 +91,20 @@ class KubelinkClient implements KubernetesGateway
     public function read(KubernetesCluster $cluster, ObjectRef $object, bool $contents = false): array
     {
         return $this->cluster($cluster, 'POST', '/read', ['target' => $object->toArray(), 'contents' => $contents]);
+    }
+
+    public function manifest(KubernetesCluster $cluster, ObjectRef $object, bool $contents = false): Manifest
+    {
+        $ask = ['target' => $object->toArray()] + ($contents ? ['contents' => true] : ['editable' => true]);
+
+        return Manifest::fromJson($this->connected($cluster, 'POST', '/read', $ask, self::TIMEOUT)->body());
+    }
+
+    public function replace(KubernetesCluster $cluster, ObjectRef $object, string $uid, string $resourceVersion, Manifest $manifest, bool $dry = false): Edited
+    {
+        return Edited::fromJson($this->connected($cluster, 'POST', $dry ? '/replace/dry-run' : '/replace', [
+            'target' => $object->toArray(), 'uid' => $uid, 'resource_version' => $resourceVersion, 'manifest' => $manifest->object,
+        ], self::TIMEOUT)->body());
     }
 
     public function dryRun(KubernetesCluster $cluster, array $manifests, bool $force = false): array

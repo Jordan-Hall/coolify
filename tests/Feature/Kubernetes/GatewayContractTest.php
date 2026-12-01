@@ -452,3 +452,45 @@ it('has the usage only when the cluster measures it', function (string $kind) {
     expect($usage->nodes === null || is_array($usage->nodes))->toBeTrue()
         ->and(($usage->nodes === null) === ($usage->pods === null))->toBeTrue();
 })->with('worlds');
+
+it('replaces an object that nobody else changed, and keeps what only the cluster may write', function (string $kind) {
+    $world = world($kind);
+    $world->outside(configMap($world, ['a' => '1', 'b' => '2']));
+    $ref = new ObjectRef('v1', 'ConfigMap', 'settings', $world->namespace);
+    $seen = $world->gateway->manifest($world->cluster, $ref);
+    $new = $seen->with(['data'], (object) ['a' => '3']);
+
+    $dry = $world->gateway->replace($world->cluster, $ref, $seen->uid(), $seen->version(), $new, true);
+    expect([$dry->outcome, (array) $dry->before->get(['data']), (array) $dry->after->get(['data'])])->toBe([Outcome::Changed, ['a' => '1', 'b' => '2'], ['a' => '3']])
+        ->and($world->gateway->read($world->cluster, $ref, true)['data'])->toBe(['a' => '1', 'b' => '2']);
+
+    $done = $world->gateway->replace($world->cluster, $ref, $seen->uid(), $seen->version(), $new);
+    expect($done->outcome)->toBe(Outcome::Changed)
+        ->and($done->after->uid())->toBe($seen->uid())
+        ->and($done->after->version())->not->toBe($seen->version())
+        ->and($world->gateway->read($world->cluster, $ref, true)['data'])->toBe(['a' => '3']);
+
+    // What the person saw is old now.
+    $stale = refusal(fn () => $world->gateway->replace($world->cluster, $ref, $seen->uid(), $seen->version(), $seen));
+    $other = refusal(fn () => $world->gateway->replace($world->cluster, $ref, 'another', $done->after->version(), $seen));
+    expect([$stale?->reason, $other?->reason])->toBe([ErrorCode::Conflict, ErrorCode::Conflict]);
+    foreach ([['kind', 'Secret'], ['metadata.name', 'x'], ['metadata.namespace', 'default']] as [$path, $value]) {
+        $moved = refusal(fn () => $world->gateway->replace($world->cluster, $ref, $seen->uid(), $done->after->version(), $seen->with(explode('.', $path), $value)));
+        expect($moved?->reason)->toBe(ErrorCode::Invalid);
+    }
+})->with('worlds');
+
+it('replaces a Secret whose values the person does not see', function (string $kind) {
+    $world = world($kind);
+    $world->outside(manifest('v1', 'Secret', 'login', ['data' => ['user' => base64_encode('me'), 'password' => base64_encode('old-pass')]], $world->namespace));
+    $ref = new ObjectRef('v1', 'Secret', 'login', $world->namespace);
+    $seen = $world->gateway->manifest($world->cluster, $ref);
+    expect((array) $seen->get(['data']))->toEqual(['user' => '(hidden)', 'password' => '(hidden)'])
+        ->and((array) $world->gateway->manifest($world->cluster, $ref, true)->get(['data']))->toEqual(['user' => base64_encode('me'), 'password' => base64_encode('old-pass')]);
+
+    $done = $world->gateway->replace($world->cluster, $ref, $seen->uid(), $seen->version(), $seen->with(['data', 'password'], base64_encode('new-pass')));
+    expect((array) $done->after->get(['data']))->toEqual(['user' => '(hidden)', 'password' => '(hidden, new)'])
+        ->and($world->gateway->read($world->cluster, $ref, true)['data'])->toEqual(['user' => base64_encode('me'), 'password' => base64_encode('new-pass')]);
+    $unknown = refusal(fn () => $world->gateway->replace($world->cluster, $ref, $seen->uid(), $done->after->version(), $seen->with(['data', 'more'], '(hidden)')));
+    expect($unknown?->reason)->toBe(ErrorCode::Invalid);
+})->with('worlds');
