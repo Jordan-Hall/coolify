@@ -24,9 +24,9 @@ use crate::session::{Session, random};
 use crate::store::Resource;
 use crate::watch::{encode, lines};
 
-const MAX_LOG: usize = 1024 * 1024;
+const MAX_LOG: usize = 5 * 1024 * 1024;
 const MAX_LINE: usize = 512 * 1024;
-const MAX_TAIL: u32 = 10_000;
+const MAX_TAIL: u32 = 50_000;
 /// A container that writes more than this during one read does not keep kubelink busy.
 const MAX_READ: usize = 64 * 1024 * 1024;
 const BUFFER: usize = 64 * 1024;
@@ -739,8 +739,8 @@ mod tests {
     async fn asks_for_what_was_wanted_within_the_limits() {
         let path = |change| query(change).path(false).unwrap();
         assert!(path(json!({"tail": 5})).ends_with("container=c&tailLines=5"));
-        assert!(path(json!({"tail": 4_000_000})).ends_with("tailLines=10000"));
-        assert!(path(json!({})).ends_with("tailLines=10000"));
+        assert!(path(json!({"tail": 4_000_000})).ends_with("tailLines=50000"));
+        assert!(path(json!({})).ends_with("tailLines=50000"));
         assert!(path(json!({"previous": true})).ends_with("&previous=true"));
         assert!(
             path(json!({"container": "a&follow=true"})).contains("container=a%26follow%3Dtrue&")
@@ -763,13 +763,13 @@ mod tests {
     #[tokio::test]
     async fn keeps_the_newest_lines_of_a_long_log() {
         let long = |_: &str| {
-            (0..3000)
+            (0..8000)
                 .map(|i| format!("{i} {}\n", "x".repeat(1000)))
                 .collect()
         };
         let page = log(&session(long), query(json!({}))).await.unwrap();
         assert!(page.truncated);
-        assert!(page.lines.last().unwrap().text.starts_with("2999 "));
+        assert!(page.lines.last().unwrap().text.starts_with("7999 "));
         let size: usize = page.lines.iter().map(|l| l.text.len()).sum();
         assert!(size <= MAX_LOG && size > MAX_LOG / 2, "{size}");
     }

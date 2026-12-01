@@ -29,6 +29,9 @@ class FakeCluster
     /** @var array<string, list<string>> */
     public array $lines = [];
 
+    /** @var array<string, list<string>> What "uid/container" wrote before it started again. */
+    public array $previous = [];
+
     /** @var list<string> Plurals that the credential may not read. */
     public array $denied = [];
 

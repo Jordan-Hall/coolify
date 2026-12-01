@@ -247,7 +247,11 @@ class FakeKubernetesGateway implements KubernetesGateway
 
     public function logs(KubernetesCluster $cluster, Container $container, ?int $tail = null, ?string $after = null, bool $previous = false): LogPage
     {
-        $lines = $this->lines($cluster, $container);
+        $lines = $this->lines($cluster, $container, $previous);
+        if ($after !== null) {
+            $lines = array_values(array_filter($lines, fn (LogLine $line): bool => $line->time > $after));
+        }
+        $this->sent[] = ['logs', $cluster->uuid, $container, $tail, $after, $previous];
 
         return new LogPage($tail === null ? $lines : array_slice($lines, -$tail), false);
     }
@@ -285,7 +289,7 @@ class FakeKubernetesGateway implements KubernetesGateway
     }
 
     /** @return list<LogLine> */
-    private function lines(KubernetesCluster $cluster, Container $container): array
+    private function lines(KubernetesCluster $cluster, Container $container, bool $previous = false): array
     {
         $fake = $this->cluster($cluster);
         $pod = $fake->get(new ObjectRef('v1', 'Pod', $container->pod, $container->namespace));
@@ -293,6 +297,10 @@ class FakeKubernetesGateway implements KubernetesGateway
             throw new KubernetesException(ErrorCode::Conflict, 'The pod changed since it was shown.');
         }
         $lines = $fake->lines["{$container->uid}/{$container->container}"] ?? throw new KubernetesException(ErrorCode::Refused, "container {$container->container} is not valid for pod {$container->pod}");
+
+        if ($previous) {
+            $lines = $fake->previous["{$container->uid}/{$container->container}"] ?? throw new KubernetesException(ErrorCode::Refused, "previous terminated container {$container->container} not found");
+        }
 
         return array_map(fn (string $text, int $i): LogLine => new LogLine(sprintf('2026-01-01T00:00:%02d.000000000Z', $i), $text), $lines, array_keys($lines));
     }

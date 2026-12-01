@@ -22,6 +22,9 @@
                 <x-status-badge :status="$stale ? $object->statusLabel().' (last seen)' : $object->statusLabel()" :type="$stale ? 'neutral' : $object->health->badge()" />
             @endif
             <x-status-badge :status="$object->ownership->label()" :type="$object->ownership->badge()" />
+            @if ($canReadLogs)
+                <a class="button ml-auto" href="{{ route('kubernetes-cluster.logs', ['cluster_uuid' => $cluster->uuid, 'object_uid' => $object->uid]) }}" {{ wireNavigate() }}>Logs</a>
+            @endif
         </div>
     </header>
     <div class="application-settings-form flex flex-col gap-6">
