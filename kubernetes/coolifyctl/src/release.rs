@@ -9,7 +9,7 @@ const fn or(value: Option<&'static str>, default: &'static str) -> &'static str 
 }
 
 pub const VERSION: &str = or(option_env!("COOLIFY_VERSION"), "0.0.0");
-pub const IMAGE: &str = or(option_env!("COOLIFY_IMAGE"), "ghcr.io/coollabsio/coolify");
+pub const IMAGE: &str = or(option_env!("COOLIFY_IMAGE"), "docker.io/coollabsio/coolify");
 /// Where a release gets its updates. Empty means upstream.
 pub const CDN: &str = or(option_env!("COOLIFY_CDN"), "");
 pub const CHART_ADDRESS: &str = or(option_env!("COOLIFY_CHART"), "oci://ghcr.io/coollabsio/charts/coolify");

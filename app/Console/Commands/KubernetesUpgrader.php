@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\InstanceSettings;
 use App\Support\Kubernetes\Upgrade;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\PendingRequest;
@@ -69,6 +70,8 @@ class KubernetesUpgrader extends Command
             '__VERSION__' => $version,
             '__ID__' => (string) $upgrade->id,
         ]);
+        // This pod runs for weeks, so it must not use cached settings.
+        $job = $this->useRegistry($job, (string) InstanceSettings::query()->whereKey(0)->value('docker_registry_url'));
         $response = $this->api()->withBody($job, 'application/json')->post($this->path('batch/v1', 'jobs'));
         // 409: the Job exists, because an earlier attempt did not get the answer.
         if ($response->successful() || $response->status() === 409) {
@@ -78,6 +81,14 @@ class KubernetesUpgrader extends Command
         } else {
             $this->error('The Kubernetes API does not answer: '.$this->reason($response));
         }
+    }
+
+    /** Both registries have the official image. Any other image exists only where the chart says. */
+    private function useRegistry(string $job, string $registry): string
+    {
+        return in_array($registry, ['docker.io', 'ghcr.io'], true)
+            ? preg_replace('~"(?:docker\.io|ghcr\.io)/coollabsio/coolify(?=[":])~', "\"{$registry}/coollabsio/coolify", $job)
+            : $job;
     }
 
     private function watch(Upgrade $upgrade): void

@@ -46,7 +46,7 @@ replace() {
 	awk -v line="$1" -v text="$2" '$0 == line { print text; next } { print }' "$work/coolify/values.yaml" >"$work/values"
 	mv "$work/values" "$work/coolify/values.yaml"
 }
-replace '  repository: ghcr.io/coollabsio/coolify' "  repository: $IMAGE"
+replace '  repository: docker.io/coollabsio/coolify' "  repository: $IMAGE"
 replace 'chart: oci://ghcr.io/coollabsio/charts/coolify' "chart: $CHARTS/coolify"
 replace 'env: {}' "env: {COOLIFY_CDN: \"$CDN_URL\", VERSIONS_URL: \"$CDN_URL/versions.json\", RELEASES_URL: \"$CDN_URL/releases.json\"}"
 helm package "$work/coolify" --version "$VERSION" --app-version "$VERSION" --destination "$work" >/dev/null

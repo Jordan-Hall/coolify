@@ -22,7 +22,7 @@ spec:
       containers:
         - name: upgrade
           {{- include "coolify.container" (dict "root" . "role" "upgrade") | nindent 10 }}
-          command: [php, artisan, "kubernetes:helm-upgrade", "__ID__", "__VERSION__"]
+          command: [php, artisan, "kubernetes:helm-upgrade", "__ID__", "__VERSION__", {{ .Values.image.repository | quote }}]
           resources: {{- toYaml .Values.upgrader.resources | nindent 12 }}
       volumes: {{- include "coolify.volumes" $arg | nindent 8 }}
 {{- end }}

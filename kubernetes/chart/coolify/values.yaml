@@ -1,6 +1,6 @@
 # Every value has a default. A plain "helm install" gives one server with everything included.
 image:
-  repository: ghcr.io/coollabsio/coolify
+  repository: docker.io/coollabsio/coolify
   # Empty uses the version of the chart.
   tag: ""
   # Preferred over the tag when set, for example sha256:...

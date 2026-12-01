@@ -469,3 +469,93 @@ BASH);
         ->and(Upgrade::current()->message)->toBe('The upgrade failed: The migration failed: broken The previous version runs again.');
     exec('rm -rf '.escapeshellarg($dir));
 });
+
+/** Starts an upgrade with the image in the Job template, and returns the container that the upgrader asked for. */
+function upgradeContainer(string $repository, string $registry): array
+{
+    $file = config('constants.kubernetes.upgrade_job_file');
+    $job = json_decode(file_get_contents($file), true);
+    $job['spec']['template']['spec']['containers'][0]['image'] = "$repository:__VERSION__";
+    $job['spec']['template']['spec']['containers'][0]['command'][] = $repository;
+    file_put_contents($file, json_encode($job, JSON_UNESCAPED_SLASHES));
+    InstanceSettings::find(0)->forceFill(['docker_registry_url' => $registry])->save();
+    Http::fake(['*' => Http::response([], 201)]);
+    Upgrade::request('5.1.0');
+    test()->artisan('kubernetes:upgrader', ['--once' => true]);
+
+    return Http::recorded()->first()[0]->data()['spec']['template']['spec']['containers'][0];
+}
+
+it('downloads the official image from the registry of the settings, and leaves any other image alone', function (string $repository, string $expected) {
+    $container = upgradeContainer($repository, 'ghcr.io');
+
+    expect($container['image'])->toBe("$expected:5.1.0")->and(end($container['command']))->toBe($expected);
+})->with([
+    ['docker.io/coollabsio/coolify', 'ghcr.io/coollabsio/coolify'],
+    ['ghcr.io/coollabsio/coolify', 'ghcr.io/coollabsio/coolify'],
+    ['docker.io/somebody/coolify', 'docker.io/somebody/coolify'],
+    ['docker.io/coollabsio/coolify-fork', 'docker.io/coollabsio/coolify-fork'],
+    ['mirror.test/docker.io/coollabsio/coolify', 'mirror.test/docker.io/coollabsio/coolify'],
+]);
+
+it('uses no registry that the settings do not offer', function () {
+    expect(upgradeContainer('docker.io/coollabsio/coolify', 'evil.test')['image'])->toBe('docker.io/coollabsio/coolify:5.1.0');
+});
+
+it('installs the release from the repository that the upgrader chose', function () {
+    $ran = fakeHelm();
+    $this->artisan('kubernetes:helm-upgrade', ['id' => startedUpgrade()->id, 'version' => '5.1.0', 'repository' => 'ghcr.io/coollabsio/coolify'])->assertExitCode(0);
+
+    expect(implode(' ', (array) $ran))->toContain('image.tag=5.1.0,image.digest=,image.repository=ghcr.io/coollabsio/coolify');
+});
+
+it('checks for a new version from the settings', function (string $version, string $message) {
+    upgradeAdmin();
+    Http::fake(['*' => Http::response(['stable' => ['coolify' => ['version' => $version]]])]);
+
+    Livewire::test(Updates::class)->call('checkManually')->assertDispatched('success', $message)->assertDispatched('updateAvailable');
+    @unlink(storage_path('app/versions.json'));
+})->with([['5.1.0', 'New version available!'], ['5.0.0', 'No new version available.']]);
+
+it('saves the update settings without a server to write to', function (string $action) {
+    upgradeAdmin();
+
+    Livewire::test(Updates::class)
+        ->set('docker_registry_url', 'ghcr.io')
+        ->set('is_auto_update_enabled', true)
+        ->set('auto_update_frequency', '0 3 * * *')
+        ->set('update_check_frequency', '0 * * * *')
+        ->call($action)
+        ->assertHasNoErrors()
+        ->assertDispatched('success', 'Settings updated!');
+
+    expect(InstanceSettings::find(0)->docker_registry_url)->toBe('ghcr.io')
+        ->and(InstanceSettings::find(0)->auto_update_frequency)->toBe('0 3 * * *');
+})->with(['instantSave', 'submit']);
+
+it('offers the upgrade on the screen as soon as a check finds it', function () {
+    upgradeAdmin();
+    InstanceSettings::find(0)->update(['update_channel' => 'custom', 'update_custom_tag' => '5.1.0']);
+
+    Livewire::test(UpgradeComponent::class, ['fullButton' => true])
+        ->call('checkUpdate')->assertSet('latestVersion', '5.1.0')->assertSet('isUpgradeAvailable', true);
+});
+
+it('starts the upgrade from the button', function () {
+    upgradeAdmin();
+    InstanceSettings::find(0)->update(['update_channel' => 'custom', 'update_custom_tag' => '5.1.0']);
+
+    Livewire::test(UpgradeComponent::class, ['fullButton' => true])->call('upgrade')->assertNotDispatched('error');
+
+    expect(Upgrade::current()->target_version)->toBe('5.1.0')->and(Upgrade::current()->status)->toBe('requested');
+});
+
+it('ends the progress with the result of the upgrade', function (bool $success, string $status) {
+    upgradeAdmin();
+    $upgrade = startedUpgrade();
+    $upgrade->claim();
+    $upgrade->finish($success, 'the result');
+    config(['constants.coolify.version' => '5.1.0']);
+
+    expect((new UpgradeComponent)->getUpgradeStatus()['status'])->toBe($status);
+})->with([[true, 'complete'], [false, 'error']]);

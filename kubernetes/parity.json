@@ -1,5 +1,8 @@
 {
-    "released": [],
+    "released": [
+        "0",
+        "0b"
+    ],
     "answers": {
         "kubernetesworkload-with-the-same-form-and-action": {
             "for": "pods",
@@ -2846,9 +2849,49 @@
         "Screen Upgrade": "on-kubernetes-the-core-updates-through-its-helm",
         "Screen Upgrade::checkUpdate": "on-kubernetes-the-core-updates-through-its-helm",
         "Screen Upgrade::getUpgradeStatus": "on-kubernetes-the-core-updates-through-its-helm",
+        "Screen Upgrade::helmCommand": "on-kubernetes-the-core-updates-through-its-helm",
         "Screen Upgrade::upgrade": "on-kubernetes-the-core-updates-through-its-helm",
         "Screen VerifyEmail": "shared-instance-function-unchanged",
         "Screen VerifyEmail::again": "shared-instance-function-unchanged"
     },
-    "tests": {}
+    "tests": {
+        "Screen Settings/Updates": [
+            "Tests.Feature.KubernetesUpgradeTest::it saves the update settings without a server to write to with data set \"('submit')\"",
+            "Tests.Feature.KubernetesUpgradeTest::it checks for a new version from the settings with data set \"('5.1.0', 'New version available!')\"",
+            "Tests.Feature.KubernetesUpgradeTest::it checks for a new version from the settings with data set \"('5.0.0', 'No new version available.')\""
+        ],
+        "Screen Settings/Updates::checkManually": [
+            "Tests.Feature.KubernetesUpgradeTest::it checks for a new version from the settings with data set \"('5.1.0', 'New version available!')\"",
+            "Tests.Feature.KubernetesUpgradeTest::it checks for a new version from the settings with data set \"('5.0.0', 'No new version available.')\""
+        ],
+        "Screen Settings/Updates::instantSave": [
+            "Tests.Feature.KubernetesUpgradeTest::it saves the update settings without a server to write to with data set \"('instantSave')\""
+        ],
+        "Screen Settings/Updates::submit": [
+            "Tests.Feature.KubernetesUpgradeTest::it saves the update settings without a server to write to with data set \"('submit')\""
+        ],
+        "Screen Upgrade": [
+            "Tests.Feature.KubernetesUpgradeTest::it starts the upgrade from the button",
+            "Tests.Feature.KubernetesUpgradeTest::it refuses an upgrade from the dialog when Helm owns the installation",
+            "Tests.Feature.KubernetesUpgradeTest::it shows the progress in the upgrade dialog",
+            "Tests.Feature.KubernetesUpgradeTest::it ends the progress with the result of the upgrade with data set \"(true, 'complete')\"",
+            "Tests.Feature.KubernetesUpgradeTest::it ends the progress with the result of the upgrade with data set \"(false, 'error')\""
+        ],
+        "Screen Upgrade::checkUpdate": [
+            "Tests.Feature.KubernetesUpgradeTest::it offers the upgrade on the screen as soon as a check finds it"
+        ],
+        "Screen Upgrade::getUpgradeStatus": [
+            "Tests.Feature.KubernetesUpgradeTest::it shows the progress in the upgrade dialog",
+            "Tests.Feature.KubernetesUpgradeTest::it ends the progress with the result of the upgrade with data set \"(true, 'complete')\"",
+            "Tests.Feature.KubernetesUpgradeTest::it ends the progress with the result of the upgrade with data set \"(false, 'error')\""
+        ],
+        "Screen Upgrade::upgrade": [
+            "Tests.Feature.KubernetesUpgradeTest::it starts the upgrade from the button",
+            "Tests.Feature.KubernetesUpgradeTest::it refuses an upgrade from the dialog when Helm owns the installation"
+        ],
+        "Screen Upgrade::helmCommand": [
+            "Tests.Feature.KubernetesUpgradeTest::it shows the Helm command in place of the upgrade button with data set \"('helm', true)\"",
+            "Tests.Feature.KubernetesUpgradeTest::it shows the Helm command in place of the upgrade button with data set \"('coolifyctl', false)\""
+        ]
+    }
 }

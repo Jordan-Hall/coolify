@@ -329,7 +329,7 @@ it('prepares an upgrade Job of which only the version and the number change', fu
     $pod = $job['spec']['template']['spec'];
 
     expect($job['metadata']['name'])->toBe('coolify-upgrade-__ID__')
-        ->and($pod['containers'][0]['command'])->toBe(['php', 'artisan', 'kubernetes:helm-upgrade', '__ID__', '__VERSION__'])
+        ->and($pod['containers'][0]['command'])->toBe(['php', 'artisan', 'kubernetes:helm-upgrade', '__ID__', '__VERSION__', 'registry.test:5443/coolify'])
         ->and($pod['serviceAccountName'])->toBe('coolify-upgrade')
         ->and($pod['securityContext']['runAsNonRoot'])->toBeTrue()
         ->and($job['spec']['backoffLimit'])->toBe(0);

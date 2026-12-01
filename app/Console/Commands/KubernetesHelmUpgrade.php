@@ -22,7 +22,7 @@ use Throwable;
  */
 class KubernetesHelmUpgrade extends Command
 {
-    protected $signature = 'kubernetes:helm-upgrade {id : The requested upgrade} {version : The version that the upgrader checked}';
+    protected $signature = 'kubernetes:helm-upgrade {id : The requested upgrade} {version : The version that the upgrader checked} {repository? : The image of Coolify without its tag}';
 
     protected $description = 'Upgrade Coolify on Kubernetes with the chart of this version';
 
@@ -58,10 +58,11 @@ class KubernetesHelmUpgrade extends Command
     {
         $deployed = $this->prepareRelease();
         rescue(fn () => Cache::forget(KubernetesMigrate::ERROR), report: false);
+        $repository = $this->argument('repository') ? ',image.repository='.$this->argument('repository') : '';
         $migrations = DB::table('migrations')->count();
         $result = $this->helm($upgrade, [
             'upgrade', $this->release(), config('constants.kubernetes.chart_path'), ...$this->namespace(), '--reset-then-reuse-values',
-            '--set-string', "image.tag={$version},image.digest=", '--wait', '--wait-for-jobs', '--timeout', '30m', '--server-side=true', '--force-conflicts',
+            '--set-string', "image.tag={$version},image.digest={$repository}", '--wait', '--wait-for-jobs', '--timeout', '30m', '--server-side=true', '--force-conflicts',
         ]);
         if ($result->successful()) {
             return null;
