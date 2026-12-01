@@ -6,6 +6,7 @@ use App\Events\ApplicationConfigurationChanged;
 use App\Models\Application;
 use App\Models\Environment;
 use App\Models\EnvironmentVariable as ModelsEnvironmentVariable;
+use App\Models\KubernetesWorkload;
 use App\Models\NodeWorkload;
 use App\Models\Project;
 use App\Models\Server;
@@ -273,8 +274,8 @@ class Show extends Component
                 $this->env->is_runtime = $this->is_runtime;
                 $this->env->is_buildtime = $this->is_buildtime;
                 $this->env->is_shared = $this->is_shared;
-                // Only cluster applications can deliver a variable as a file.
-                if ($this->env->resourceable_type === NodeWorkload::class) {
+                // Only cluster and Kubernetes applications can deliver a variable as a file.
+                if (in_array($this->env->resourceable_type, [NodeWorkload::class, KubernetesWorkload::class], true)) {
                     $this->env->is_file_secret = $this->is_file_secret;
                     $this->env->secret_file_uid = filled($this->secret_file_uid) ? (int) $this->secret_file_uid : null;
                     $this->env->secret_file_gid = filled($this->secret_file_gid) ? (int) $this->secret_file_gid : null;

@@ -90,6 +90,30 @@
                     </div>
                 </x-application.settings-section>
             </form>
+            <form wire:submit="saveSettings">
+                <x-application.settings-section id="kubernetes-cluster-applications" title="Applications"
+                    helper="How the applications in this cluster serve domains and keep data. Each one takes a change at its next deployment.">
+                    <x-slot:actions><x-forms.button type="submit">Save</x-forms.button></x-slot:actions>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        @foreach ([
+                            'ingress_class' => ['Ingress class', 'What serves the domains, for example traefik. Empty means no domains.'],
+                            'ingress_namespace' => ['Namespace of the ingress', 'Only pods of this namespace reach the ports of applications from outside. Empty means kube-system.'],
+                            'cluster_issuer' => ['Certificate issuer', 'A ClusterIssuer of cert-manager. Empty means that the ingress has its own certificates.'],
+                            'storage_class' => ['Storage class', 'Empty means the default of the cluster.'],
+                            'shared_storage_class' => ['Shared storage class', 'For storage that pods on several servers write at the same time.'],
+                        ] as $field => [$label, $helper])
+                            <div>
+                                <x-forms.input id="settings.{{ $field }}" :label="$label" :helper="$helper" list="cluster-{{ $field }}" />
+                                <datalist id="cluster-{{ $field }}">
+                                    @foreach ($choices[$field] as $choice)
+                                        <option value="{{ $choice }}"></option>
+                                    @endforeach
+                                </datalist>
+                            </div>
+                        @endforeach
+                    </div>
+                </x-application.settings-section>
+            </form>
             <form wire:submit="changeCredential">
                 <x-application.settings-section title="Access" collapsible
                     helper="Another address or login for this cluster. The current one stays until the new one works.">

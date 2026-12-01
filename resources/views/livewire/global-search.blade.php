@@ -19,7 +19,7 @@
     developerCommandsEnabled: @js(app()->environment('local')),
     vulnerabilitiesUrl: @js(route('vulnerabilities')),
     // The settings pages of cluster entries, by entry type (App\Support\ClusterSearchItems).
-    clusterPages: @js(nodesEnabled() ? \App\Support\ClusterSearchItems::pageRegistry() : []),
+    clusterPages: @js([...(nodesEnabled() ? \App\Support\ClusterSearchItems::pageRegistry() : []), ...(kubernetesEnabled() ? \App\Support\KubernetesSearchItems::pageRegistry() : [])]),
 
     get showServerTimingCommand() {
         if (!this.developerCommandsEnabled) return false;

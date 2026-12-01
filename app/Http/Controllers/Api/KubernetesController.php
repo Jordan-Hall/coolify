@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Actions\Kubernetes\ActOnObject;
 use App\Actions\Kubernetes\ReadObjectLogs;
+use App\Actions\Kubernetes\SaveClusterSettings;
 use App\Http\Controllers\Api\Concerns\HandlesKubernetesObjects;
 use App\Http\Controllers\Controller;
 use App\Models\KubernetesCluster;
@@ -13,6 +14,7 @@ use App\Services\Kubernetes\KubernetesException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use OpenApi\Attributes as OA;
 
 /** The team of the token sees and does here what it sees and does on the pages. */
@@ -61,6 +63,86 @@ class KubernetesController extends Controller
                 'is_owned_by_team' => $cluster->team_id === $teamId,
                 'namespaces' => $this->access->namespaces($teamId, $cluster),
             ])->values());
+    }
+
+    #[OA\Get(
+        summary: 'Get cluster settings',
+        description: 'How the applications in a cluster serve domains and keep data. Only for the team that the cluster belongs to.',
+        path: '/kubernetes/{cluster_uuid}/settings',
+        operationId: 'get-kubernetes-cluster-settings',
+        security: [['bearerAuth' => []]],
+        tags: ['Kubernetes'],
+        parameters: [new OA\Parameter(name: 'cluster_uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
+        responses: [
+            new OA\Response(response: 200, description: 'The settings.', content: new OA\JsonContent(type: 'object', properties: [
+                new OA\Property(property: 'ingress_class', type: 'string', nullable: true),
+                new OA\Property(property: 'ingress_namespace', type: 'string', nullable: true),
+                new OA\Property(property: 'cluster_issuer', type: 'string', nullable: true),
+                new OA\Property(property: 'storage_class', type: 'string', nullable: true),
+                new OA\Property(property: 'shared_storage_class', type: 'string', nullable: true),
+            ])),
+            new OA\Response(response: 401, ref: '#/components/responses/401'),
+            new OA\Response(response: 403, description: 'Only an admin may do this.'),
+            new OA\Response(response: 404, ref: '#/components/responses/404'),
+            new OA\Response(response: 422, ref: '#/components/responses/422'),
+        ]
+    )]
+    public function settings(Request $request, string $cluster_uuid): JsonResponse
+    {
+        return response()->json($this->ownCluster($request, $cluster_uuid)->only(SaveClusterSettings::FIELDS));
+    }
+
+    #[OA\Patch(
+        summary: 'Update cluster settings',
+        description: 'How the applications in a cluster serve domains and keep data. Only for the team that the cluster belongs to.',
+        path: '/kubernetes/{cluster_uuid}/settings',
+        operationId: 'update-kubernetes-cluster-settings',
+        security: [['bearerAuth' => []]],
+        tags: ['Kubernetes'],
+        parameters: [new OA\Parameter(name: 'cluster_uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(type: 'object', properties: [
+            new OA\Property(property: 'ingress_class', type: 'string', nullable: true),
+            new OA\Property(property: 'ingress_namespace', type: 'string', nullable: true),
+            new OA\Property(property: 'cluster_issuer', type: 'string', nullable: true),
+            new OA\Property(property: 'storage_class', type: 'string', nullable: true),
+            new OA\Property(property: 'shared_storage_class', type: 'string', nullable: true),
+        ])),
+        responses: [
+            new OA\Response(response: 200, description: 'The settings.', content: new OA\JsonContent(type: 'object', properties: [
+                new OA\Property(property: 'ingress_class', type: 'string', nullable: true),
+                new OA\Property(property: 'ingress_namespace', type: 'string', nullable: true),
+                new OA\Property(property: 'cluster_issuer', type: 'string', nullable: true),
+                new OA\Property(property: 'storage_class', type: 'string', nullable: true),
+                new OA\Property(property: 'shared_storage_class', type: 'string', nullable: true),
+            ])),
+            new OA\Response(response: 401, ref: '#/components/responses/401'),
+            new OA\Response(response: 403, description: 'Only an admin may do this.'),
+            new OA\Response(response: 404, ref: '#/components/responses/404'),
+            new OA\Response(response: 422, ref: '#/components/responses/422'),
+        ]
+    )]
+    public function updateSettings(Request $request, string $cluster_uuid): JsonResponse
+    {
+        $cluster = $this->ownCluster($request, $cluster_uuid);
+        abort_unless($request->user()->can('update', $cluster), 403, 'Only an admin may do this.');
+        $data = $request->json()->all();
+        $unknown = array_diff(array_map(strval(...), array_keys($data)), SaveClusterSettings::FIELDS);
+        try {
+            $unknown === [] || throw ValidationException::withMessages(array_fill_keys($unknown, 'This field is not allowed.'));
+            SaveClusterSettings::run($cluster, $data);
+        } catch (ValidationException $exception) {
+            return response()->json(['message' => 'Validation failed.', 'errors' => $exception->errors()], 422);
+        }
+
+        return response()->json($cluster->only(SaveClusterSettings::FIELDS));
+    }
+
+    private function ownCluster(Request $request, string $uuid): KubernetesCluster
+    {
+        $cluster = $this->cluster($request, $uuid);
+        abort_unless($cluster->team_id === $this->team(), 404, 'Cluster not found.');
+
+        return $cluster;
     }
 
     #[OA\Get(

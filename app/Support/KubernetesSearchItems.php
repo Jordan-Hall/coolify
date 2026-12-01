@@ -2,10 +2,12 @@
 
 namespace App\Support;
 
+use App\Livewire\Project\KubernetesApplication\Show;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesObject;
 use App\Models\KubernetesWorkload;
 use App\Services\Kubernetes\Access\KubernetesAccess;
+use Illuminate\Support\Str;
 
 /** The Ctrl+K search entries of the Kubernetes clusters. They change often, so they are not cached. */
 final class KubernetesSearchItems
@@ -43,7 +45,31 @@ final class KubernetesSearchItems
             ->map(fn (KubernetesWorkload $workload): array => self::item(
                 $workload->name, "Kubernetes application in {$workload->environment->project->name} / {$workload->environment->name}",
                 $workload->link(), implode(' ', [$workload->uuid, $workload->description, $workload->image, $workload->namespace, $workload->cluster->name, ...$workload->urls()]),
-            ) + ['uuid' => $workload->uuid])->values()->all();
+            ) + ['uuid' => $workload->uuid, 'pages' => self::pages($workload)])->values()->all();
+    }
+
+    /** @return array<string, array<string, array{label: string, keywords: string, path: string}>> The pages of an application for the palette, such as "nginx > Domains". */
+    public static function pageRegistry(): array
+    {
+        $parameters = ['project_uuid' => 'p', 'environment_uuid' => 'e', 'workload_uuid' => 'w'];
+        $parent = route('project.kubernetes-application.show', $parameters, false);
+
+        return ['kubernetes' => collect(Show::SECTIONS)->except('general')->map(fn (string $label, string $section): array => [
+            'label' => $label, 'keywords' => str_replace('-', ' ', $section),
+            'path' => Str::after(route("project.kubernetes-application.$section", $parameters, false), $parent),
+        ])->all()];
+    }
+
+    /** @return list<string> */
+    private static function pages(KubernetesWorkload $workload): array
+    {
+        $user = auth()->user();
+
+        return array_values(array_filter(array_diff(array_keys(Show::SECTIONS), ['general']), fn (string $section): bool => Show::sectionOf($workload, $section) && match ($section) {
+            'danger' => $user?->can('delete', $workload) ?? false,
+            'terminal' => $user?->can('canAccessTerminal') ?? false,
+            default => true,
+        }));
     }
 
     private static function item(string $name, string $description, string $link, string $keywords): array

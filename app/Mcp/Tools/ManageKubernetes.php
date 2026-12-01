@@ -34,6 +34,8 @@ class ManageKubernetes extends RestActionTool
     protected function actions(): array
     {
         return [
+            'settings' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/settings', 'ability' => 'read', 'description' => 'how the applications in the cluster serve domains and keep data'],
+            'update_settings' => ['method' => 'PATCH', 'path' => 'kubernetes/{cluster_uuid}/settings', 'ability' => 'write', 'description' => 'data: ingress_class, ingress_namespace, cluster_issuer, storage_class, shared_storage_class. Null takes one away. Each application takes a change at its next deployment'],
             'restart' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/actions/restart', 'ability' => 'deploy', 'description' => 'make the pods again, one after the other'],
             'scale' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/actions/scale', 'ability' => 'write', 'description' => 'data: replicas. 0 stops the workload and needs confirm=true'],
             'pause' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/actions/pause', 'ability' => 'deploy', 'description' => 'stop a rollout, or a schedule or job'],

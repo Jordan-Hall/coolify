@@ -1,6 +1,6 @@
 <div class="flex flex-col gap-6">
     @if ($ingress === null)
-        <x-callout type="warning" title="The cluster does not serve domains yet">Choose the ingress of the cluster first.</x-callout>
+        <x-callout type="warning" title="The cluster does not serve domains yet">Choose the ingress on the page of the cluster first.</x-callout>
     @endif
     <form wire:submit="save">
         @can('update', $workload)

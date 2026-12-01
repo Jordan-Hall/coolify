@@ -81,7 +81,12 @@ class Show extends Component
 
     public function hasSection(string $section): bool
     {
-        return ! ($this->workload->isAdopted() && in_array($section, self::NOT_ADOPTED, true));
+        return self::sectionOf($this->workload, $section);
+    }
+
+    public static function sectionOf(KubernetesWorkload $workload, string $section): bool
+    {
+        return ! ($workload->isAdopted() && in_array($section, self::NOT_ADOPTED, true));
     }
 
     public function refresh(): void

@@ -699,6 +699,8 @@ Route::group([
     Route::patch('/applications/{uuid}/envs', [KubernetesEnvironmentController::class, 'update'])->middleware(['api.ability:write']);
     Route::patch('/applications/{uuid}/envs/bulk', [KubernetesEnvironmentController::class, 'bulk'])->middleware(['api.ability:write']);
     Route::delete('/applications/{uuid}/envs/{env_uuid}', [KubernetesEnvironmentController::class, 'destroy'])->middleware(['api.ability:write']);
+    Route::get('/{cluster_uuid}/settings', [KubernetesController::class, 'settings'])->middleware(['api.ability:read']);
+    Route::patch('/{cluster_uuid}/settings', [KubernetesController::class, 'updateSettings'])->middleware(['api.ability:write']);
     Route::get('/{cluster_uuid}/objects', [KubernetesController::class, 'objects'])->middleware(['api.ability:read']);
     Route::get('/{cluster_uuid}/objects/{object_uid}', [KubernetesController::class, 'object'])->middleware(['api.ability:read']);
     Route::get('/{cluster_uuid}/objects/{object_uid}/logs', [KubernetesController::class, 'logs'])->middleware(['api.ability:read:sensitive']);

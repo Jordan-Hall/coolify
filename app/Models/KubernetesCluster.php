@@ -62,6 +62,11 @@ class KubernetesCluster extends BaseModel
         return $this->belongsTo(Team::class);
     }
 
+    public function workloads(): HasMany
+    {
+        return $this->hasMany(KubernetesWorkload::class);
+    }
+
     /** Everything in the cluster that Coolify knows of. */
     public function objects(): HasMany
     {
