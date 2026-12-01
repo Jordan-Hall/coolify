@@ -64,11 +64,11 @@ class KubernetesUpgrader extends Command
             return;
         }
 
-        $job = str_replace(
-            ['__VERSION__', '__ID__'],
-            [$version, (string) $upgrade->id],
-            File::get(config('constants.kubernetes.upgrade_job_file')),
-        );
+        // strtr never replaces in a replacement, so a version such as 5.1__ID__ stays what was checked.
+        $job = strtr(File::get(config('constants.kubernetes.upgrade_job_file')), [
+            '__VERSION__' => $version,
+            '__ID__' => (string) $upgrade->id,
+        ]);
         $response = $this->api()->withBody($job, 'application/json')->post($this->path('batch/v1', 'jobs'));
         // 409: the Job exists, because an earlier attempt did not get the answer.
         if ($response->successful() || $response->status() === 409) {

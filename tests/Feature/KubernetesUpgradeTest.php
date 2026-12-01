@@ -291,6 +291,16 @@ it('runs only the version that the upgrader checked', function (string $row, str
     'more values' => ['5.1.0,image.repository=evil.test/x', '5.1.0,image.repository=evil.test/x'],
 ]);
 
+it('starts exactly the version that it checked', function () {
+    Http::fake(['*' => Http::response([], 201)]);
+    Upgrade::request('5.1.0');
+    Upgrade::query()->update(['target_version' => '5.1__ID__']);
+
+    $this->artisan('kubernetes:upgrader', ['--once' => true]);
+
+    Http::assertSent(fn ($request) => $request->method() === 'POST' && str_contains($request->body(), '"5.1__ID__"'));
+});
+
 it('refuses a downgrade with the letter v too', function () {
     Upgrade::request('5.1.0');
     Upgrade::query()->update(['target_version' => 'v4.9.0']);
