@@ -380,9 +380,6 @@ trait StartsClusterWebhookBuilds
     /** @return Collection<int, KubernetesWorkload> */
     private function kubernetesWebhookWorkloads(string $fullName, ?string $branch, ?int $githubAppId): Collection
     {
-        if (! kubernetesEnabled()) {
-            return collect();
-        }
         $query = KubernetesWorkload::query()
             ->withoutGlobalScope(VisibleThroughAccessGrants::class)
             ->whereNull('preview_of_id')
@@ -395,9 +392,11 @@ trait StartsClusterWebhookBuilds
             $query->where('github_app_id', $githubAppId);
         }
 
-        return $this->manualWebhookApplications($query, $fullName)
+        $workloads = $this->manualWebhookApplications($query, $fullName)
             ->filter(fn (KubernetesWorkload $workload): bool => $workload->buildsFromGit())
             ->values();
+
+        return $workloads->isEmpty() || kubernetesEnabled() ? $workloads : collect();
     }
 
     /**

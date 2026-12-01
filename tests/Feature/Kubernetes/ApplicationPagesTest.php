@@ -71,11 +71,13 @@ beforeEach(function () {
 });
 
 it('renders every section before and after a deployment', function () {
-    foreach ($this->sections as $section) {
+    $available = array_values(array_filter($this->sections, fn (string $section): bool => $section === 'show' || Show::sectionOf($this->workload, $section)));
+    foreach ($available as $section) {
         expect([$section, $this->get(($this->to)($section))->status()])->toBe([$section, 200]);
     }
+    expect($this->get(($this->to)('previews'))->status())->toBe(404);
     ($this->run)();
-    foreach ($this->sections as $section) {
+    foreach ($available as $section) {
         $this->get(($this->to)($section))->assertOk()->assertSee('shopfront');
     }
 });
@@ -190,6 +192,8 @@ it('saves every card', function () {
     $cards = [
         'details' => [['name' => 'other', 'description' => 'hi'], ['name' => 'other', 'description' => 'hi']],
         'image' => [['image' => 'ghcr.io/o/a:2', 'registry_credential_uuid' => $credential->uuid], ['image' => 'ghcr.io/o/a:2', 'registry_credential_id' => $credential->id]],
+        'source' => [['git_repository' => 'https://github.com/acme/app', 'git_branch' => 'main', 'is_git_submodules_enabled' => false], ['git_repository' => 'https://github.com/acme/app', 'git_branch' => 'main', 'is_git_submodules_enabled' => false]],
+        'build' => [['build_pack' => 'dockerfile', 'base_directory' => '/app', 'disable_build_cache' => true], ['build_pack' => 'dockerfile', 'base_directory' => '/app', 'disable_build_cache' => true]],
         'container' => [['command' => "sh\n-c", 'arguments' => 'echo hi'], ['command' => ['sh', '-c'], 'arguments' => ['echo hi']]],
         'commands' => [['pre_deployment_command' => 'migrate', 'post_deployment_command' => 'warm', 'deployment_command_timeout' => '90'], ['pre_deployment_command' => 'migrate', 'post_deployment_command' => 'warm', 'deployment_command_timeout' => 90]],
         'ports' => [['ports' => "80\n8080", 'published_ports' => '30080=80'], ['ports' => [80, 8080], 'published_ports' => ['30080' => 80]]],

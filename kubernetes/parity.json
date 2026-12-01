@@ -6,7 +6,8 @@
         "2",
         "3",
         "3b",
-        "4"
+        "4",
+        "5"
     ],
     "answers": {
         "kubernetesworkload-with-the-same-form-and-action": {
@@ -380,6 +381,7 @@
         "API DELETE api/v1/kubernetes/applications/{uuid}": "kubernetesworkload-with-the-same-form-and-action",
         "API DELETE api/v1/kubernetes/applications/{uuid}/envs/{env_uuid}": "configmap-and-secret-same-scopes-locks-and-redac",
         "API DELETE api/v1/kubernetes/applications/{uuid}/files/{file_uuid}": "pvc-file-and-directory-mounts-browse-resize-clon",
+        "API DELETE api/v1/kubernetes/applications/{uuid}/previews/{pull_request_id}": "preview-namespace-with-quota-domain-and-expiry",
         "API DELETE api/v1/kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}": "kubernetesworkload-with-the-same-form-and-action",
         "API DELETE api/v1/kubernetes/applications/{uuid}/tags/{tag_uuid}": "same-tags-deploy-by-tag",
         "API DELETE api/v1/kubernetes/applications/{uuid}/volumes/{volume_uuid}": "pvc-file-and-directory-mounts-browse-resize-clon",
@@ -515,6 +517,9 @@
         "API GET api/v1/kubernetes/applications/{uuid}/envs": "configmap-and-secret-same-scopes-locks-and-redac",
         "API GET api/v1/kubernetes/applications/{uuid}/files": "pvc-file-and-directory-mounts-browse-resize-clon",
         "API GET api/v1/kubernetes/applications/{uuid}/logs": "resource-logs-on-kubernetes",
+        "API GET api/v1/kubernetes/applications/{uuid}/previews": "preview-namespace-with-quota-domain-and-expiry",
+        "API GET api/v1/kubernetes/applications/{uuid}/previews/{pull_request_id}": "preview-namespace-with-quota-domain-and-expiry",
+        "API GET api/v1/kubernetes/applications/{uuid}/previews/{pull_request_id}/logs": "preview-namespace-with-quota-domain-and-expiry",
         "API GET api/v1/kubernetes/applications/{uuid}/revisions": "immutable-revisions-and-exact-image-digests",
         "API GET api/v1/kubernetes/applications/{uuid}/scheduled-tasks": "kubernetesworkload-with-the-same-form-and-action",
         "API GET api/v1/kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}/executions": "kubernetesworkload-with-the-same-form-and-action",
@@ -660,6 +665,7 @@
         "API PATCH api/v1/kubernetes/applications/{uuid}/envs": "configmap-and-secret-same-scopes-locks-and-redac",
         "API PATCH api/v1/kubernetes/applications/{uuid}/envs/bulk": "configmap-and-secret-same-scopes-locks-and-redac",
         "API PATCH api/v1/kubernetes/applications/{uuid}/files/{file_uuid}": "pvc-file-and-directory-mounts-browse-resize-clon",
+        "API PATCH api/v1/kubernetes/applications/{uuid}/previews/{pull_request_id}": "preview-namespace-with-quota-domain-and-expiry",
         "API PATCH api/v1/kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}": "kubernetesworkload-with-the-same-form-and-action",
         "API PATCH api/v1/kubernetes/applications/{uuid}/volumes/{volume_uuid}": "pvc-file-and-directory-mounts-browse-resize-clon",
         "API PATCH api/v1/kubernetes/{cluster_uuid}/settings": "kubernetesworkload-with-the-same-form-and-action",
@@ -813,6 +819,7 @@
         "API POST api/v1/kubernetes/applications/{uuid}/files": "pvc-file-and-directory-mounts-browse-resize-clon",
         "API POST api/v1/kubernetes/applications/{uuid}/maintenance": "maintenance-route-in-front-of-the-service",
         "API POST api/v1/kubernetes/applications/{uuid}/move": "kubernetesworkload-with-the-same-form-and-action",
+        "API POST api/v1/kubernetes/applications/{uuid}/previews": "preview-namespace-with-quota-domain-and-expiry",
         "API POST api/v1/kubernetes/applications/{uuid}/release": "kubernetesworkload-with-the-same-form-and-action",
         "API POST api/v1/kubernetes/applications/{uuid}/resize": "requests-limits-and-live-resize",
         "API POST api/v1/kubernetes/applications/{uuid}/restart": "kubernetesworkload-with-the-same-form-and-action",
@@ -1329,6 +1336,7 @@
         "Screen KubernetesCluster/Show::discover": "attach-a-cluster-that-runs",
         "Screen KubernetesCluster/Show::refreshStatus": "attach-a-cluster-that-runs",
         "Screen KubernetesCluster/Show::save": "attach-a-cluster-that-runs",
+        "Screen KubernetesCluster/Show::saveBuildSettings": "buildkit-job-with-the-same-build-options-and-sec",
         "Screen KubernetesCluster/Show::saveSettings": "kubernetesworkload-with-the-same-form-and-action",
         "Screen KubernetesCluster/Show::sync": "pods-owners-and-stacks-become-first-class-resour",
         "Screen LayoutPopups": "shared-instance-function-unchanged",
@@ -2034,7 +2042,22 @@
         "Screen Project/KubernetesApplication/Operations::cloneTo": "kubernetesworkload-with-the-same-form-and-action",
         "Screen Project/KubernetesApplication/Operations::moveTo": "kubernetesworkload-with-the-same-form-and-action",
         "Screen Project/KubernetesApplication/Operations::workloadChanged": "kubernetesworkload-with-the-same-form-and-action",
+        "Screen Project/KubernetesApplication/Previews": "preview-namespace-with-quota-domain-and-expiry",
+        "Screen Project/KubernetesApplication/Previews::delete": "preview-namespace-with-quota-domain-and-expiry",
+        "Screen Project/KubernetesApplication/Previews::deployLoadedPullRequest": "preview-namespace-with-quota-domain-and-expiry",
+        "Screen Project/KubernetesApplication/Previews::deployPullRequest": "preview-namespace-with-quota-domain-and-expiry",
+        "Screen Project/KubernetesApplication/Previews::loadPullRequests": "preview-namespace-with-quota-domain-and-expiry",
+        "Screen Project/KubernetesApplication/Previews::redeploy": "preview-namespace-with-quota-domain-and-expiry",
+        "Screen Project/KubernetesApplication/Previews::resetUrlTemplate": "preview-namespace-with-quota-domain-and-expiry",
+        "Screen Project/KubernetesApplication/Previews::saveDomains": "preview-namespace-with-quota-domain-and-expiry",
+        "Screen Project/KubernetesApplication/Previews::savePreviewSettings": "preview-namespace-with-quota-domain-and-expiry",
+        "Screen Project/KubernetesApplication/Previews::saveUrlTemplate": "preview-namespace-with-quota-domain-and-expiry",
+        "Screen Project/KubernetesApplication/Previews::start": "preview-namespace-with-quota-domain-and-expiry",
+        "Screen Project/KubernetesApplication/Previews::stop": "preview-namespace-with-quota-domain-and-expiry",
+        "Screen Project/KubernetesApplication/Previews::togglePreviewDeployments": "preview-namespace-with-quota-domain-and-expiry",
+        "Screen Project/KubernetesApplication/Previews::workloadChanged": "preview-namespace-with-quota-domain-and-expiry",
         "Screen Project/KubernetesApplication/Settings": "kubernetesworkload-with-the-same-form-and-action",
+        "Screen Project/KubernetesApplication/Settings::generateNginxConfiguration": "buildkit-job-with-the-same-build-options-and-sec",
         "Screen Project/KubernetesApplication/Settings::save": "kubernetesworkload-with-the-same-form-and-action",
         "Screen Project/KubernetesApplication/Settings::workloadChanged": "kubernetesworkload-with-the-same-form-and-action",
         "Screen Project/KubernetesApplication/Show": "kubernetesworkload-with-the-same-form-and-action",
@@ -3218,6 +3241,10 @@
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
         ],
+        "API DELETE api/v1/applications/{uuid}/previews/{pull_request_id}": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
         "API DELETE api/v1/applications/{uuid}/storages/{storage_uuid}": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages storage",
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages files",
@@ -3253,6 +3280,16 @@
             "Tests.Feature.Kubernetes.DestinationsTest::it shows a namespace and what runs there",
             "Tests.Feature.Kubernetes.DestinationsTest::it keeps a namespace from another team, and from who does not see the whole team"
         ],
+        "API DELETE api/v1/github-apps/{github_app_id}": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "API DELETE api/v1/gitlab-apps/{gitlab_app_id}": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
         "API DELETE api/v1/kubernetes/applications/{uuid}": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it deletes an application, with its volumes when asked"
         ],
@@ -3268,6 +3305,10 @@
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes, detaches and deletes volumes",
             "Tests.Feature.Kubernetes.CreateWorkloadTest::it grows storage and never makes it smaller",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it reaches no volume or file of another application"
+        ],
+        "API DELETE api/v1/kubernetes/applications/{uuid}/previews/{pull_request_id}": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
         ],
         "API DELETE api/v1/kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}": [
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it manages scheduled tasks with the API",
@@ -3336,6 +3377,18 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it reads logs of its own pods only",
             "Tests.Feature.Kubernetes.ObjectLogsTest::it merges the pods of a workload in the order of time"
         ],
+        "API GET api/v1/applications/{uuid}/previews": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "API GET api/v1/applications/{uuid}/previews/{pull_request_id}": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "API GET api/v1/applications/{uuid}/previews/{pull_request_id}/logs": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
         "API GET api/v1/applications/{uuid}/restart": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it lists and shows applications",
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it changes settings",
@@ -3393,6 +3446,10 @@
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it gives each port a place in the Service, and the ports of servers their own",
             "Tests.Feature.Kubernetes.SaveWorkloadTest::it changes only what is given"
         ],
+        "API GET api/v1/cluster-applications/{uuid}/previews": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
         "API GET api/v1/cluster-applications/{uuid}/revisions": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it rolls back to a revision",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it goes back to the image of an earlier deployment",
@@ -3444,6 +3501,31 @@
             "Tests.Feature.Kubernetes.DestinationsTest::it shows a namespace and what runs there",
             "Tests.Feature.Kubernetes.DestinationsTest::it keeps a namespace from another team, and from who does not see the whole team"
         ],
+        "API GET api/v1/gitea-apps": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "API GET api/v1/github-apps": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "API GET api/v1/github-apps/{github_app_id}/repositories": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "API GET api/v1/github-apps/{github_app_id}/repositories/{owner}/{repo}/branches": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "API GET api/v1/gitlab-apps": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
         "API GET api/v1/kubernetes": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
             "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it",
@@ -3483,6 +3565,18 @@
         "API GET api/v1/kubernetes/applications/{uuid}/logs": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it reads logs of its own pods only",
             "Tests.Feature.Kubernetes.ObjectLogsTest::it merges the pods of a workload in the order of time"
+        ],
+        "API GET api/v1/kubernetes/applications/{uuid}/previews": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "API GET api/v1/kubernetes/applications/{uuid}/previews/{pull_request_id}": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "API GET api/v1/kubernetes/applications/{uuid}/previews/{pull_request_id}/logs": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
         ],
         "API GET api/v1/kubernetes/applications/{uuid}/revisions": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it rolls back to a revision",
@@ -3572,6 +3666,11 @@
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
             "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
         ],
+        "API GET api/v1/notifications/webhook": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
         "API GET api/v1/projects": [
             "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
             "Tests.Feature.Kubernetes.CreationFlowTest::it lists the applications of an environment with their place, address and tags"
@@ -3623,6 +3722,26 @@
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
         ],
+        "API GET webhooks/source/gitea/redirect": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "API GET webhooks/source/github/install": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "API GET webhooks/source/github/redirect": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "API GET webhooks/source/gitlab/redirect": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
         "API PATCH api/v1/applications/{uuid}": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it lists and shows applications",
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it changes settings",
@@ -3637,6 +3756,10 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
+        ],
+        "API PATCH api/v1/applications/{uuid}/previews/{pull_request_id}": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
         ],
         "API PATCH api/v1/applications/{uuid}/storages": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages storage",
@@ -3679,6 +3802,16 @@
             "Tests.Feature.Kubernetes.DestinationsTest::it shows a namespace and what runs there",
             "Tests.Feature.Kubernetes.DestinationsTest::it keeps a namespace from another team, and from who does not see the whole team"
         ],
+        "API PATCH api/v1/github-apps/{github_app_id}": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "API PATCH api/v1/gitlab-apps/{gitlab_app_id}": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
         "API PATCH api/v1/kubernetes/applications/{uuid}": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it lists and shows applications",
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it answers another team as if there is no such application, on every route"
@@ -3702,6 +3835,10 @@
             "Tests.Feature.Kubernetes.CreateWorkloadTest::it grows storage and never makes it smaller",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it reaches no volume or file of another application"
         ],
+        "API PATCH api/v1/kubernetes/applications/{uuid}/previews/{pull_request_id}": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
         "API PATCH api/v1/kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}": [
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it manages scheduled tasks with the API",
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it cannot reach a task of another application"
@@ -3717,6 +3854,11 @@
             "Tests.Feature.Kubernetes.ClusterSettingsTest::it saves how applications are served and where they keep data",
             "Tests.Feature.Kubernetes.ClusterSettingsTest::it reads and changes the settings through the API and MCP",
             "Tests.Feature.Kubernetes.ClusterSettingsTest::it keeps the settings from another team, also one that was given a namespace"
+        ],
+        "API PATCH api/v1/notifications/webhook": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
         ],
         "API PATCH api/v1/projects/{uuid}": [
             "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
@@ -3745,9 +3887,32 @@
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
         ],
+        "API POST api/v1/applications/dockerfile": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it takes a Dockerfile that is a setting, without a repository",
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates an inline Dockerfile application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
         "API POST api/v1/applications/dockerimage": [
             "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
             "Tests.Feature.Kubernetes.CreationFlowTest::it offers only namespaces where the user may put something"
+        ],
+        "API POST api/v1/applications/private-deploy-key": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with deploy key on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "API POST api/v1/applications/private-gitea-app": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "API POST api/v1/applications/private-github-app": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "API POST api/v1/applications/public": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a public Git application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
         ],
         "API POST api/v1/applications/{uuid}/destinations": [
             "Tests.Feature.Kubernetes.DestinationsTest::it lists and reads a namespace through the API",
@@ -3758,6 +3923,10 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
+        ],
+        "API POST api/v1/applications/{uuid}/previews": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
         ],
         "API POST api/v1/applications/{uuid}/restart": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it lists and shows applications",
@@ -3794,6 +3963,24 @@
             "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
             "Tests.Feature.Kubernetes.CreationFlowTest::it offers only namespaces where the user may put something"
         ],
+        "API POST api/v1/cluster-applications/dockerfile": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it takes a Dockerfile that is a setting, without a repository",
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates an inline Dockerfile application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "API POST api/v1/cluster-applications/private-deploy-key": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with deploy key on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "API POST api/v1/cluster-applications/private-github-app": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "API POST api/v1/cluster-applications/public": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a public Git application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
         "API POST api/v1/cluster-applications/{uuid}/deploy": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it lists and shows applications",
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it changes settings",
@@ -3809,6 +3996,10 @@
         "API POST api/v1/cluster-applications/{uuid}/ports": [
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it gives each port a place in the Service, and the ports of servers their own",
             "Tests.Feature.Kubernetes.SaveWorkloadTest::it changes only what is given"
+        ],
+        "API POST api/v1/cluster-applications/{uuid}/previews": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
         ],
         "API POST api/v1/cluster-applications/{uuid}/restart": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it lists and shows applications",
@@ -3850,6 +4041,16 @@
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it lists, shows and cancels deployments with the API of all deployments",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it stops a deployment and leaves what ran before"
         ],
+        "API POST api/v1/github-apps": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "API POST api/v1/gitlab-apps": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
         "API POST api/v1/kubernetes/applications": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it creates an application and deploys it",
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it refuses the environment and the cluster of another team"
@@ -3890,6 +4091,10 @@
         "API POST api/v1/kubernetes/applications/{uuid}/move": [
             "Tests.Feature.Kubernetes.CloneWorkloadTest::it moves on the page of the application",
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it moves to another environment of the team, and changes nothing in the cluster"
+        ],
+        "API POST api/v1/kubernetes/applications/{uuid}/previews": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
         ],
         "API POST api/v1/kubernetes/applications/{uuid}/release": [
             "Tests.Feature.Kubernetes.AdoptWorkloadTest::it releases it as it runs",
@@ -3981,7 +4186,7 @@
         ],
         "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}/cancel": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
-            "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` \u2192 it cancels nothing of another object or team"
+            "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` → it cancels nothing of another object or team"
         ],
         "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/release": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, upgrades and takes back a Helm release",
@@ -4034,6 +4239,50 @@
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
         ],
+        "API POST webhooks/payments/stripe/events": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "API POST webhooks/source/bitbucket/events/manual": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "API POST webhooks/source/gitea/events": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "API POST webhooks/source/gitea/events/manual": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "API POST webhooks/source/github/events": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "API POST webhooks/source/github/events/manual": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "API POST webhooks/source/gitlab/events": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "API POST webhooks/source/gitlab/events/manual": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "App setting disable_build_cache": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it uses no cache when the deployment is forced",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
         "App setting gpu_count": [
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it asks for servers with the labels and the GPU"
         ],
@@ -4046,14 +4295,42 @@
         "App setting gpu_options": [
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it asks for servers with the labels and the GPU"
         ],
+        "App setting image_builds_by_team": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
         "App setting include_coolify_default_variables": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
         ],
+        "App setting include_network_hosts_in_build": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it gives a build of somebody outside the team no private network",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it saves cluster build settings and pins the namespace UID"
+        ],
+        "App setting include_source_commit_in_build": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "App setting inject_build_args_to_dockerfile": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it takes a Dockerfile that is a setting, without a repository",
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates an inline Dockerfile application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "App setting is_auto_cancel_building_deployments_enabled": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it removes a build that somebody cancels"
+        ],
         "App setting is_auto_cancel_queued_deployments_enabled": [
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it lists, shows and cancels deployments with the API of all deployments",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it stops a deployment and leaves what ran before"
+        ],
+        "App setting is_auto_deploy_enabled": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "App setting is_build_server_enabled": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it saves cluster build settings and pins the namespace UID",
+            "Tests.Feature.Kubernetes.ImageBuildTest::it builds on the cluster that was chosen for it, and only when the same team has it"
         ],
         "App setting is_container_label_escape_enabled": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
@@ -4062,6 +4339,10 @@
         "App setting is_container_label_readonly_enabled": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it starts a new pod before it stops an old one"
+        ],
+        "App setting is_debug_enabled": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
         ],
         "App setting is_env_sorting_enabled": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
@@ -4072,6 +4353,21 @@
             "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it serves domains through Traefik",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains"
+        ],
+        "App setting is_git_lfs_enabled": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "App setting is_git_shallow_clone_enabled": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "App setting is_git_submodules_enabled": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
         ],
         "App setting is_gpu_enabled": [
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it asks for servers with the labels and the GPU"
@@ -4090,6 +4386,26 @@
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it serves domains through Traefik",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains"
         ],
+        "App setting is_pr_deployments_public_enabled": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it isolates fork pull request previews from production variables and private build networks"
+        ],
+        "App setting is_preserve_repository_enabled": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "App setting is_preview_deployments_enabled": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "App setting is_spa": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it serves files with a web server that listens where the application does with data set \"dataset \"single page\"\"",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "App setting is_static": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it serves files with a web server that listens where the application does with data set \"dataset \"static\"\"",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
         "App setting is_stripprefix_enabled": [
             "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it serves domains through Traefik",
@@ -4107,6 +4423,15 @@
         "App setting stop_grace_period": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it starts a new pod before it stops an old one"
+        ],
+        "App setting use_build_secrets": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it gives every container of a build no token, and only what that step needs",
+            "Tests.Feature.Kubernetes.ImageBuildTest::it gives a variable of the build to the build, and hides it in the log with data set \"dataset \"secret\"\"",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "App setting use_production_values_in_previews": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it isolates fork pull request previews from production variables and private build networks"
         ],
         "MCP CancelDeployment": [
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it lists, shows and cancels deployments with the API of all deployments",
@@ -4131,6 +4456,10 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it lists and shows applications",
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it changes settings",
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it deploys, restarts, stops and starts"
+        ],
+        "MCP GetApplicationPreview": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
         ],
         "MCP GetDeployment": [
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it lists, shows and cancels deployments with the API of all deployments",
@@ -4171,6 +4500,10 @@
         "MCP GetServerResources": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents find and read objects"
         ],
+        "MCP ListApplicationPreviews": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
         "MCP ListApplications": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it lists and shows applications",
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it changes settings",
@@ -4193,6 +4526,21 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
+        ],
+        "MCP ListGithubApps": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "MCP ListGithubBranches": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "MCP ListGithubRepositories": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
         ],
         "MCP ListKubernetesObjects": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents find and read objects"
@@ -4253,6 +4601,11 @@
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
         ],
+        "MCP ManageGitSource": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
         "MCP ManageKubernetes": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents read logs without what looks like a secret with data set \"('kubernetes_pod')\"",
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents read logs without what looks like a secret with data set \"('kubernetes_workload')\"",
@@ -4263,6 +4616,10 @@
         "MCP ManageKubernetesApplication": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it lists and shows applications",
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it answers another team as if there is no such application, on every route"
+        ],
+        "MCP ManagePreview": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
         ],
         "MCP ManageProject": [
             "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
@@ -4904,7 +5261,7 @@
         ],
         "Screen KubernetesCluster/ObjectShow::cancel": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
-            "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` \u2192 it cancels nothing of another object or team"
+            "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` → it cancels nothing of another object or team"
         ],
         "Screen KubernetesCluster/ObjectShow::deleteObject": [
             "Tests.Feature.Kubernetes.ObjectActionsTest::it deletes after the password, with or without what it owns"
@@ -5026,6 +5383,10 @@
         "Screen KubernetesCluster/Show::save": [
             "Tests.Feature.Kubernetes.KubernetesClusterPagesTest::it renames a cluster, but not to the name of another"
         ],
+        "Screen KubernetesCluster/Show::saveBuildSettings": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it saves cluster build settings and pins the namespace UID",
+            "Tests.Feature.Kubernetes.ImageBuildTest::it builds on the cluster that was chosen for it, and only when the same team has it"
+        ],
         "Screen KubernetesCluster/Show::saveSettings": [
             "Tests.Feature.Kubernetes.ClusterSettingsTest::it saves how applications are served and where they keep data",
             "Tests.Feature.Kubernetes.ClusterSettingsTest::it reads and changes the settings through the API and MCP",
@@ -5103,16 +5464,16 @@
             "Tests.Feature.Kubernetes.ObjectActionsTest::it restarts, scales, pauses and resumes from the page, with a record of each"
         ],
         "Screen Node/Show::moveWorkload": [
-            "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` \u2192 it cordons and uncordons",
-            "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` \u2192 it drains: no new pods first, then every pod that can run elsewhere",
-            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('apps/v1', 'Deployment', 'shop', \u2026)\"",
-            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('apps/v1', 'StatefulSet', 'shop', \u2026)\"",
-            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('apps/v1', 'DaemonSet', 'shop', \u2026)\"",
-            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('batch/v1', 'CronJob', 'shop', \u2026)\"",
-            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('batch/v1', 'Job', 'shop', \u2026)\"",
-            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('v1', 'Pod', 'shop', \u2026)\"",
-            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('v1', 'ConfigMap', 'shop', \u2026)\"",
-            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('v1', 'Node', null, \u2026)\""
+            "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` → it cordons and uncordons",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` → it drains: no new pods first, then every pod that can run elsewhere",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('apps/v1', 'Deployment', 'shop', …)\"",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('apps/v1', 'StatefulSet', 'shop', …)\"",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('apps/v1', 'DaemonSet', 'shop', …)\"",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('batch/v1', 'CronJob', 'shop', …)\"",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('batch/v1', 'Job', 'shop', …)\"",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('v1', 'Pod', 'shop', …)\"",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('v1', 'ConfigMap', 'shop', …)\"",
+            "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('v1', 'Node', null, …)\""
         ],
         "Screen Node/Show::refreshContainers": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
@@ -5125,6 +5486,46 @@
         "Screen Node/Show::refreshWorkloads": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
             "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+        ],
+        "Screen Notifications/Webhook": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Notifications/Webhook::instantSave": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Notifications/Webhook::instantSaveWebhookEnabled": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Notifications/Webhook::saveModel": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Notifications/Webhook::sendTestNotification": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Notifications/Webhook::submit": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Notifications/Webhook::toggleEvent": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Notifications/Webhook::toggleWebhookEnabled": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
         ],
         "Screen Project/AddEmpty": [
             "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
@@ -5190,6 +5591,10 @@
         "Screen Project/Application/Deployment/Index::setDeploymentSort": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it lists the deployments of a status, and rolls back to one"
         ],
+        "Screen Project/Application/Deployment/Index::setPullRequestFilter": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
         "Screen Project/Application/Deployment/Index::setSelectedDeployment": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it lists the deployments of a status, and rolls back to one"
         ],
@@ -5217,6 +5622,10 @@
         "Screen Project/Application/Deployment/Show::selectDeployment": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it lists the deployments of a status, and rolls back to one"
         ],
+        "Screen Project/Application/Deployment/Show::toggleDebug": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
         "Screen Project/Application/DeploymentNavbar": [
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it lists, shows and cancels deployments with the API of all deployments",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it lets one deployment wait, and the newest"
@@ -5232,6 +5641,10 @@
         "Screen Project/Application/DeploymentNavbar::force_start": [
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it lists, shows and cancels deployments with the API of all deployments",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it lets one deployment wait, and the newest"
+        ],
+        "Screen Project/Application/DeploymentNavbar::show_debug": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
         ],
         "Screen Project/Application/Domains": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes and removes domains",
@@ -5337,9 +5750,29 @@
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
             "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
         ],
+        "Screen Project/Application/General::generateNginxConfiguration": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it serves files with a web server that listens where the application does with data set \"dataset \"own\"\"",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/Application/General::getDetectedPortInfoProperty": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/Application/General::getDockerComposeBuildCommandPreviewProperty": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/Application/General::getDockerComposeStartCommandPreviewProperty": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
         "Screen Project/Application/General::instantSave": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it shows the pods and where they run"
+        ],
+        "Screen Project/Application/General::loadComposeFile": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
         ],
         "Screen Project/Application/General::resetDefaultLabels": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
@@ -5350,9 +5783,17 @@
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it refuses a domain of another team",
             "Tests.Feature.Kubernetes.SaveWorkloadTest::it serves domains with their proxy options"
         ],
+        "Screen Project/Application/General::setSiteType": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
         "Screen Project/Application/General::submit": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it shows the pods and where they run"
+        ],
+        "Screen Project/Application/General::syncLoadedComposeFile": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
         ],
         "Screen Project/Application/Heading": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it deploys, shows the stages and stops",
@@ -5378,9 +5819,17 @@
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it deploys, shows the stages and stops",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it stops, starts and restarts"
         ],
+        "Screen Project/Application/Heading::loadComposeFile": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
         "Screen Project/Application/Heading::manualCheckStatus": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it deploys, shows the stages and stops",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it stops, starts and restarts"
+        ],
+        "Screen Project/Application/Heading::needsComposeFile": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it makes an image in the cluster and starts the pods from its digest",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
         ],
         "Screen Project/Application/Heading::restart": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it deploys, shows the stages and stops",
@@ -5401,6 +5850,130 @@
         "Screen Project/Application/InternalAccess::loadCurrentInternalHostname": [
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it gives each port a place in the Service, and the ports of servers their own",
             "Tests.Feature.Kubernetes.SaveWorkloadTest::it changes only what is given"
+        ],
+        "Screen Project/Application/Preview/Form": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Preview/Form::generateRealUrl": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Preview/Form::resetToDefault": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Preview/Form::submit": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/PreviewDomains": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/PreviewDomains::addDomain": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/PreviewDomains::cancelEdit": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/PreviewDomains::cancelUseUnknownPort": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/PreviewDomains::checkAllDns": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/PreviewDomains::checkDomainDns": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/PreviewDomains::confirmUseUnknownPort": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/PreviewDomains::generateDomain": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/PreviewDomains::pollDnsChecks": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/PreviewDomains::regenerateEditingDomain": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/PreviewDomains::removeDomain": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/PreviewDomains::removeDomainByKey": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/PreviewDomains::startEdit": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/PreviewDomains::updateDomain": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Previews": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Previews::add": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Previews::addDockerImagePreview": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Previews::add_and_deploy": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Previews::delete": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Previews::deploy": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Previews::force_deploy_without_cache": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Previews::load_prs": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Previews::refreshPreviewDomains": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Previews::savePreviewSettings": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Previews::save_preview": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Previews::stop": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/Application/Previews::togglePreviewDeployments": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
         ],
         "Screen Project/Application/Rollback": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it rolls back to a revision",
@@ -5434,6 +6007,66 @@
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
             "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
         ],
+        "Screen Project/Application/Source": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/Application/Source::acceptFetchedHostKeys": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/Application/Source::changeSource": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/Application/Source::declineFetchedHostKeys": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/Application/Source::fetchHostKeys": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/Application/Source::fetchedHostKeyFingerprints": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/Application/Source::knownHostFingerprints": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/Application/Source::publishedHostKeyFingerprints": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/Application/Source::removeGitHttpsCredential": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/Application/Source::removeHostKey": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/Application/Source::setPrivateKey": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/Application/Source::submit": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
         "Screen Project/Application/Status": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it shows the pods and where they run"
@@ -5451,6 +6084,58 @@
             "Tests.Feature.Kubernetes.CloneWorkloadTest::it clones on the page of the application",
             "Tests.Feature.Kubernetes.CloneWorkloadTest::it clones through the API and MCP",
             "Tests.Feature.Kubernetes.CloneWorkloadTest::it clones with the environment"
+        ],
+        "Screen Project/ClusterApplication/Previews": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/ClusterApplication/Previews::delete": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/ClusterApplication/Previews::deployLoadedPullRequest": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/ClusterApplication/Previews::deployPullRequest": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/ClusterApplication/Previews::loadPullRequests": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/ClusterApplication/Previews::redeploy": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/ClusterApplication/Previews::resetUrlTemplate": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/ClusterApplication/Previews::saveDomains": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/ClusterApplication/Previews::savePreviewSettings": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/ClusterApplication/Previews::saveUrlTemplate": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/ClusterApplication/Previews::start": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/ClusterApplication/Previews::stop": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/ClusterApplication/Previews::togglePreviewDeployments": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
         ],
         "Screen Project/ClusterApplication/RuntimeOptions": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
@@ -5472,6 +6157,9 @@
         "Screen Project/ClusterApplication/Show::addVolume": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages storage",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes, detaches and deletes volumes"
+        ],
+        "Screen Project/ClusterApplication/Show::cancelBuild": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it removes a build that somebody cancels"
         ],
         "Screen Project/ClusterApplication/Show::clearDeploymentFilters": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it lists the deployments of a status, and rolls back to one"
@@ -5549,6 +6237,11 @@
         "Screen Project/ClusterApplication/Show::saveDetails": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it shows the pods and where they run"
+        ],
+        "Screen Project/ClusterApplication/Show::saveGitOptions": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
         ],
         "Screen Project/ClusterApplication/Show::saveResources": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
@@ -5830,8 +6523,68 @@
             "Tests.Feature.Kubernetes.CloneWorkloadTest::it moves on the page of the application",
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it moves to another environment of the team, and changes nothing in the cluster"
         ],
+        "Screen Project/KubernetesApplication/Previews": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/KubernetesApplication/Previews::delete": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/KubernetesApplication/Previews::deployLoadedPullRequest": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/KubernetesApplication/Previews::deployPullRequest": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/KubernetesApplication/Previews::loadPullRequests": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/KubernetesApplication/Previews::redeploy": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/KubernetesApplication/Previews::resetUrlTemplate": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/KubernetesApplication/Previews::saveDomains": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/KubernetesApplication/Previews::savePreviewSettings": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/KubernetesApplication/Previews::saveUrlTemplate": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/KubernetesApplication/Previews::start": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/KubernetesApplication/Previews::stop": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/KubernetesApplication/Previews::togglePreviewDeployments": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
+        "Screen Project/KubernetesApplication/Previews::workloadChanged": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+        ],
         "Screen Project/KubernetesApplication/Settings": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card"
+        ],
+        "Screen Project/KubernetesApplication/Settings::generateNginxConfiguration": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it serves files with a web server that listens where the application does with data set \"dataset \"own\"\"",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
         ],
         "Screen Project/KubernetesApplication/Settings::save": [
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card"
@@ -6057,6 +6810,56 @@
             "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it lets a person of the environment read the logs, and never open a terminal or files"
         ],
+        "Screen Project/New/ClusterDockerfile": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it takes a Dockerfile that is a setting, without a repository",
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates an inline Dockerfile application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/ClusterDockerfile::submit": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it takes a Dockerfile that is a setting, without a repository",
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates an inline Dockerfile application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/ClusterGitRepository": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a public Git application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/ClusterGitRepository::submit": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a public Git application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/ClusterGithubPrivateRepository": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/ClusterGithubPrivateRepository::loadBranches": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/ClusterGithubPrivateRepository::loadRepositories": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/ClusterGithubPrivateRepository::submit": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/ClusterGithubPrivateRepositoryDeployKey": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with deploy key on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Project/New/ClusterGithubPrivateRepositoryDeployKey::setPrivateKey": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with deploy key on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Project/New/ClusterGithubPrivateRepositoryDeployKey::submit": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with deploy key on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
         "Screen Project/New/DockerImage": [
             "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
             "Tests.Feature.Kubernetes.CreationFlowTest::it offers only namespaces where the user may put something"
@@ -6068,6 +6871,152 @@
         "Screen Project/New/DockerImage::submit": [
             "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
             "Tests.Feature.Kubernetes.CreationFlowTest::it offers only namespaces where the user may put something"
+        ],
+        "Screen Project/New/GiteaPrivateRepository": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/New/GiteaPrivateRepository::instantSave": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/New/GiteaPrivateRepository::loadBranches": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/New/GiteaPrivateRepository::loadRepositories": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/New/GiteaPrivateRepository::submit": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/New/GithubPrivateRepository": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/GithubPrivateRepository::clearEnvVars": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/GithubPrivateRepository::confirmEnvImport": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/GithubPrivateRepository::detectRepository": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/GithubPrivateRepository::instantSave": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/GithubPrivateRepository::loadBranches": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/GithubPrivateRepository::loadRepositories": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/GithubPrivateRepository::submit": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/GithubPrivateRepositoryDeployKey": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with deploy key on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Project/New/GithubPrivateRepositoryDeployKey::clearEnvVars": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with deploy key on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Project/New/GithubPrivateRepositoryDeployKey::confirmEnvImport": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with deploy key on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Project/New/GithubPrivateRepositoryDeployKey::detectRepository": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with deploy key on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Project/New/GithubPrivateRepositoryDeployKey::instantSave": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with deploy key on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Project/New/GithubPrivateRepositoryDeployKey::setPrivateKey": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with deploy key on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Project/New/GithubPrivateRepositoryDeployKey::submit": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with deploy key on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Project/New/GitlabPrivateRepository": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/New/GitlabPrivateRepository::instantSave": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/New/GitlabPrivateRepository::loadBranches": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/New/GitlabPrivateRepository::loadRepositories": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/New/GitlabPrivateRepository::submit": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/New/PublicGitRepository": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a public Git application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/PublicGitRepository::clearEnvVars": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a public Git application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/PublicGitRepository::confirmEnvImport": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a public Git application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/PublicGitRepository::detectRepository": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a public Git application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/PublicGitRepository::instantSave": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a public Git application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/PublicGitRepository::loadBranch": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a public Git application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/PublicGitRepository::submit": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a public Git application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
         ],
         "Screen Project/New/Select": [
             "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
@@ -6121,6 +7070,16 @@
             "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
             "Tests.Feature.Kubernetes.CreationFlowTest::it offers only namespaces where the user may put something"
         ],
+        "Screen Project/New/SimpleDockerfile": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it takes a Dockerfile that is a setting, without a repository",
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates an inline Dockerfile application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Project/New/SimpleDockerfile::submit": [
+            "Tests.Feature.Kubernetes.ImageBuildTest::it takes a Dockerfile that is a setting, without a repository",
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates an inline Dockerfile application on Kubernetes",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
         "Screen Project/ProjectCanvas": [
             "Tests.Feature.Kubernetes.CreationFlowTest::it shows an application on the canvases"
         ],
@@ -6129,6 +7088,26 @@
         ],
         "Screen Project/ProjectCanvas::submit": [
             "Tests.Feature.Kubernetes.CreationFlowTest::it shows an application on the canvases"
+        ],
+        "Screen Project/Resource/Create": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/Resource/Create::createResource": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/Resource/Index": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Project/Resource/Index::saveListView": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
         ],
         "Screen Project/Service/Storage": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages storage",
@@ -6147,6 +7126,10 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages files",
             "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes, detaches and deletes volumes",
             "Tests.Feature.Kubernetes.CreateWorkloadTest::it grows storage and never makes it smaller"
+        ],
+        "Screen Project/Service/Storage::fileStoragePreviewPath": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
         ],
         "Screen Project/Service/Storage::getDirectoriesProperty": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages storage",
@@ -6358,10 +7341,18 @@
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
         ],
+        "Screen Project/Shared/EnvironmentVariable/All::getEnvironmentVariablesPreviewProperty": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it isolates fork pull request previews from production variables and private build networks"
+        ],
         "Screen Project/Shared/EnvironmentVariable/All::getEnvironmentVariablesProperty": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
+        ],
+        "Screen Project/Shared/EnvironmentVariable/All::getHardcodedEnvironmentVariablesPreviewProperty": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it isolates fork pull request previews from production variables and private build networks"
         ],
         "Screen Project/Shared/EnvironmentVariable/All::getHasEnvironmentVariablesProperty": [
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
@@ -6839,6 +7830,26 @@
             "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens a shell with a ticket that only this request got",
             "Tests.Feature.Kubernetes.ObjectTerminalTest::it opens the only container that runs"
         ],
+        "Screen Project/Shared/Webhooks": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Project/Shared/Webhooks::canViewSecrets": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Project/Shared/Webhooks::generateSecret": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
+        "Screen Project/Shared/Webhooks::submit": [
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it enforces credential permissions, path safety and webhook secrets on build workloads"
+        ],
         "Screen Project/Show": [
             "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
             "Tests.Feature.Kubernetes.CreationFlowTest::it lists the applications of an environment with their place, address and tags"
@@ -7160,6 +8171,166 @@
             "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages variables",
             "Tests.Feature.Kubernetes.WorkloadRendererTest::it puts values only in Secrets, whose names change with the values",
             "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit"
+        ],
+        "Screen Source/Gitea/Change": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitea/Change::delete": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitea/Change::getOAuthUrl": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitea/Change::instantSave": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitea/Change::refreshRedirectUri": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitea/Change::resolvePublicBaseUrl": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitea/Change::submit": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitea/Change::testConnection": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitea/Create": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitea/Create::createGiteaApp": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitea/Create::selectProvider": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Github/Change": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Source/Github/Change::checkPermissions": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Source/Github/Change::createGithubAppManually": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Source/Github/Change::delete": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Source/Github/Change::getGithubAppNameUpdatePath": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Source/Github/Change::instantSave": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Source/Github/Change::submit": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Source/Github/Change::testConnection": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Source/Github/Change::updateGithubAppName": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Source/Github/Create": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Source/Github/Create::createGitHubApp": [
+            "Tests.Feature.Kubernetes.GitCreationFlowTest::it creates a private Git application with a GitHub App on Kubernetes",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations",
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI"
+        ],
+        "Screen Source/Gitlab/Change": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitlab/Change::delete": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitlab/Change::getOAuthUrl": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitlab/Change::instantSave": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitlab/Change::refreshRedirectUri": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitlab/Change::resolvePublicBaseUrl": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitlab/Change::submit": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitlab/Change::testConnection": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitlab/Create": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+        ],
+        "Screen Source/Gitlab/Create::createGitLabApp": [
+            "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
+            "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
         ],
         "Screen Tags/Canvas": [
             "Tests.Feature.Kubernetes.WorkloadOperationsTest::it tags an application, and deploys by tag",

@@ -16036,6 +16036,17 @@ paths:
                   cluster_issuer: { type: [string, 'null'] }
                   storage_class: { type: [string, 'null'] }
                   shared_storage_class: { type: [string, 'null'] }
+                  build_namespace: { type: [string, 'null'] }
+                  build_repository: { type: [string, 'null'] }
+                  build_registry_credential_uuid: { type: [string, 'null'] }
+                  is_build_registry_insecure: { type: boolean }
+                  build_cluster_uuid: { type: [string, 'null'] }
+                  build_cpu_limit: { type: [string, 'null'] }
+                  build_memory_limit: { type: [string, 'null'] }
+                  build_disk_limit: { type: [string, 'null'] }
+                  build_timeout: { type: integer }
+                  concurrent_builds: { type: integer }
+                  is_build_network_private: { type: boolean }
                 type: object
         '401':
           $ref: '#/components/responses/401'
@@ -16052,7 +16063,7 @@ paths:
       tags:
         - Kubernetes
       summary: 'Update cluster settings'
-      description: 'How the applications in a cluster serve domains and keep data. Only for the team that the cluster belongs to.'
+      description: 'How the applications in a cluster serve domains, keep data and build images. Only for the team that the cluster belongs to.'
       operationId: update-kubernetes-cluster-settings
       parameters:
         -
@@ -16077,6 +16088,36 @@ paths:
                   type: [string, 'null']
                 shared_storage_class:
                   type: [string, 'null']
+                build_namespace:
+                  type: [string, 'null']
+                build_repository:
+                  type: [string, 'null']
+                build_registry_credential_uuid:
+                  type: [string, 'null']
+                is_build_registry_insecure:
+                  type: boolean
+                build_cluster_uuid:
+                  type: [string, 'null']
+                build_node_selector:
+                  type: [object, 'null']
+                build_tolerations:
+                  type: [array, 'null']
+                  items: { type: object }
+                build_cpu_limit:
+                  type: [string, 'null']
+                build_memory_limit:
+                  type: [string, 'null']
+                build_disk_limit:
+                  type: [string, 'null']
+                build_timeout:
+                  type: integer
+                concurrent_builds:
+                  type: integer
+                is_build_network_private:
+                  type: boolean
+                build_networks:
+                  type: [array, 'null']
+                  items: { type: string }
               type: object
       responses:
         '200':
@@ -16084,12 +16125,6 @@ paths:
           content:
             application/json:
               schema:
-                properties:
-                  ingress_class: { type: [string, 'null'] }
-                  ingress_namespace: { type: [string, 'null'] }
-                  cluster_issuer: { type: [string, 'null'] }
-                  storage_class: { type: [string, 'null'] }
-                  shared_storage_class: { type: [string, 'null'] }
                 type: object
         '401':
           $ref: '#/components/responses/401'
@@ -17507,6 +17542,249 @@ paths:
           description: 'The file or the pull request changed, or GitHub refused it.'
         '422':
           $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/applications/{uuid}/previews':
+    get:
+      tags:
+        - Kubernetes
+      summary: 'List previews'
+      description: 'List the pull request previews of a Kubernetes application.'
+      operationId: list-kubernetes-application-previews
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'The previews.'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '404':
+          $ref: '#/components/responses/404'
+      security:
+        -
+          bearerAuth: []
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Deploy a preview'
+      description: 'Create or update and deploy a pull request preview in an isolated namespace with quota and expiry.'
+      operationId: deploy-kubernetes-application-preview
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              required:
+                - pull_request_id
+              properties:
+                pull_request_id:
+                  type: integer
+                commit:
+                  type: [string, 'null']
+                ref:
+                  type: [string, 'null']
+                pull_request_html_url:
+                  type: [string, 'null']
+              type: object
+      responses:
+        '201':
+          description: 'The preview deployment was queued.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/applications/{uuid}/previews/{pull_request_id}':
+    get:
+      tags:
+        - Kubernetes
+      summary: 'Get a preview'
+      description: 'Get details of one pull request preview.'
+      operationId: get-kubernetes-application-preview
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: pull_request_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 'The preview.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '404':
+          $ref: '#/components/responses/404'
+      security:
+        -
+          bearerAuth: []
+    delete:
+      tags:
+        - Kubernetes
+      summary: 'Delete a preview'
+      description: 'Remove a pull request preview, its volumes and its isolated preview namespace.'
+      operationId: delete-kubernetes-application-preview
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: pull_request_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '202':
+          description: 'The deletion was queued.'
+          content:
+            application/json:
+              schema:
+                properties:
+                  message: { type: string }
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '404':
+          $ref: '#/components/responses/404'
+      security:
+        -
+          bearerAuth: []
+    patch:
+      tags:
+        - Kubernetes
+      summary: 'Update a preview'
+      description: 'Update domains of a pull request preview.'
+      operationId: update-kubernetes-application-preview
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: pull_request_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              properties:
+                domains:
+                  type: array
+                  items: { type: string }
+              type: object
+      responses:
+        '200':
+          description: 'The preview.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/applications/{uuid}/previews/{pull_request_id}/logs':
+    get:
+      tags:
+        - Kubernetes
+      summary: 'Read preview logs'
+      description: 'Read logs of a pull request preview. Needs read:sensitive.'
+      operationId: logs-kubernetes-application-preview
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: pull_request_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        -
+          name: container
+          in: query
+          schema:
+            type: string
+        -
+          name: lines
+          in: query
+          schema:
+            type: integer
+            default: 100
+        -
+          name: show_timestamps
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: 'The log lines.'
+          content:
+            application/json:
+              schema:
+                properties:
+                  logs: { type: string }
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '404':
+          $ref: '#/components/responses/404'
       security:
         -
           bearerAuth: []

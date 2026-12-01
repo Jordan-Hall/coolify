@@ -113,7 +113,7 @@ class KubernetesPreviewsController extends Controller
             new OA\Response(response: 404, ref: '#/components/responses/404'),
         ]
     )]
-    public function show(string $uuid, int $pull_request_id): JsonResponse
+    public function show(string $uuid, string $pull_request_id): JsonResponse
     {
         return response()->json($this->report($this->preview($uuid, $pull_request_id, 'view')));
     }
@@ -139,7 +139,7 @@ class KubernetesPreviewsController extends Controller
             new OA\Response(response: 422, ref: '#/components/responses/422'),
         ]
     )]
-    public function update(Request $request, string $uuid, int $pull_request_id): JsonResponse
+    public function update(Request $request, string $uuid, string $pull_request_id): JsonResponse
     {
         $preview = $this->preview($uuid, $pull_request_id, 'update');
 
@@ -169,7 +169,7 @@ class KubernetesPreviewsController extends Controller
             new OA\Response(response: 404, ref: '#/components/responses/404'),
         ]
     )]
-    public function destroy(string $uuid, int $pull_request_id): JsonResponse
+    public function destroy(string $uuid, string $pull_request_id): JsonResponse
     {
         $preview = $this->preview($uuid, $pull_request_id, 'delete');
 
@@ -200,7 +200,7 @@ class KubernetesPreviewsController extends Controller
             new OA\Response(response: 404, ref: '#/components/responses/404'),
         ]
     )]
-    public function logs(Request $request, string $uuid, int $pull_request_id): JsonResponse
+    public function logs(Request $request, string $uuid, string $pull_request_id): JsonResponse
     {
         $preview = $this->preview($uuid, $pull_request_id, 'viewSensitive');
 
@@ -217,11 +217,14 @@ class KubernetesPreviewsController extends Controller
         });
     }
 
-    private function preview(string $uuid, int $pullRequestId, string $ability): KubernetesWorkload
+    private function preview(string $uuid, string $pullRequestId, string $ability): KubernetesWorkload
     {
         $parent = $this->workload($uuid, $ability);
+        if (! ctype_digit($pullRequestId)) {
+            abort(404, 'Preview not found.');
+        }
 
-        return $parent->previews()->where('pull_request_id', $pullRequestId)->first() ?? abort(404, 'Preview not found.');
+        return $parent->previews()->where('pull_request_id', (int) $pullRequestId)->first() ?? abort(404, 'Preview not found.');
     }
 
     /** @return array<string, mixed> */
