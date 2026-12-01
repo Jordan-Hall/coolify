@@ -139,9 +139,9 @@ class ContractWorld
     }
 
     /** Waits for something that the cluster does in its own time. */
-    public function eventually(callable $check): mixed
+    public function eventually(callable $check, int $seconds = 60): mixed
     {
-        $end = microtime(true) + ($this->fake ? 0 : 60);
+        $end = microtime(true) + ($this->fake ? 0 : $seconds);
         while (! ($result = $check()) && microtime(true) < $end) {
             usleep(200_000);
         }
