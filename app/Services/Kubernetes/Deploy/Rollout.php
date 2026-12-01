@@ -396,7 +396,7 @@ final class Rollout
                     return true;
                 }
                 $message .= ' The version before it could not be put back: '.$exception->getMessage();
-                $failed = $this->workload->isAdopted() ? [] : $this->closeDoors($before, $renderer);
+                $failed = $this->workload->isAdopted() ? [] : $this->closeDoors($before);
                 if (array_any($failed, $this->isTemporary(...)) && ! $this->isLate()) {
                     return true;
                 }
@@ -431,29 +431,77 @@ final class Rollout
     }
 
     /**
-     * Who reaches the pods is what the version before says, whichever pods run.
+     * Who reaches the pods is what the version before says, whichever pods run. What the later version guards stays guarded.
      *
      * @return list<KubernetesException>
      */
-    private function closeDoors(KubernetesDeployment $before, WorkloadRenderer $renderer): array
+    private function closeDoors(KubernetesDeployment $before): array
     {
-        $apply = fn (array $manifest): \Closure => fn () => $this->apply([$manifest], $before->workloadSpec());
-        $failed = $this->attempt(array_map($apply, self::doors($renderer)));
-        $asked = $this->renderer->entry();
-        $isUnguarded = false;
-        foreach ($renderer->entry() as $manifest) {
-            $refused = $this->attempt([$apply($manifest)]);
-            $failed = [...$failed, ...$refused];
-            // A rule that both versions have is no weaker now.
-            $isUnguarded = $isUnguarded || ($refused !== [] && ! in_array($manifest, $asked, false));
+        $spec = $before->workloadSpec();
+        $old = new WorkloadRenderer($spec);
+        $guarded = new WorkloadRenderer($this->guarded($spec));
+        $apply = fn (array $manifest): \Closure => fn () => $this->apply([$manifest], $spec);
+        // What both versions have is no weaker now, even where it is refused.
+        $isSame = fn (array $manifest): bool => in_array($manifest, $old->all(), false) && in_array($manifest, $this->renderer->all(), false);
+        $doors = self::doors($old);
+        [$failed, $isOpen] = $this->attemptEach($doors, $apply, $isSame);
+        if ($isOpen) {
+            $ports = array_filter([...$doors, ...self::doors($this->renderer)], fn (array $manifest): bool => ($manifest['spec']['type'] ?? '') === 'NodePort');
+            $failed = [...$failed, ...$this->removeEach($ports)];
         }
-        if ($isUnguarded) {
+        [$refused, $isOpen] = $this->attemptEach($guarded->entry(), $apply, $isSame);
+        $failed = [...$failed, ...$refused];
+        if ($isOpen) {
             // Better no domain than one without its password.
-            $entries = array_filter([...$asked, ...$renderer->entry()], fn (array $manifest): bool => in_array($manifest['kind'], self::ENTRIES, true));
-            $failed = [...$failed, ...$this->attempt(array_map(fn (array $manifest): \Closure => fn () => $this->remove(ObjectRef::of($manifest)), array_values($entries)))];
+            $entries = array_filter([...$this->renderer->entry(), ...$old->entry()], fn (array $manifest): bool => in_array($manifest['kind'], self::ENTRIES, true));
+            $failed = [...$failed, ...$this->removeEach($entries)];
         }
 
-        return [...$failed, ...$this->attempt([fn () => $this->prune($before, isRunning: true)])];
+        return [...$failed, ...$this->attempt([fn () => $this->prune($before, $guarded)])];
+    }
+
+    /** The domains of one version, with the password and the addresses that the later one asks for. */
+    private function guarded(WorkloadSpec $spec): WorkloadSpec
+    {
+        $asked = $this->deployment->workloadSpec()->ingress;
+        if ($spec->ingress === null || $asked === null) {
+            return $spec;
+        }
+
+        $data = $spec->toArray();
+
+        return WorkloadSpec::fromArray([...$data, 'ingress' => [...$data['ingress'],
+            'basicAuth' => $asked->basicAuth ?? $spec->ingress->basicAuth,
+            'allowedIps' => $asked->allowedIps === [] ? $spec->ingress->allowedIps : $asked->allowedIps,
+        ]]);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $manifests
+     * @param  \Closure(array<string, mixed>): \Closure  $apply
+     * @param  \Closure(array<string, mixed>): bool  $isSame
+     * @return array{list<KubernetesException>, bool} What failed, and whether something that matters was refused.
+     */
+    private function attemptEach(array $manifests, \Closure $apply, \Closure $isSame): array
+    {
+        $failed = [];
+        $isOpen = false;
+        foreach ($manifests as $manifest) {
+            $refused = $this->attempt([$apply($manifest)]);
+            $failed = [...$failed, ...$refused];
+            $isOpen = $isOpen || ($refused !== [] && ! $isSame($manifest));
+        }
+
+        return [$failed, $isOpen];
+    }
+
+    /**
+     * @param  array<array<string, mixed>>  $manifests
+     * @return list<KubernetesException>
+     */
+    private function removeEach(array $manifests): array
+    {
+        return $this->attempt(array_map(fn (array $manifest): \Closure => fn () => $this->remove(ObjectRef::of($manifest)), array_values($manifests)));
     }
 
     /** @param array<string, mixed> $manifest */
@@ -565,8 +613,8 @@ final class Rollout
     }
 
     /** Removes what earlier versions had and this one has not. What others made is never in it. */
-    /** @param bool $isRunning Does what the later version made still run? Then it keeps what its pods start with. */
-    private function prune(KubernetesDeployment $stays, bool $isRunning = false): void
+    /** @param ?WorkloadRenderer $running Its pods may still run. Then what they start with and what guards them stays. */
+    private function prune(KubernetesDeployment $stays, ?WorkloadRenderer $running = null): void
     {
         if ($this->workload->isAdopted()) {
             return;
@@ -581,10 +629,13 @@ final class Rollout
                 }
             }
         }
+        foreach ($running?->entry() ?? [] as $manifest) {
+            $kept[$key($manifest)] = true;
+        }
         $gone = [];
         foreach ($versions as $version) {
             foreach (new WorkloadRenderer($version->workloadSpec())->all() as $manifest) {
-                if (! isset($kept[$key($manifest)]) && ! in_array($manifest['kind'], [...self::DATA, 'Deployment', ...$isRunning ? self::POD_NEEDS : []], true)) {
+                if (! isset($kept[$key($manifest)]) && ! in_array($manifest['kind'], [...self::DATA, 'Deployment', ...$running === null ? [] : self::POD_NEEDS], true)) {
                     $gone[$key($manifest)] = ObjectRef::of($manifest);
                 }
             }
