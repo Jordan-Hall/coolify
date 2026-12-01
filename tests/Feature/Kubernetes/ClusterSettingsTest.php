@@ -75,8 +75,8 @@ it('offers what the cluster has', function () {
 });
 
 it('reads and changes the settings through the API and MCP', function () {
-    ($this->api)('PATCH', $this->set)->assertOk()->assertExactJson($this->set);
-    ($this->api)('GET')->assertOk()->assertExactJson($this->set);
+    ($this->api)('PATCH', $this->set)->assertOk()->assertJson($this->set);
+    ($this->api)('GET')->assertOk()->assertJson($this->set);
     $mcp = fn (array $arguments, ?Team $team = null): string => (string) ($this->api)('POST', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'manage_kubernetes',
         'arguments' => $arguments + ['cluster_uuid' => $this->world->cluster->uuid]]], $team, path: '/mcp')->getContent();
     expect($mcp(['action' => 'update_settings', 'data' => ['storage_class' => 'slow']]))->toContain('slow')

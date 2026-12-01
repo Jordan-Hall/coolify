@@ -7,6 +7,7 @@ use App\Models\KubernetesCluster;
 use App\Models\KubernetesWorkload;
 use App\Models\User;
 use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\Build\BuildPack;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +31,19 @@ final class CreateWorkload
         if (! app(KubernetesAccess::class)->mayPlace($user, $teamId, $allowed)) {
             throw new KubernetesException(ErrorCode::Forbidden, "You need write access on the whole team, or on an application in the namespace $namespace, to add one there.");
         }
-        Validator::make($data, ['name' => ['required'], 'image' => ['required'], 'object_name' => ['nullable', 'string', 'regex:/\A[a-z]([-a-z0-9]{0,38}[a-z0-9])?\z/']], [
+        $pack = filled($data['build_pack'] ?? null) ? BuildPack::tryFrom((string) $data['build_pack']) : null;
+        $rules = [
+            'name' => ['required'],
+            'image' => $pack === null && blank($data['build_pack'] ?? null) ? ['required'] : ['nullable'],
+            'object_name' => ['nullable', 'string', 'regex:/\A[a-z]([-a-z0-9]{0,38}[a-z0-9])?\z/'],
+        ];
+        if ($pack === BuildPack::Inline) {
+            $rules['dockerfile'] = ['required', 'string'];
+        } elseif ($pack !== null) {
+            $rules['git_repository'] = ['required', 'string'];
+            $rules['git_branch'] = ['required', 'string'];
+        }
+        Validator::make($data, $rules, [
             'object_name.regex' => 'A name in Kubernetes has at most 40 small letters, digits and dashes, and starts with a letter.',
         ])->validate();
 

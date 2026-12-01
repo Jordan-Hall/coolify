@@ -80,6 +80,17 @@ class KubernetesController extends Controller
                 new OA\Property(property: 'cluster_issuer', type: 'string', nullable: true),
                 new OA\Property(property: 'storage_class', type: 'string', nullable: true),
                 new OA\Property(property: 'shared_storage_class', type: 'string', nullable: true),
+                new OA\Property(property: 'build_namespace', type: 'string', nullable: true),
+                new OA\Property(property: 'build_repository', type: 'string', nullable: true),
+                new OA\Property(property: 'build_registry_credential_uuid', type: 'string', nullable: true),
+                new OA\Property(property: 'is_build_registry_insecure', type: 'boolean'),
+                new OA\Property(property: 'build_cluster_uuid', type: 'string', nullable: true),
+                new OA\Property(property: 'build_cpu_limit', type: 'string', nullable: true),
+                new OA\Property(property: 'build_memory_limit', type: 'string', nullable: true),
+                new OA\Property(property: 'build_disk_limit', type: 'string', nullable: true),
+                new OA\Property(property: 'build_timeout', type: 'integer'),
+                new OA\Property(property: 'concurrent_builds', type: 'integer'),
+                new OA\Property(property: 'is_build_network_private', type: 'boolean'),
             ])),
             new OA\Response(response: 401, ref: '#/components/responses/401'),
             new OA\Response(response: 403, description: 'Only an admin may do this.'),
@@ -89,12 +100,12 @@ class KubernetesController extends Controller
     )]
     public function settings(Request $request, string $cluster_uuid): JsonResponse
     {
-        return response()->json($this->ownCluster($request, $cluster_uuid)->only(SaveClusterSettings::FIELDS));
+        return response()->json(SaveClusterSettings::report($this->ownCluster($request, $cluster_uuid)));
     }
 
     #[OA\Patch(
         summary: 'Update cluster settings',
-        description: 'How the applications in a cluster serve domains and keep data. Only for the team that the cluster belongs to.',
+        description: 'How the applications in a cluster serve domains, keep data and build images. Only for the team that the cluster belongs to.',
         path: '/kubernetes/{cluster_uuid}/settings',
         operationId: 'update-kubernetes-cluster-settings',
         security: [['bearerAuth' => []]],
@@ -106,15 +117,23 @@ class KubernetesController extends Controller
             new OA\Property(property: 'cluster_issuer', type: 'string', nullable: true),
             new OA\Property(property: 'storage_class', type: 'string', nullable: true),
             new OA\Property(property: 'shared_storage_class', type: 'string', nullable: true),
+            new OA\Property(property: 'build_namespace', type: 'string', nullable: true),
+            new OA\Property(property: 'build_repository', type: 'string', nullable: true),
+            new OA\Property(property: 'build_registry_credential_uuid', type: 'string', nullable: true),
+            new OA\Property(property: 'is_build_registry_insecure', type: 'boolean'),
+            new OA\Property(property: 'build_cluster_uuid', type: 'string', nullable: true),
+            new OA\Property(property: 'build_node_selector', type: 'object', nullable: true),
+            new OA\Property(property: 'build_tolerations', type: 'array', nullable: true, items: new OA\Items(type: 'object')),
+            new OA\Property(property: 'build_cpu_limit', type: 'string', nullable: true),
+            new OA\Property(property: 'build_memory_limit', type: 'string', nullable: true),
+            new OA\Property(property: 'build_disk_limit', type: 'string', nullable: true),
+            new OA\Property(property: 'build_timeout', type: 'integer'),
+            new OA\Property(property: 'concurrent_builds', type: 'integer'),
+            new OA\Property(property: 'is_build_network_private', type: 'boolean'),
+            new OA\Property(property: 'build_networks', type: 'array', nullable: true, items: new OA\Items(type: 'string')),
         ])),
         responses: [
-            new OA\Response(response: 200, description: 'The settings.', content: new OA\JsonContent(type: 'object', properties: [
-                new OA\Property(property: 'ingress_class', type: 'string', nullable: true),
-                new OA\Property(property: 'ingress_namespace', type: 'string', nullable: true),
-                new OA\Property(property: 'cluster_issuer', type: 'string', nullable: true),
-                new OA\Property(property: 'storage_class', type: 'string', nullable: true),
-                new OA\Property(property: 'shared_storage_class', type: 'string', nullable: true),
-            ])),
+            new OA\Response(response: 200, description: 'The settings.', content: new OA\JsonContent(type: 'object')),
             new OA\Response(response: 401, ref: '#/components/responses/401'),
             new OA\Response(response: 403, description: 'Only an admin may do this.'),
             new OA\Response(response: 404, ref: '#/components/responses/404'),
@@ -126,15 +145,15 @@ class KubernetesController extends Controller
         $cluster = $this->ownCluster($request, $cluster_uuid);
         abort_unless($request->user()->can('update', $cluster), 403, 'Only an admin may do this.');
         $data = $request->json()->all();
-        $unknown = array_diff(array_map(strval(...), array_keys($data)), SaveClusterSettings::FIELDS);
+        $unknown = array_diff(array_map(strval(...), array_keys($data)), SaveClusterSettings::ALL_FIELDS);
         try {
             $unknown === [] || throw ValidationException::withMessages(array_fill_keys($unknown, 'This field is not allowed.'));
-            SaveClusterSettings::run($cluster, $data);
+            SaveClusterSettings::run($cluster, $data, $request->user());
         } catch (ValidationException $exception) {
             return response()->json(['message' => 'Validation failed.', 'errors' => $exception->errors()], 422);
         }
 
-        return response()->json($cluster->only(SaveClusterSettings::FIELDS));
+        return response()->json(SaveClusterSettings::report($cluster->refresh()));
     }
 
     private function ownCluster(Request $request, string $uuid): KubernetesCluster

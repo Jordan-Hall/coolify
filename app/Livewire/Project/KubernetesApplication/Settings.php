@@ -3,6 +3,7 @@
 namespace App\Livewire\Project\KubernetesApplication;
 
 use App\Actions\Kubernetes\SaveWorkload;
+use App\Actions\Node\Build\IssueNodeGitCredential;
 use App\Livewire\Project\KubernetesApplication\Concerns\FindsWorkload;
 use App\Models\KubernetesWorkload;
 use App\Models\RegistryCredential;
@@ -24,6 +25,36 @@ class Settings extends Component
         ]],
         'image' => ['Image', 'The next deployment uses it. Coolify looks up the digest once, so every pod runs the same image.', [
             'image' => ['text', 'Image', 'For example ghcr.io/owner/app:1.2'], 'registry_credential_uuid' => ['credential', 'Registry credential', null],
+        ]],
+        'source' => ['Git source', 'Where Coolify reads the code for each build.', [
+            'git_repository' => ['text', 'Repository', 'HTTPS or SSH Git URL.'], 'git_branch' => ['text', 'Branch', null],
+            'git_commit_sha' => ['text', 'Commit SHA', 'Empty or HEAD builds the tip of the branch.'],
+            'github_app_uuid' => ['github_app', 'GitHub App', 'Used for private repositories over HTTPS.'],
+            'private_key_uuid' => ['private_key', 'Deploy key', 'Used for private repositories over SSH.'],
+            'watch_paths' => ['area', 'Watch paths', 'One glob per line. Empty builds on every push.'],
+            'is_git_submodules_enabled' => ['bool', 'Git submodules', null],
+            'is_git_lfs_enabled' => ['bool', 'Git LFS', null],
+            'is_git_shallow_clone_enabled' => ['bool', 'Shallow clone', null],
+        ]],
+        'build' => ['Build', 'How the cluster builds an image from the source. Each deployment pins the digest it built.', [
+            'build_pack' => ['choice', 'Build pack', null, ['railpack' => 'Railpack', 'nixpacks' => 'Nixpacks', 'dockerfile' => 'Dockerfile', 'inline' => 'Inline Dockerfile', 'static' => 'Static']],
+            'base_directory' => ['text', 'Base directory', 'Relative to the root of the repository.'],
+            'dockerfile_location' => ['text', 'Dockerfile location', 'Relative to the base directory.'],
+            'publish_directory' => ['text', 'Publish directory', 'Served by Nginx when static or Nixpacks static.'],
+            'build_target' => ['text', 'Docker target stage', null],
+            'static_image' => ['text', 'Static server image', 'Empty uses the default unprivileged Nginx image.'],
+            'is_spa' => ['bool', 'Single-page application (SPA fallback to index.html)', null],
+            'dockerfile' => ['area', 'Dockerfile', 'Used when the build pack is Inline Dockerfile.'],
+            'install_command' => ['text', 'Install command', null],
+            'build_command' => ['text', 'Build command', null],
+            'build_start_command' => ['text', 'Start command', null],
+            'custom_nginx_configuration' => ['area', 'Custom Nginx configuration', 'Empty uses the default configuration for static or SPA sites.'],
+            'build_repository' => ['text', 'Image repository override', 'Empty pushes to the build repository of the cluster.'],
+            'registry_credential_uuid' => ['credential', 'Registry credential', 'Used to push to the image repository override or pull private base images.'],
+            'use_build_secrets' => ['bool', 'Pass build-time variables as BuildKit secrets', null],
+            'inject_build_args_to_dockerfile' => ['bool', 'Inject build-time ARG declarations into Dockerfile', null],
+            'include_source_commit_in_build' => ['bool', 'Include SOURCE_COMMIT build argument', null],
+            'disable_build_cache' => ['bool', 'Disable BuildKit layer cache', null],
         ]],
         'container' => ['Container', 'One part of the command on each line. Without one, the image decides.', [
             'command' => ['lines', 'Entrypoint', 'It takes the place of the entrypoint of the image.'], 'arguments' => ['lines', 'Start command', 'It takes the place of the command of the image.'],
@@ -82,7 +113,8 @@ class Settings extends Component
 
     /** Only for who may see secrets, because people write them here. */
     private const array SENSITIVE = ['command', 'arguments', 'pre_deployment_command', 'post_deployment_command', 'health_check_command', 'custom_labels',
-        'http_basic_auth_username', 'http_basic_auth_password', 'ingress_request_headers', 'ingress_response_headers'];
+        'http_basic_auth_username', 'http_basic_auth_password', 'ingress_request_headers', 'ingress_response_headers',
+        'dockerfile', 'custom_nginx_configuration', 'install_command', 'build_command', 'build_start_command'];
 
     #[Locked]
     public string $card;
@@ -133,7 +165,21 @@ class Settings extends Component
     /** Is there anything on the card that Coolify may change? */
     public static function isFor(string $card, KubernetesWorkload $workload): bool
     {
-        return ! $workload->isAdopted() || array_intersect(array_keys(self::CARDS[$card][2]), SaveWorkload::adoptedSettings($workload)) !== [];
+        return match ($card) {
+            'source' => $workload->buildsFromGit(),
+            'build' => $workload->buildsFromSource(),
+            'image' => ! $workload->buildsFromSource() && (! $workload->isAdopted() || array_intersect(array_keys(self::CARDS[$card][2]), SaveWorkload::adoptedSettings($workload)) !== []),
+            default => ! $workload->isAdopted() || array_intersect(array_keys(self::CARDS[$card][2]), SaveWorkload::adoptedSettings($workload)) !== [],
+        };
+    }
+
+    /** Fills the default Nginx configuration for a static or SPA site into the form. */
+    public function generateNginxConfiguration(): void
+    {
+        abort_unless($this->card === 'build', 404);
+        $this->authorize('update', $this->workload);
+        $this->authorize('viewSensitive', $this->workload);
+        $this->values['custom_nginx_configuration'] = defaultNginxConfiguration(($this->values['is_spa'] ?? false) ? 'spa' : 'static');
     }
 
     private function fillForm(): void
@@ -157,6 +203,8 @@ class Settings extends Component
     {
         $value = match ($key) {
             'registry_credential_uuid' => $this->workload->registryCredential?->uuid,
+            'github_app_uuid' => $this->workload->githubApp?->uuid,
+            'private_key_uuid' => $this->workload->privateKey?->uuid,
             'http_basic_auth_password' => null,
             default => $this->workload->{$key},
         };
@@ -216,13 +264,21 @@ class Settings extends Component
     public function render(): View
     {
         [$title, $help] = self::CARDS[$this->card];
+        $fields = $this->fields();
+        $canUseCredentials = auth()->user()->can('useTeamCredentials', $this->workload);
 
         return view('livewire.project.kubernetes-application.settings', [
-            'title' => $title, 'help' => $help, 'fields' => $this->fields(),
+            'title' => $title, 'help' => $help, 'fields' => $fields,
             'canUpdate' => auth()->user()->can('update', $this->workload),
-            'credentials' => array_key_exists('registry_credential_uuid', $this->fields()) && auth()->user()->can('useTeamCredentials', $this->workload)
+            'credentials' => array_key_exists('registry_credential_uuid', $fields) && $canUseCredentials
                 ? RegistryCredential::query()->where('team_id', $this->workload->team_id)->orderBy('name')->get(['uuid', 'name', 'registry'])
                 : collect(array_filter([$this->workload->registryCredential])),
+            'githubApps' => array_key_exists('github_app_uuid', $fields) && $canUseCredentials
+                ? IssueNodeGitCredential::githubApps($this->workload->team_id)->orderBy('name')->get(['uuid', 'name'])
+                : collect(array_filter([$this->workload->githubApp])),
+            'privateKeys' => array_key_exists('private_key_uuid', $fields) && $canUseCredentials
+                ? IssueNodeGitCredential::privateKeys($this->workload->team_id)->orderBy('name')->get(['uuid', 'name'])
+                : collect(array_filter([$this->workload->privateKey])),
         ]);
     }
 }

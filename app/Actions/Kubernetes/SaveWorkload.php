@@ -2,6 +2,7 @@
 
 namespace App\Actions\Kubernetes;
 
+use App\Actions\Node\Build\IssueNodeGitCredential;
 use App\Actions\Node\CreateClusterDockerImageWorkload;
 use App\Actions\Node\UpdateNodeWorkloadDomains;
 use App\Actions\Node\UpdateNodeWorkloadProxyOptions;
@@ -9,6 +10,10 @@ use App\Actions\Node\UpdateNodeWorkloadSettings;
 use App\Models\KubernetesWorkload;
 use App\Models\RegistryCredential;
 use App\Models\User;
+use App\Rules\ManualWebhookSecret;
+use App\Rules\ValidGitBranch;
+use App\Rules\ValidGitRepositoryUrl;
+use App\Services\Kubernetes\Build\BuildPack;
 use App\Services\Kubernetes\Deploy\PodProfile;
 use App\Services\Kubernetes\Deploy\Quantity;
 use App\Services\Kubernetes\Deploy\TakenDomains;
@@ -33,6 +38,10 @@ final class SaveWorkload
 
     private const array REDIRECTS = ['www_redirect', 'force_https', 'permanent_redirect'];
 
+    private const array WEBHOOK_SECRETS = ['manual_webhook_secret_github', 'manual_webhook_secret_gitlab', 'manual_webhook_secret_bitbucket', 'manual_webhook_secret_gitea'];
+
+    private const array PATH_RULES = ['nullable', 'string', 'max:512', 'regex:/^\/?[A-Za-z0-9._\/-]*$/', 'not_regex:/(^|\/)\.\.(\/|$)/'];
+
     /** What an adopted application may change, in addition to what does not reach the cluster. */
     private const array ADOPTED = ['image' => ['image'], 'replicas' => ['replicas'], 'resources' => ['cpu_request', 'cpu_limit', 'memory_request', 'memory_limit'], 'env' => []];
 
@@ -53,7 +62,7 @@ final class SaveWorkload
     /** @return list<string> The settings that run() accepts. */
     public static function settings(): array
     {
-        return [...array_filter(array_keys(self::rules()), fn (string $key): bool => ! str_contains($key, '*')), 'start_command', ...self::PROXY, ...self::REDIRECTS, 'domain_routes', 'registry_credential_uuid'];
+        return [...array_filter(array_keys(self::rules()), fn (string $key): bool => ! str_contains($key, '*')), 'start_command', ...self::PROXY, ...self::REDIRECTS, ...self::WEBHOOK_SECRETS, 'domain_routes', 'registry_credential_uuid', 'github_app_uuid', 'private_key_uuid'];
     }
 
     /**
@@ -66,7 +75,13 @@ final class SaveWorkload
         Gate::forUser($user)->authorize('update', $workload);
         $data = Arr::only($data, self::settings());
         self::refuseForeign($workload, $data);
-        $values = [...self::plain($data), ...self::startCommand($data), ...self::credential($workload, $data, $user)];
+        $values = [
+            ...self::plain($data),
+            ...self::startCommand($data),
+            ...self::credential($workload, $data, $user),
+            ...self::gitCredentials($workload, $data, $user),
+            ...self::webhookSecrets($workload, $data),
+        ];
         if (($proxy = Arr::only($data, self::PROXY)) !== []) {
             $values = [...$values, ...UpdateNodeWorkloadProxyOptions::validated($workload, $proxy, $user)];
         }
@@ -150,7 +165,24 @@ final class SaveWorkload
             'health_check_retries' => ['integer', 'between:1,1000'], 'health_check_start_period' => ['integer', 'between:0,3600'],
             'pre_deployment_command' => ['nullable', 'string', 'max:10000', $name], 'post_deployment_command' => ['nullable', 'string', 'max:10000', $name],
             'deployment_command_timeout' => ['integer', 'between:1,86400'],
-            ...array_fill_keys(['is_auto_cancel_enabled', 'is_auto_deploy_enabled', 'is_env_sorting_enabled', 'include_coolify_default_variables', 'redact_all_env_values_in_logs'], ['boolean']),
+            'build_pack' => ['nullable', 'string', Rule::enum(BuildPack::class)],
+            'git_repository' => ['nullable', 'string', 'max:2048', new ValidGitRepositoryUrl],
+            'git_branch' => ['nullable', 'string', 'max:255', new ValidGitBranch],
+            'git_commit_sha' => ['nullable', 'string', 'max:64', 'regex:/\A(HEAD|[0-9a-f]{40}|[0-9a-f]{64})\z/'],
+            'base_directory' => self::PATH_RULES,
+            'dockerfile_location' => self::PATH_RULES,
+            'publish_directory' => self::PATH_RULES,
+            'dockerfile' => ['nullable', 'string', 'max:100000', $name],
+            'build_target' => ValidationPatterns::dockerTargetRules(),
+            'install_command' => ['nullable', 'string', 'max:10000', $name],
+            'build_command' => ['nullable', 'string', 'max:10000', $name],
+            'build_start_command' => ['nullable', 'string', 'max:10000', $name],
+            'static_image' => ['nullable', 'string', 'max:1000', self::imageRule(nullable: true)],
+            'custom_nginx_configuration' => ['nullable', 'string', 'max:100000', $name],
+            'watch_paths' => ['nullable', 'string', 'max:10000', $name],
+            'build_repository' => ['nullable', 'string', 'max:255', 'regex:'.ValidationPatterns::DOCKER_IMAGE_NAME_PATTERN, 'not_regex:/@/', 'not_regex:/^localhost\//'],
+            ...array_fill_keys(['is_auto_cancel_enabled', 'is_auto_deploy_enabled', 'is_env_sorting_enabled', 'include_coolify_default_variables', 'redact_all_env_values_in_logs',
+                'is_spa', 'is_git_submodules_enabled', 'is_git_lfs_enabled', 'is_git_shallow_clone_enabled', 'use_build_secrets', 'inject_build_args_to_dockerfile', 'include_source_commit_in_build', 'disable_build_cache'], ['boolean']),
         ];
     }
 
@@ -169,16 +201,17 @@ final class SaveWorkload
             'cpu_request.regex' => 'A CPU amount is a number of cores such as 0.5, or of thousandths such as 500m.', 'cpu_limit.regex' => 'A CPU amount is a number of cores such as 0.5, or of thousandths such as 500m.',
             'memory_request.regex' => 'A memory amount has a unit, such as 512Mi or 2Gi.', 'memory_limit.regex' => 'A memory amount has a unit, such as 512Mi or 2Gi.',
             'health_check_path.regex' => 'The path of the health check starts with a / and has no spaces.',
+            'build_repository.regex' => 'Enter an image repository without a tag, for example ghcr.io/acme/api.',
+            'build_repository.not_regex' => 'Enter an image repository in a registry, without a digest.',
+            'git_commit_sha.regex' => 'Enter HEAD or a full commit SHA.',
         ])->validate();
         foreach ($values as $key => $value) {
             $values[$key] = match (true) {
                 in_array('integer', $rules[$key], true) && $value !== null => (int) $value,
                 in_array($key, ['ports', 'published_ports'], true) => array_map(intval(...), $value),
+                in_array($key, ['image', 'static_image', 'build_repository', 'git_repository', 'git_branch', 'git_commit_sha', 'build_target'], true) && is_string($value) => trim($value) === '' ? null : trim($value),
                 default => $value,
             };
-        }
-        if (isset($values['image'])) {
-            $values['image'] = trim($values['image']);
         }
 
         return $values;
@@ -199,12 +232,15 @@ final class SaveWorkload
 
     private static function credential(KubernetesWorkload $workload, array $data, User $user): array
     {
-        $image = (string) ($data['image'] ?? $workload->image);
+        $pack = array_key_exists('build_pack', $data) ? BuildPack::tryFrom((string) $data['build_pack']) : $workload->build_pack;
+        $target = $pack === null
+            ? (string) ($data['image'] ?? $workload->image)
+            : (array_key_exists('build_repository', $data) ? (string) ($data['build_repository'] ?? '') : (string) ($workload->build_repository ?? ''));
         if (! array_key_exists('registry_credential_uuid', $data)) {
             $kept = $workload->registryCredential;
 
             // It stays out of the cluster when it is for another registry.
-            return $kept !== null && ! $kept->matchesImage($image) ? ['registry_credential_id' => null] : [];
+            return $kept !== null && $target !== '' && ! $kept->matchesImage($target) ? ['registry_credential_id' => null] : [];
         }
         if (blank($data['registry_credential_uuid'])) {
             return ['registry_credential_id' => null];
@@ -213,7 +249,7 @@ final class SaveWorkload
         if ($credential === null) {
             throw ValidationException::withMessages(['registry_credential_uuid' => 'Select a registry credential of this team.']);
         }
-        if (! $credential->matchesImage($image)) {
+        if ($target !== '' && ! $credential->matchesImage($target)) {
             throw ValidationException::withMessages(['registry_credential_uuid' => "This credential is for {$credential->registry}, but the image is in another registry."]);
         }
         if ($credential->id !== $workload->registry_credential_id) {
@@ -221,6 +257,63 @@ final class SaveWorkload
         }
 
         return ['registry_credential_id' => $credential->id];
+    }
+
+    /** @return array<string, ?int> */
+    private static function gitCredentials(KubernetesWorkload $workload, array $data, User $user): array
+    {
+        $updates = [];
+        if (array_key_exists('github_app_uuid', $data)) {
+            if (blank($data['github_app_uuid'])) {
+                $updates['github_app_id'] = null;
+            } else {
+                $app = is_string($data['github_app_uuid']) ? IssueNodeGitCredential::githubApps($workload->team_id)->where('uuid', $data['github_app_uuid'])->first() : null;
+                if ($app === null) {
+                    throw ValidationException::withMessages(['github_app_uuid' => 'Select an installed GitHub App of this team.']);
+                }
+                if ($app->id !== $workload->github_app_id) {
+                    Gate::forUser($user)->authorize('useTeamCredentials', $workload);
+                }
+                $updates['github_app_id'] = $app->id;
+            }
+        }
+        if (array_key_exists('private_key_uuid', $data)) {
+            if (blank($data['private_key_uuid'])) {
+                $updates['private_key_id'] = null;
+            } else {
+                $key = is_string($data['private_key_uuid']) ? IssueNodeGitCredential::privateKeys($workload->team_id)->where('uuid', $data['private_key_uuid'])->first() : null;
+                if ($key === null) {
+                    throw ValidationException::withMessages(['private_key_uuid' => 'Select a deploy key of this team.']);
+                }
+                if ($key->id !== $workload->private_key_id) {
+                    Gate::forUser($user)->authorize('useTeamCredentials', $workload);
+                }
+                $updates['private_key_id'] = $key->id;
+            }
+        }
+        $appId = array_key_exists('github_app_id', $updates) ? $updates['github_app_id'] : $workload->github_app_id;
+        $keyId = array_key_exists('private_key_id', $updates) ? $updates['private_key_id'] : $workload->private_key_id;
+        if ($appId !== null && $keyId !== null) {
+            throw ValidationException::withMessages(['github_app_uuid' => 'Use a GitHub App or a deploy key, not both.']);
+        }
+
+        return $updates;
+    }
+
+    /** @return array<string, ?string> */
+    private static function webhookSecrets(KubernetesWorkload $workload, array $data): array
+    {
+        $subset = Arr::only($data, self::WEBHOOK_SECRETS);
+        if ($subset === []) {
+            return [];
+        }
+        $rules = [];
+        foreach (array_keys($subset) as $field) {
+            $rules[$field] = ['nullable', 'string', 'max:255', new ManualWebhookSecret($workload->{$field})];
+        }
+        $validated = Validator::make($subset, $rules)->validate();
+
+        return array_map(fn (?string $value): ?string => $value === '' ? null : $value, $validated);
     }
 
     private static function refuseForeign(KubernetesWorkload $workload, array $data): void
@@ -242,6 +335,9 @@ final class SaveWorkload
         $now = match ($key) {
             'start_command' => $workload->arguments ?? [],
             'registry_credential_uuid' => $workload->registryCredential?->uuid,
+            'github_app_uuid' => $workload->githubApp?->uuid,
+            'private_key_uuid' => $workload->privateKey?->uuid,
+            'build_pack' => $workload->build_pack?->value,
             'pod_profile' => $workload->pod_profile->value,
             default => $workload->{$key},
         };
@@ -283,9 +379,12 @@ final class SaveWorkload
         return $route;
     }
 
-    private static function imageRule(): Closure
+    private static function imageRule(bool $nullable = false): Closure
     {
-        return function (string $attribute, mixed $value, Closure $fail): void {
+        return function (string $attribute, mixed $value, Closure $fail) use ($nullable): void {
+            if ($nullable && ($value === null || $value === '')) {
+                return;
+            }
             $image = is_string($value) ? trim($value) : '';
             [$rest, $digest] = str_contains($image, '@') ? explode('@', $image, 2) : [$image, null];
             $tag = preg_match('/:([^:\/]+)\z/', $rest, $match) === 1 ? $match[1] : null;

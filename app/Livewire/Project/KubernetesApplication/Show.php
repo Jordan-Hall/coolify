@@ -34,7 +34,7 @@ class Show extends Component
 
     /** The cards of settings of a section. */
     private const array CARDS = [
-        'general' => ['details', 'image', 'container', 'commands'], 'domains' => ['redirects', 'proxy'], 'ports' => ['ports'],
+        'general' => ['details', 'image', 'source', 'build', 'container', 'commands'], 'domains' => ['redirects', 'proxy'], 'ports' => ['ports'],
         'advanced' => ['advanced'], 'healthcheck' => ['healthcheck'], 'expert' => ['expert'], 'scaling' => ['scaling', 'draining'], 'resource-limits' => ['limits', 'gpu'],
     ];
 

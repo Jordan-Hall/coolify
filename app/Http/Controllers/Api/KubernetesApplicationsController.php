@@ -41,7 +41,7 @@ class KubernetesApplicationsController extends Controller
     private const int MOST_BYTES = 1024 * 1024;
 
     /** What may hold a secret. */
-    private const array SECRET = ['command', 'arguments', 'pre_deployment_command', 'post_deployment_command', 'health_check_command', 'http_basic_auth_username', 'ingress_request_headers', 'ingress_response_headers', 'custom_labels'];
+    private const array SECRET = ['command', 'arguments', 'pre_deployment_command', 'post_deployment_command', 'health_check_command', 'http_basic_auth_username', 'ingress_request_headers', 'ingress_response_headers', 'custom_labels', 'dockerfile', 'custom_nginx_configuration', 'install_command', 'build_command', 'build_start_command'];
 
     #[OA\Get(
         summary: 'List applications',
@@ -489,7 +489,7 @@ class KubernetesApplicationsController extends Controller
     /** @return array<string, mixed> */
     private function report(KubernetesWorkload $workload): array
     {
-        $workload->loadMissing(['cluster', 'project', 'environment', 'registryCredential']);
+        $workload->loadMissing(['cluster', 'project', 'environment', 'registryCredential', 'githubApp', 'privateKey']);
         $settings = Arr::except(Arr::only($workload->attributesToArray(), SaveWorkload::settings()), ['domain_routes', ...$this->readsSecrets($workload) ? [] : self::SECRET]);
 
         return [
@@ -500,6 +500,8 @@ class KubernetesApplicationsController extends Controller
             'is_maintenance_enabled' => $workload->is_maintenance_enabled, 'is_deleting' => $workload->deleting_at !== null, 'active_deployment_uuid' => $workload->active()?->uuid,
             'domains' => array_map(fn (array $route): string => $route['scheme'].'://'.$route['host'].':'.$route['port'].rtrim($route['path'] ?? '', '/'), $workload->domain_routes ?? []),
             'registry_credential_uuid' => $workload->registryCredential?->uuid,
+            'github_app_uuid' => $workload->githubApp?->uuid,
+            'private_key_uuid' => $workload->privateKey?->uuid,
             ...$settings,
             'created_at' => $workload->created_at, 'updated_at' => $workload->updated_at,
         ];

@@ -18,8 +18,19 @@
                     @elseif ($kind === 'credential')
                         <x-forms.listbox id="values.{{ $key }}" :label="$label" :helper="$helper" :disabled="! $canUpdate"
                             :options="collect([['value' => '', 'label' => 'None']])->concat($credentials->map(fn ($one) => ['value' => $one->uuid, 'label' => $one->name.' ('.$one->registry.')']))->all()" />
+                    @elseif ($kind === 'github_app')
+                        <x-forms.listbox id="values.{{ $key }}" :label="$label" :helper="$helper" :disabled="! $canUpdate"
+                            :options="collect([['value' => '', 'label' => 'None']])->concat($githubApps->map(fn ($one) => ['value' => $one->uuid, 'label' => $one->name]))->all()" />
+                    @elseif ($kind === 'private_key')
+                        <x-forms.listbox id="values.{{ $key }}" :label="$label" :helper="$helper" :disabled="! $canUpdate"
+                            :options="collect([['value' => '', 'label' => 'None']])->concat($privateKeys->map(fn ($one) => ['value' => $one->uuid, 'label' => $one->name]))->all()" />
                     @elseif (in_array($kind, ['lines', 'numbers', 'pairs', 'headers', 'area'], true))
                         <x-forms.textarea id="values.{{ $key }}" :label="$label" :helper="$helper" rows="3" monospace :disabled="! $canUpdate" />
+                        @if ($key === 'custom_nginx_configuration' && $canUpdate)
+                            <div class="mt-2">
+                                <x-forms.button type="button" wire:click="generateNginxConfiguration">Generate default Nginx configuration</x-forms.button>
+                            </div>
+                        @endif
                     @else
                         <x-forms.input id="values.{{ $key }}" :label="$label" :helper="$helper" :disabled="! $canUpdate"
                             :type="$kind === 'text' ? 'text' : $kind" :autocomplete="$kind === 'password' ? 'new-password' : 'off'" />

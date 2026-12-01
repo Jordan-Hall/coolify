@@ -75,15 +75,8 @@ class Webhooks extends Component
     public function mount()
     {
         $this->deploywebhook = generateDeployWebhook($this->resource);
-        if ($this->resource instanceof KubernetesWorkload) {
-            $this->isApplication = false;
-            $this->isGitBased = false;
-            $this->repositoryWebhookSettingsUrl = null;
-
-            return;
-        }
-        if ($this->resource instanceof NodeWorkload) {
-            // A cluster application has no type of its own; one that builds from Git shows the v4 application page.
+        if ($this->resource instanceof KubernetesWorkload || $this->resource instanceof NodeWorkload) {
+            // A cluster or Kubernetes application has no type of its own; one that builds from Git shows the v4 application page.
             $this->isApplication = $this->resource->buildsFromSource();
             $this->isGitBased = $this->resource->buildsFromGit();
             $this->repositoryWebhookSettingsUrl = str_starts_with((string) $this->resource->git_repository, 'https://')

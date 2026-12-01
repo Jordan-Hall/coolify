@@ -626,7 +626,7 @@ class Select extends Component
 
     private function typeRunsOnKubernetes(): bool
     {
-        return ($this->type ?? '') === 'docker-image';
+        return in_array($this->type ?? '', ['docker-image', 'public', 'private-gh-app', 'private-deploy-key', 'dockerfile'], true);
     }
 
     /** A namespace of a Kubernetes cluster. */

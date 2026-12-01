@@ -109,6 +109,51 @@ class KubernetesWorkload extends BaseModel
         return $this->belongsTo(RegistryCredential::class);
     }
 
+    public function githubApp(): BelongsTo
+    {
+        return $this->belongsTo(GithubApp::class);
+    }
+
+    public function privateKey(): BelongsTo
+    {
+        return $this->belongsTo(PrivateKey::class);
+    }
+
+    public function previewOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'preview_of_id');
+    }
+
+    public function previews(): HasMany
+    {
+        return $this->hasMany(self::class, 'preview_of_id')->orderBy('pull_request_id');
+    }
+
+    public function preview_environment_variables(): MorphMany
+    {
+        return $this->morphMany(EnvironmentVariable::class, 'resourceable')->where('is_preview', true);
+    }
+
+    public function buildsFromSource(): bool
+    {
+        return $this->build_pack !== null;
+    }
+
+    public function buildsFromGit(): bool
+    {
+        return $this->build_pack?->hasRepository() ?? false;
+    }
+
+    public function isPreview(): bool
+    {
+        return $this->preview_of_id !== null;
+    }
+
+    public function canHavePreviews(): bool
+    {
+        return ! $this->isPreview() && ! $this->isAdopted() && $this->buildsFromGit();
+    }
+
     public function volumes(): HasMany
     {
         return $this->hasMany(KubernetesVolume::class);

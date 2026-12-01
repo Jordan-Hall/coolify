@@ -114,6 +114,48 @@
                     </div>
                 </x-application.settings-section>
             </form>
+            <form wire:submit="saveBuildSettings">
+                <x-application.settings-section id="kubernetes-cluster-builds" title="Image Builds"
+                    helper="Where and how this cluster builds images from Git repositories and Dockerfiles.">
+                    <x-slot:actions><x-forms.button type="submit">Save</x-forms.button></x-slot:actions>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <x-forms.input id="builds.build_namespace" label="Build namespace"
+                                helper="Existing namespace where BuildKit Jobs run. Empty disables builds on this cluster." list="cluster-build_namespace" />
+                            <datalist id="cluster-build_namespace">
+                                @foreach ($choices['build_namespace'] ?? [] as $choice)
+                                    <option value="{{ $choice }}"></option>
+                                @endforeach
+                            </datalist>
+                        </div>
+                        <x-forms.input id="builds.build_repository" label="Build image repository"
+                            helper="Registry and repository where built images are pushed, such as ghcr.io/acme/apps." />
+                        <x-forms.listbox id="builds.build_registry_credential_uuid" label="Registry credential"
+                            helper="Credentials to push and pull built images."
+                            :options="collect([['value' => '', 'label' => 'None']])->concat($credentials->map(fn ($one) => ['value' => $one->uuid, 'label' => $one->name.' ('.$one->registry.')']))->all()" />
+                        <x-forms.listbox id="builds.build_cluster_uuid" label="Build cluster"
+                            helper="Delegate image builds to another Kubernetes cluster of this team."
+                            :options="collect([['value' => '', 'label' => 'This cluster']])->concat($buildClusters->map(fn ($one) => ['value' => $one->uuid, 'label' => $one->name]))->all()" />
+                        <x-forms.input id="builds.build_cpu_limit" label="CPU limit" helper="For example 2 or 1500m." />
+                        <x-forms.input id="builds.build_memory_limit" label="Memory limit" helper="For example 4Gi." />
+                        <x-forms.input id="builds.build_disk_limit" label="Disk limit" helper="For example 20Gi." />
+                        <x-forms.input id="builds.build_timeout" type="number" label="Build timeout (seconds)" />
+                        <x-forms.input id="builds.concurrent_builds" type="number" label="Concurrent builds" />
+                        <div class="flex flex-col gap-2 pt-2">
+                            <x-forms.checkbox id="builds.is_build_registry_insecure" label="Allow insecure HTTP registry" />
+                            <x-forms.checkbox id="builds.is_build_network_private" label="Allow builds to reach private cluster networks" />
+                        </div>
+                        <div class="sm:col-span-2">
+                            <x-forms.textarea id="builds.build_node_selector" label="Build server labels"
+                                helper="One on each line, such as role=builder" rows="2" monospace />
+                        </div>
+                        <div class="sm:col-span-2">
+                            <x-forms.textarea id="builds.build_networks" label="Additional allowed build CIDRs"
+                                helper="One CIDR per line, such as 10.20.0.0/16." rows="2" monospace />
+                        </div>
+                    </div>
+                </x-application.settings-section>
+            </form>
             <form wire:submit="changeCredential">
                 <x-application.settings-section title="Access" collapsible
                     helper="Another address or login for this cluster. The current one stays until the new one works.">
