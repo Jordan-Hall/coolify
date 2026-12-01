@@ -19,6 +19,26 @@ defaults:
     shell: bash
 
 jobs:
+  installer:
+    name: Test the installer
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04 # https://github.com/actions/runner-images
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the installer
+        working-directory: kubernetes/coolifyctl
+        run: |
+          rustup toolchain install
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
+
   suite:
     name: Run the suite (${{ matrix.side }})
     if: ${{ github.repository != 'coollabsio/coolify' }}

@@ -37,3 +37,4 @@ docker/coolify-terminal/node_modules
 !/storage/pail/.gitignore
 /storage/framework/**
 !/storage/framework/**/.gitignore
+kubernetes/coolifyctl

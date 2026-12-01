@@ -62,14 +62,15 @@ it('checks the suite before the release build', function () {
     expect(last($jobs['check']['steps'])['run'])->toBe('scripts/check-suite-run.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"')
         ->and(last($jobs['check']['steps']))->not->toHaveKeys(['if', 'continue-on-error'])
         ->and($jobs['build']['needs'])->toBe('check')
-        ->and($jobs['publish']['needs'])->toBe('build');
+        ->and($jobs['kubernetes']['needs'])->toBe('build')
+        ->and($jobs['publish']['needs'])->toBe(['build', 'kubernetes']);
 });
 
 // Test code in the release run could upload an artifact that the publishing job takes for a built image.
 it('runs no suite code in the release run', function () {
     $jobs = suiteWorkflow('fork-release')['jobs'];
 
-    expect(array_keys($jobs))->toBe(['check', 'build', 'publish'])
+    expect(array_keys($jobs))->toBe(['check', 'build', 'kubernetes', 'publish'])
         ->and(array_column($jobs, 'uses'))->toBe(['$/.github/workflows/build.yaml'])
         ->and(json_encode($jobs))->not->toContain('ci-suite', 'npm ', 'composer ')
         ->and(suiteWorkflow()['on'])->not->toHaveKey('workflow_call');

@@ -315,3 +315,17 @@ it('publishes the environment template under a name a GitHub release keeps', fun
     }
     exec('rm -rf '.escapeshellarg($dir));
 });
+
+it('adds the files of another directory to the release and its checksums', function () {
+    $dir = forkAssetsTempDir();
+    mkdir("$dir/extra");
+    $args = [FORK_ASSETS_VERSION, FORK_ASSETS_CDN, FORK_ASSETS_IMAGE];
+
+    expect(forkAssetsRun([...$args, "$dir/empty", "$dir/extra"])['exit'])->toBe(1);
+    file_put_contents("$dir/extra/coolifyctl-linux-amd64", 'program');
+    chmod("$dir/extra/coolifyctl-linux-amd64", 0755);
+
+    expect(forkAssetsRun([...$args, "$dir/release", "$dir/extra"])['exit'])->toBe(0)
+        ->and(file_get_contents("$dir/release/SHA256SUMS"))->toContain(hash('sha256', 'program').'  coolifyctl-linux-amd64')
+        ->and(file_get_contents("$dir/release/install.sh"))->toContain('coolifyctl-linux-$arch');
+});

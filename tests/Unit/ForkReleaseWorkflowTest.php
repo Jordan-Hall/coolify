@@ -18,7 +18,9 @@ it('runs only by hand and never on the upstream repository', function () {
         ->and($workflow['permissions'])->toBe([])
         ->and($workflow['jobs']['check']['if'])->toBe("\${{ github.repository != 'coollabsio/coolify' }}")
         ->and($workflow['jobs']['build']['needs'])->toContain('check')
-        ->and($workflow['jobs']['publish']['needs'])->toBe('build');
+        ->and($workflow['jobs']['kubernetes']['needs'])->toBe('build')
+        ->and($workflow['jobs']['kubernetes']['permissions'])->toBe(['contents' => 'read'])
+        ->and($workflow['jobs']['publish']['needs'])->toBe(['build', 'kubernetes']);
 });
 
 it('publishes only to the registry and releases of the fork', function () {
@@ -32,11 +34,28 @@ it('publishes only to the registry and releases of the fork', function () {
 
 it('makes the release public only after the image and every asset are uploaded', function () {
     $names = array_column(forkWorkflow('fork-release')['jobs']['publish']['steps'], 'name');
+    expect(array_search('Push the chart', $names))->toBeInt()->toBeLessThan(array_search('Create the GitHub release', $names));
     $commands = implode("\n", array_column(forkWorkflow('fork-release')['jobs']['publish']['steps'], 'run'));
 
     expect(array_search('Push the built images', $names))->toBeLessThan(array_search('Create the GitHub release', $names))
         ->and(strpos($commands, '--draft --title'))->toBeInt()
         ->and(strpos($commands, '--draft --title'))->toBeLessThan(strpos($commands, '--draft=false --latest'));
+});
+
+it('publishes the installer and the chart that the read-only job built', function () {
+    $jobs = forkWorkflow('fork-release')['jobs'];
+    $publish = implode("\n", array_column($jobs['publish']['steps'], 'run'));
+
+    expect(implode("\n", array_column($jobs['kubernetes']['steps'], 'run')))->toContain('scripts/kubernetes-assets.sh "$VERSION"')
+        ->and($publish)->toContain('"$RUNNER_TEMP/assets" "$RUNNER_TEMP/kubernetes"')
+        ->and($publish)->toContain('helm push "$RUNNER_TEMP/kubernetes/coolify-chart-$VERSION.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY,,}/charts"')
+        ->and($publish)->not->toContain('cargo');
+});
+
+it('tests the installer in the suite', function () {
+    $job = forkWorkflow('fork-suite')['jobs']['installer'];
+
+    expect(implode("\n", array_column($job['steps'], 'run')))->toContain('cargo fmt --check')->toContain('cargo clippy --all-targets --locked -- -D warnings')->toContain('cargo test --locked');
 });
 
 it('passes the version to shell commands only through the environment', function () {

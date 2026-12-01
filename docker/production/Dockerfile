@@ -10,6 +10,10 @@ ARG POSTGRES_VERSION=18
 ARG NGINX_VERSION=1.31.8-r1
 # https://nodejs.org/en/about/previous-releases
 ARG NODE_VERSION=24.22.1
+# https://github.com/helm/helm/releases, the same as kubernetes/coolifyctl/src/release.rs
+ARG HELM_VERSION=v4.3.2
+ARG HELM_SHA256_AMD64=d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+ARG HELM_SHA256_ARM64=df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0
 # https://pecl.php.net/package/uv
 ARG PHP_UV_VERSION=0.3.0
 # Flux, the Node connection broker (decision 0021). Pin a published ghcr.io/coollabsio/flux tag with its multi-arch digest:
@@ -169,6 +173,21 @@ RUN mkdir -p /usr/local/bin && \
     fi && \
     chmod +x /usr/local/bin/cloudflared
 
+# Install Helm, with which Coolify on Kubernetes upgrades itself
+ARG HELM_VERSION
+ARG HELM_SHA256_AMD64
+ARG HELM_SHA256_ARM64
+RUN set -eux; \
+    case "${TARGETPLATFORM}" in \
+    linux/arm64) HELM_ARCH=arm64; HELM_SHA256="${HELM_SHA256_ARM64}" ;; \
+    *) HELM_ARCH=amd64; HELM_SHA256="${HELM_SHA256_AMD64}" ;; \
+    esac; \
+    curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-${HELM_ARCH}.tar.gz" -o /tmp/helm.tar.gz; \
+    echo "${HELM_SHA256}  /tmp/helm.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/helm.tar.gz -C /usr/local/bin --no-same-owner --strip-components=1 "linux-${HELM_ARCH}/helm"; \
+    rm /tmp/helm.tar.gz; \
+    helm version --short
+
 # Configure PHP
 COPY docker/production/etc/php/conf.d/zzz-custom-php.ini /usr/local/etc/php/conf.d/zzz-custom-php.ini
 ENV PHP_OPCACHE_ENABLE=1
@@ -202,6 +221,9 @@ COPY --chown=www-data:www-data artisan artisan
 COPY --chown=www-data:www-data openapi.yaml ./openapi.yaml
 COPY --chown=www-data:www-data changelogs/ ./changelogs/
 COPY --chown=www-data:www-data release.json upstream.json ./
+COPY --chown=www-data:www-data kubernetes/chart ./kubernetes/chart
+ARG COOLIFY_VERSION
+RUN sed -i -e "s/^version: .*/version: ${COOLIFY_VERSION:-0.0.0}/" -e "s/^appVersion: .*/appVersion: \"${COOLIFY_VERSION:-0.0.0}\"/" kubernetes/chart/coolify/Chart.yaml
 
 RUN composer dump-autoload
 
