@@ -23,7 +23,7 @@ names() { [ ! -d "$1" ] || find -L "$1" -mindepth 1 -maxdepth 1 -type f ! -name 
 source_step() {
     mkdir -p "$SRC"
     [ -n "${REPOSITORY:-}" ] || return 0
-    export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false GIT_LFS_SKIP_SMUDGE=1
+    export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false GIT_ALLOW_PROTOCOL="${GIT_ALLOW_PROTOCOL:-https:http:ssh:git}" GIT_LFS_SKIP_SMUDGE=1
     origin=$(printf '%s' "$REPOSITORY" | sed -nE 's#^(https?://[^/]+).*#\1#p')
     # The credential goes to the host of the repository, and for what somebody else wrote to the repository only.
     scope="$origin"
@@ -39,7 +39,8 @@ source_step() {
         export GIT_SSH_COMMAND="ssh -i /tmp/key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 $check"
     fi
     git config --global advice.detachedHead false
-    [ -n "${COMMIT:-}" ] || fail "no commit is given"
+    printf '%s' "${COMMIT:-}" | grep -qE '^([0-9a-f]{40}|[0-9a-f]{64})$' || fail "${COMMIT:-} is not a commit"
+    case "${GIT_REF:-HEAD}" in -*) fail "$GIT_REF is not a reference" ;; esac
     git init -q -b coolify "$SRC"
     cd "$SRC"
     git remote add origin -- "$REPOSITORY"
@@ -48,6 +49,8 @@ source_step() {
     # A server may not give a commit by its name. Then its branch or pull request leads to it.
     git fetch -q $depth origin "$COMMIT" 2>/tmp/fetch.err || git fetch -q origin "${GIT_REF:-HEAD}" || { cat /tmp/fetch.err >&2; fail "the repository cannot be read"; }
     git checkout -q "$COMMIT" || fail "the repository has no commit $COMMIT"
+    # A key opens every repository of its owner, and what comes next is named by the source.
+    if [ "${UNTRUSTED:-}" = 1 ] && [ -f /tmp/key ]; then rm -f /tmp/key; export GIT_SSH_COMMAND=/bin/false; fi
     if [ "${LFS:-1}" = 1 ] && git ls-files -z -- .gitattributes '*/.gitattributes' | xargs -0 -r grep -qs 'filter=lfs'; then git lfs pull || fail "the LFS files cannot be read"; fi
     if [ "${SUBMODULES:-1}" = 1 ] && [ -f .gitmodules ]; then
         protocols='-c protocol.file.allow=never -c protocol.ext.allow=never'
@@ -73,9 +76,20 @@ static_stage() {
     [ -f "$INLINE/nginx.conf" ] && rm -rf "$1/.coolify-nginx.conf" && cp "$INLINE/nginx.conf" "$1/.coolify-nginx.conf" || fail "there is no nginx configuration"
 }
 
+# A planner follows links, and it has the variables.
+no_links_out() {
+    root=$(realpath "$SRC")
+    find "$SRC" -type l > /tmp/links
+    while IFS= read -r link; do
+        path=$(realpath "$link" 2>/dev/null) || continue
+        case "$path/" in "$root"/*) ;; *) fail "${link#"$SRC/"} leads out of the repository" ;; esac
+    done < /tmp/links
+}
+
 plan_step() {
     rm -rf "$PLAN"; mkdir -p "$PLAN"
     context=$(inside "$SRC" "$BASE_DIRECTORY")
+    case "$BUILD_PACK" in nixpacks | railpack) no_links_out ;; esac
     set --
     for name in $(names "$VARIABLES/args") $(names "$VARIABLES/secrets"); do
         file="$VARIABLES/args/$name"; [ -f "$file" ] || file="$VARIABLES/secrets/$name"
@@ -86,6 +100,7 @@ plan_step() {
             file=$(inside "$context" "${DOCKERFILE:-Dockerfile}")
             [ -f "$file" ] || fail "the repository has no ${DOCKERFILE:-Dockerfile}"
             cp "$file" "$PLAN/Dockerfile"
+            [ ! -L "$file.dockerignore" ] || fail "${DOCKERFILE:-Dockerfile}.dockerignore is a link"
             [ ! -f "$file.dockerignore" ] || cp "$file.dockerignore" "$PLAN/Dockerfile.dockerignore"
             echo "$context" > "$PLAN/context"
             ;;
@@ -96,10 +111,12 @@ plan_step() {
             [ -z "${INSTALL_COMMAND:-}" ] || set -- "$@" --install-cmd "$INSTALL_COMMAND"
             [ -z "${BUILD_COMMAND:-}" ] || set -- "$@" --build-cmd "$BUILD_COMMAND"
             [ -z "${START_COMMAND:-}" ] || set -- "$@" --start-cmd "$START_COMMAND"
-            nixpacks plan "$context" "$@" --format json >"$PLAN/nixpacks.json" 2>"$PLAN/error" || { cat "$PLAN/error" >&2; fail "Nixpacks does not know how to build this"; }
+            nixpacks plan "$context" "$@" --format json >/dev/null 2>/tmp/error || { cat /tmp/error >&2; fail "Nixpacks does not know how to build this"; }
             nixpacks build "$context" "$@" --no-error-without-start --no-cache --out "$PLAN/nixpacks" || fail "Nixpacks cannot plan this"
             # Nixpacks leaves out what Git ignores, and a lock file may be among that.
             cp -a "$context" "$PLAN/context.d"; rm -rf "$PLAN/context.d/.nixpacks"; mv "$PLAN/nixpacks/.nixpacks" "$PLAN/context.d/.nixpacks"
+            # This script has the values of all variables.
+            rm -rf "$PLAN/context.d/.nixpacks/build.sh" "$PLAN/nixpacks"
             cp "$PLAN/context.d/.nixpacks/Dockerfile" "$PLAN/Dockerfile"
             # What Nixpacks declares for a secret would put it in a layer.
             for name in $(names "$VARIABLES/secrets"); do
@@ -142,10 +159,11 @@ plan_step() {
 }
 
 build_step() {
+    case "$(realpath "$PLAN")" in "$(realpath "$WORKSPACE")/plan") ;; *) fail "the plan leads out of the workspace" ;; esac
+    [ -f "$PLAN/context" ] && [ ! -L "$PLAN/context" ] || fail "the plan has no context"
     context=$(cat "$PLAN/context")
     # What the plan names is a directory of this build, whatever the repository links to.
-    case "$(realpath "$context")/" in "$(realpath "$WORKSPACE")"/*) ;; *) fail "the source leads out of the repository" ;; esac
-    case "$(realpath "$PLAN")" in "$(realpath "$WORKSPACE")/plan") ;; *) fail "the plan leads out of the workspace" ;; esac
+    case "$(realpath "$context" 2>/dev/null)/" in "$(realpath "$WORKSPACE")"/*) ;; *) fail "the source leads out of the repository" ;; esac
     insecure=
     [ "${REGISTRY_INSECURE:-}" != 1 ] || insecure=,registry.insecure=true
     set -- --progress=plain --local "context=$context" --local "dockerfile=$PLAN" --metadata-file /tmp/metadata.json
@@ -188,8 +206,8 @@ build_step() {
     if [ "${UNTRUSTED:-}" = 1 ]; then
         # BuildKit has no login here, or a Dockerfile could read every image that the login opens.
         mkdir -p /tmp/nologin
-        DOCKER_CONFIG=/tmp/nologin buildctl build "$@" --output "type=oci,tar=false,dest=$WORKSPACE/image" || fail "the build failed"
-        for image in $IMAGES; do crane push ${insecure:+--insecure} "$WORKSPACE/image" "$image" >/dev/null || fail "the image cannot be pushed"; done
+        DOCKER_CONFIG=/tmp/nologin buildctl build "$@" --output "type=oci,tar=false,dest=/tmp/image" || fail "the build failed"
+        for image in $IMAGES; do crane push ${insecure:+--insecure} /tmp/image "$image" >/dev/null || fail "the image cannot be pushed"; done
     else
         buildctl build "$@" --output "type=image,\"name=$names\",push=true$insecure" || fail "the build failed"
     fi
