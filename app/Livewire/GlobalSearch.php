@@ -284,6 +284,7 @@ class GlobalSearch extends Component
 
         // Navigation depends on the user's permissions, so it is not part of the team-wide cache
         $this->allSearchableItems = $this->navigationItems($teamWide)->merge($resources)
+            ->merge(KubernetesSearchItems::applications(auth()->user()->currentTeam()->id))
             ->merge($teamWide ? KubernetesSearchItems::resources(auth()->user()->currentTeam()->id) : [])->values()->all();
     }
 

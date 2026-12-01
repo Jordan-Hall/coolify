@@ -26,6 +26,7 @@ class Star extends Model
         StandaloneClickhouse::class,
         StandaloneSqlite::class,
         NodeWorkload::class,
+        KubernetesWorkload::class,
     ];
 
     protected $fillable = [

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Project;
 
+use App\Models\KubernetesWorkload;
 use App\Models\NodeStack;
 use App\Models\NodeWorkload;
 use Illuminate\Contracts\View\View;
@@ -18,7 +19,7 @@ class ClusterStatus extends Component
     use AuthorizesRequests;
 
     #[Locked]
-    public NodeWorkload|NodeStack $resource;
+    public NodeWorkload|NodeStack|KubernetesWorkload $resource;
 
     public function mount(): void
     {
@@ -28,7 +29,7 @@ class ClusterStatus extends Component
     public function render(): View
     {
         return view('livewire.project.cluster-status', [
-            'status' => $this->resource->statusSummary(),
+            'status' => $this->resource instanceof KubernetesWorkload ? $this->resource->status() : $this->resource->statusSummary(),
         ]);
     }
 }

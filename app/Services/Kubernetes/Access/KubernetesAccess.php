@@ -123,6 +123,15 @@ final class KubernetesAccess
         return $namespace !== null && ($cluster->team_id === $teamId || $this->granted($teamId, $namespace, Ability::Deploy)) ? $namespace : null;
     }
 
+    /** @return Collection<int, KubernetesNamespace> Every namespace where applications of the team may run, with its cluster. */
+    public function destinations(int $teamId): Collection
+    {
+        return ! kubernetesEnabled() ? collect() : $this->clusters($teamId)->orderBy('name')->get()->flatMap(
+            fn (KubernetesCluster $cluster): Collection => $cluster->namespaces()->current()->orderBy('name')->pluck('name')
+                ->map(fn (string $name): ?KubernetesNamespace => $this->deployable($teamId, $cluster, $name)?->setRelation('cluster', $cluster))->filter()->values()
+        )->values();
+    }
+
     /** Namespaces where nobody writes or opens a terminal through Coolify, also not an owner. */
     public static function isProtected(KubernetesCluster $cluster, string $namespace): bool
     {

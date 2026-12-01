@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesObject;
+use App\Models\KubernetesWorkload;
 use App\Services\Kubernetes\Access\KubernetesAccess;
 
 /** The Ctrl+K search entries of the Kubernetes clusters. They change often, so they are not cached. */
@@ -31,6 +32,18 @@ final class KubernetesSearchItems
             ));
 
         return $items->concat($workloads)->values()->all();
+    }
+
+    /** @return list<array<string, mixed>> The applications of the team that the access grants of the user show, and the address of each. */
+    public static function applications(int $teamId): array
+    {
+        return ! kubernetesEnabled() ? [] : KubernetesWorkload::query()->where('team_id', $teamId)->with(['cluster', 'environment.project'])
+            ->orderBy('name')->limit(self::LIMIT)->get()
+            ->filter(fn (KubernetesWorkload $workload): bool => $workload->link() !== null)
+            ->map(fn (KubernetesWorkload $workload): array => self::item(
+                $workload->name, "Kubernetes application in {$workload->environment->project->name} / {$workload->environment->name}",
+                $workload->link(), implode(' ', [$workload->uuid, $workload->description, $workload->image, $workload->namespace, $workload->cluster->name, ...$workload->urls()]),
+            ) + ['uuid' => $workload->uuid])->values()->all();
     }
 
     private static function item(string $name, string $description, string $link, string $keywords): array

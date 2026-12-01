@@ -6,6 +6,7 @@ use App\Enums\ApplicationDeploymentStatus;
 use App\Models\Application;
 use App\Models\ApplicationDeploymentQueue;
 use App\Models\Environment;
+use App\Models\KubernetesWorkload;
 use App\Models\ResourceLink;
 use App\Models\Server;
 use App\Models\Service;
@@ -282,5 +283,17 @@ class ServerCanvas
                 ->get());
 
         return collect()->concat($applications)->concat($services)->concat($databases)->keyBy('uuid');
+    }
+
+    /**
+     * The applications of the environments that run on Kubernetes, which no Server holds.
+     *
+     * @param  Collection<int, int>  $environmentIds
+     * @return Collection<string, KubernetesWorkload>
+     */
+    public function loadKubernetesResources(Collection $environmentIds): Collection
+    {
+        return ! kubernetesEnabled() ? collect() : KubernetesWorkload::query()->whereIn('environment_id', $environmentIds)
+            ->with(['environment.project', 'cluster'])->get()->toBase()->keyBy('uuid');
     }
 }

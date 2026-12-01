@@ -105,6 +105,12 @@ class KubernetesWorkload extends BaseModel
         return $this->hasMany(KubernetesFile::class)->orderBy('mount_path');
     }
 
+    /** @return list<string> */
+    public function urls(): array
+    {
+        return array_values(array_map(fn (array $route): string => "{$route['scheme']}://{$route['host']}".($route['path'] === '/' ? '' : $route['path']), $this->domain_routes ?? []));
+    }
+
     public function tags(): MorphToMany
     {
         return $this->morphToMany(Tag::class, 'taggable');

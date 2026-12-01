@@ -350,6 +350,7 @@
             resources: [
                 ...@js($applicationsJs),
                 ...@js($nodeWorkloadsJs),
+                ...@js($kubernetesWorkloadsJs),
                 ...@js($postgresqlsJs),
                 ...@js($redisJs),
                 ...@js($mongodbsJs),

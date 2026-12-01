@@ -28,7 +28,6 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     InstanceSettings::forceCreate(['id' => 0, 'is_kubernetes_enabled' => true, 'is_api_enabled' => true]);
-    Route::has('project.kubernetes-application.show') || Route::get('/kw/{project_uuid}/{environment_uuid}/{workload_uuid}', fn () => '')->name('project.kubernetes-application.show');
     Route::getRoutes()->refreshNameLookups();
     config(['constants.coolify.self_hosted' => true]);
     $this->world = new DeployWorld;

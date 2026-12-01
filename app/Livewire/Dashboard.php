@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\RemembersCanvasView;
 use App\Livewire\Dashboard\ClusterMap;
+use App\Models\KubernetesWorkload;
 use App\Models\PrivateKey;
 use App\Models\Project;
 use App\Models\Server;
@@ -155,7 +156,7 @@ class Dashboard extends Component
             ->filter(function (Star $star) use ($user, $teamId): bool {
                 $resource = $star->starrable;
 
-                if (! $resource) {
+                if (! $resource || ($resource instanceof KubernetesWorkload && ! kubernetesEnabled())) {
                     return false;
                 }
 

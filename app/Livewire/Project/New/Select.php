@@ -4,10 +4,12 @@ namespace App\Livewire\Project\New;
 
 use App\Actions\Node\CreateClusterStack;
 use App\Enums\NodeDatabaseType;
+use App\Models\KubernetesNamespace;
 use App\Models\Node;
 use App\Models\NodeCluster;
 use App\Models\Project;
 use App\Models\Server;
+use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\NodeStack\NodeStackCompose;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -156,6 +158,8 @@ class Select extends Component
             'clusterReasons' => $this->current_step === 'targets'
                 ? collect($this->clusters)->mapWithKeys(fn (NodeCluster $cluster): array => [$cluster->uuid => $this->clusterUnavailableReason($cluster)])->filter()->all()
                 : [],
+            'kubernetesTargets' => $this->current_step === 'targets' ? $this->kubernetesTargets() : collect(),
+            'runsOnKubernetes' => $this->typeRunsOnKubernetes(),
         ]);
     }
 
@@ -552,7 +556,7 @@ class Select extends Component
             }
         }
         // Every type shows the clusters, also a type that no cluster runs, so that a single Docker server is never selected silently.
-        if ($this->clusters?->isNotEmpty()) {
+        if ($this->clusters?->isNotEmpty() || $this->kubernetesTargets()->isNotEmpty()) {
             $this->current_step = 'targets';
 
             return;
@@ -612,6 +616,36 @@ class Select extends Component
         $cluster = $this->deployableCluster($clusterUuid);
 
         return $cluster === null ? null : $this->createOnCluster(['cluster' => $cluster->uuid, 'placement' => 'spread'], $cluster);
+    }
+
+    /** @return Collection<int, KubernetesNamespace> */
+    private function kubernetesTargets(): Collection
+    {
+        return app(KubernetesAccess::class)->destinations(currentTeam()->id);
+    }
+
+    private function typeRunsOnKubernetes(): bool
+    {
+        return ($this->type ?? '') === 'docker-image';
+    }
+
+    /** A namespace of a Kubernetes cluster. */
+    public function setKubernetes(string $clusterUuid, string $namespace)
+    {
+        abort_unless($this->kubernetesTargets()->contains(fn (KubernetesNamespace $target): bool => $target->cluster->uuid === $clusterUuid && $target->name === $namespace), 404);
+        if (! $this->typeRunsOnKubernetes()) {
+            $this->dispatch('error', 'Not available on Kubernetes yet.');
+
+            return null;
+        }
+
+        return redirect()->route('project.resource.create', [
+            'project_uuid' => $this->parameters['project_uuid'],
+            'environment_uuid' => $this->parameters['environment_uuid'],
+            'type' => $this->type,
+            'kubernetes' => $clusterUuid,
+            'namespace' => $namespace,
+        ]);
     }
 
     public function setCluster(string $clusterUuid)

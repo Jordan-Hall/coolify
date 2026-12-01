@@ -155,6 +155,10 @@ class SharedVariableCanvas
         };
         $resources = $this->serverCanvas->loadResources($environmentIds);
 
+        if ($scope !== 'server') {
+            $resources = $resources->union($this->serverCanvas->loadKubernetesResources($environmentIds));
+        }
+
         if ($scope === 'server') {
             // {{server.KEY}} resolves against the main server of the resource.
             $resources = $resources->filter(fn (Model $resource) => $this->mainServer($resource)?->id === $owner->id);

@@ -34,6 +34,14 @@ class KubernetesDeployment extends BaseModel
         return $this->belongsTo(KubernetesWorkload::class, 'kubernetes_workload_id')->withoutGlobalScopes();
     }
 
+    public function link(): ?string
+    {
+        return $this->workload->link() === null ? null : route('project.kubernetes-application.deployment.show', [
+            'project_uuid' => $this->workload->project->uuid, 'environment_uuid' => $this->workload->environment->uuid,
+            'workload_uuid' => $this->workload->uuid, 'deployment_uuid' => $this->uuid,
+        ]);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

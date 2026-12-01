@@ -71,7 +71,7 @@ class TagCanvas
     public function resources(int $teamId): Collection
     {
         $environmentIds = Environment::query()->whereHas('project', fn ($query) => $query->where('team_id', $teamId))->pluck('id');
-        $resources = $this->serverCanvas->loadResources($environmentIds);
+        $resources = $this->serverCanvas->loadResources($environmentIds)->union($this->serverCanvas->loadKubernetesResources($environmentIds));
         $resources->groupBy(fn (Model $resource) => $resource::class)
             ->each(fn (Collection $group) => (new EloquentCollection($group->values()->all()))->load('tags'));
 

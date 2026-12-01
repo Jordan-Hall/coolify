@@ -42,6 +42,12 @@ class RegistryCredential extends BaseModel
         return $this->belongsTo(Team::class);
     }
 
+    /** Applications on Kubernetes that pull with this login. */
+    public function kubernetesWorkloads(): HasMany
+    {
+        return $this->hasMany(KubernetesWorkload::class);
+    }
+
     public function workloads(): HasMany
     {
         return $this->hasMany(NodeWorkload::class);
@@ -62,7 +68,7 @@ class RegistryCredential extends BaseModel
     /** Why the credential cannot be deleted yet, or null when it can. */
     public function deletionBlocker(): ?string
     {
-        $count = $this->workloads()->count();
+        $count = $this->workloads()->count() + $this->kubernetesWorkloads()->count();
         if ($count > 0) {
             return "This credential is used by {$count} ".str('application')->plural($count).'. Select another credential there first.';
         }

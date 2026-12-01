@@ -166,7 +166,7 @@ it('finds a domain that a Docker application has, and the other way round', func
     $application->update(['fqdn' => 'https://kube.test:3000/x']);
     $found = checkDomainUsage(resource: $application->fresh());
     expect($found['hasConflicts'])->toBeTrue()->and($found['conflicts'][0])->toMatchArray(['resource_type' => 'kubernetes-application', 'resource_uuid' => $this->world->workload->uuid]);
-})->skip(fn () => ! Route::has('project.kubernetes-application.show'), 'The screens are not there yet.');
+});
 
 it('uses a login of its own team and registry only, and only with the right to', function () {
     $make = fn (array $data): RegistryCredential => RegistryCredential::query()->create($data + ['team_id' => $this->world->team->id, 'name' => 'r', 'registry' => 'ghcr.io', 'username' => 'me', 'password' => 'p']);
