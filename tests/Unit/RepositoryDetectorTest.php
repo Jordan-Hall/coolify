@@ -6,6 +6,9 @@ use App\Models\ApplicationSetting;
 use App\Models\Server;
 use App\Services\RepositoryDetector;
 use Symfony\Component\Process\Process;
+use Tests\TestCase;
+
+uses(TestCase::class);
 
 function repositoryDetector(string $repository = 'https://github.com/test/repo', string $baseDirectory = '/'): RepositoryDetector
 {

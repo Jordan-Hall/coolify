@@ -84,7 +84,7 @@ return [
         'chart' => env('COOLIFY_CHART'),
         'chart_version' => env('COOLIFY_CHART_VERSION'),
         // The chart of this version, the programs and the API that the upgrade uses.
-        'chart_path' => base_path('kubernetes/chart/coolify'),
+        'chart_path' => dirname(__DIR__).'/kubernetes/chart/coolify',
         'helm' => 'helm',
         'api_url' => 'https://kubernetes.default.svc',
         // The migration Job. Its tries share one backup.
