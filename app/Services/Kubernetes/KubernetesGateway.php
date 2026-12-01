@@ -101,6 +101,9 @@ interface KubernetesGateway
     /**
      * Gives a command a file as its input, which is at most 1 GiB.
      *
+     * A container runtime closes the input of a command that has no output open any more, so the command must write
+     * something at its end, such as how much it read.
+     *
      * @param  list<string>  $command
      * @param  resource  $input
      */

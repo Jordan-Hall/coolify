@@ -382,7 +382,7 @@ it('copies exact bytes out of and into a container', function (string $kind) {
     $out = fn (string $command) => $world->gateway->copyOut($world->cluster, $container, ['sh', '-c', $command]);
     $all = fn (iterable $parts) => implode('', iterator_to_array($parts, false));
 
-    expect($in($bytes, "cat > $path")->successful())->toBeTrue()
+    expect($in($bytes, "cat > $path; wc -c < $path")->output)->toContain((string) strlen($bytes))
         ->and($all($out("cat $path")) === $bytes)->toBeTrue()
         ->and($all($out("rm $path")))->toBe('')
         ->and($in('', 'cat')->output)->toBe('');
@@ -415,6 +415,23 @@ it('adds a debug container to a running pod, and runs a command in it', function
     expect($world->eventually(fn () => array_key_exists('running', $state())))->toBeTrue()
         ->and($world->gateway->run($world->cluster, new Container($world->namespace, 'worker', $uid, 'debug-1'), ['echo', 'here'])->output)->toBe("here\n");
 })->with('worlds');
+
+it('tells that an image has no shell, and reads its files through a debug container', function () {
+    $world = world('real');
+    $world->outside(['apiVersion' => 'v1', 'kind' => 'Pod', 'metadata' => ['name' => 'bare', 'namespace' => $world->namespace],
+        'spec' => ['containers' => [['name' => 'main', 'image' => 'registry.k8s.io/pause:3.10']], 'terminationGracePeriodSeconds' => 0]]);
+    $ref = new ObjectRef('v1', 'Pod', 'bare', $world->namespace);
+    $state = fn (string $list, string $name) => collect($world->gateway->read($world->cluster, $ref)['status'][$list] ?? [])->firstWhere('name', $name)['state'] ?? [];
+    expect($world->eventually(fn () => array_key_exists('running', $state('containerStatuses', 'main'))))->toBeTrue();
+    $uid = $world->gateway->read($world->cluster, $ref)['metadata']['uid'];
+    $result = $world->gateway->run($world->cluster, new Container($world->namespace, 'bare', $uid, 'main'), ['sh', '-c', 'exit 0']);
+    expect($result->successful())->toBeFalse()->and($result->exitCode)->toBeIn([-1, 126, 127]);
+
+    $world->gateway->act($world->cluster, $ref, $uid, Action::debug('debug-1', config('constants.kubelink.debug_image'), 'main'));
+    expect($world->eventually(fn () => array_key_exists('running', $state('ephemeralContainerStatuses', 'debug-1'))))->toBeTrue();
+    $files = $world->gateway->run($world->cluster, new Container($world->namespace, 'bare', $uid, 'debug-1'), ['sh', '-c', 'ls /proc/1/root/ && cat /proc/1/comm']);
+    expect($files->error)->toBe('')->and($files->successful())->toBeTrue()->and($files->output)->toContain('pause');
+});
 
 it('opens a terminal once with its ticket', function () {
     $world = world('real');

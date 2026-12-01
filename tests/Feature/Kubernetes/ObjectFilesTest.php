@@ -106,6 +106,17 @@ it('leaves a file as it was when the upload breaks off', function () {
     expect($commands)->toHaveCount(3)->and($commands[2])->toStartWith('rm -f ')->and(File::get("$this->folder/a"))->toBe('old');
 });
 
+it('does not replace a file with a part of the upload', function () {
+    File::put("$this->folder/a", 'old');
+    File::put("$this->folder/local", 'new content');
+    $this->gateway->answer = fn (array $command) => new CommandResult(0, str_contains($command[2], 'mktemp') ? "$this->folder/.coolify-abcdef
+" : '4
+', '', false);
+    expect(fn () => ($this->files)()->upload("$this->folder/local", "$this->folder/a"))->toThrow(RuntimeException::class, 'did not get all of the file');
+    $commands = array_map(fn ($sent) => $sent[3][2], array_values(array_filter($this->gateway->sent, fn ($sent) => $sent[0] === 'run')));
+    expect($commands)->toHaveCount(3)->and($commands[2])->toStartWith('rm -f ');
+});
+
 it('does not edit what is not text or is too large', function (string $content) {
     File::put("$this->folder/a", $content);
     ($this->opened)()->call('openEditor', 'a')->assertDispatched('error')->assertSet('editorOpen', false)->assertSet('editorContent', '');

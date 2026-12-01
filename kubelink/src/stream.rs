@@ -603,6 +603,9 @@ pub fn framed(
 }
 
 /// Gives the command a body as its input, as it comes, and its answer at the end.
+///
+/// A container runtime closes the input of a command that has no output open any more, so `cat > file` alone
+/// loses data without an error. The command must keep its output open and tell how much it read.
 pub async fn copy_in(
     session: &Session,
     request: Exec,
@@ -756,6 +759,8 @@ async fn incoming(
     status: Option<impl Future<Output = Option<Status>>>,
     limit: u64,
 ) -> Result<Ran, Error> {
+    use std::sync::atomic::Ordering::Relaxed;
+    let fed = std::sync::atomic::AtomicBool::new(false);
     let feed = async {
         let mut body = std::pin::pin!(body);
         let mut size = 0;
@@ -770,7 +775,9 @@ async fn incoming(
                 break;
             }
         }
-        let _ = stdin.shutdown().await;
+        if stdin.shutdown().await.is_ok() {
+            fed.store(true, Relaxed);
+        }
         // The command can need time after its input ended. Its output tells the end.
         std::future::pending().await
     };
@@ -778,7 +785,12 @@ async fn incoming(
         all = collect(stdout, stderr) => all,
         failed = feed => return failed,
     };
-    Ok(ran(all, status).await)
+    let ran = ran(all, status).await;
+    if ran.exit_code == 0 && !fed.load(Relaxed) {
+        let text = "The command ended before it read all of its input.";
+        return Err(Error::new(Code::Refused, text));
+    }
+    Ok(ran)
 }
 
 /// What the terminal sends as text. Its input is binary.
@@ -1272,6 +1284,16 @@ mod tests {
         assert_eq!(all[0], &b"\0\0\0\x02ab"[..]);
         assert_eq!(all[1][..5], [0, 0, 1, 44, 1]);
         assert_eq!(all[2], &[0; 4][..]);
+    }
+
+    #[tokio::test]
+    async fn a_command_that_ends_well_without_all_of_its_input_is_refused() {
+        let (stdout, out, stderr, err) = pipes();
+        let (_command_in, mut stdin) = tokio::io::duplex(64);
+        drop((out, err));
+        let body = futures::stream::iter(vec![Ok(Bytes::from(vec![7; 1000]))]);
+        let answer = incoming(&mut stdin, body, stdout, stderr, ok(), 2000).await;
+        assert_eq!(answer.unwrap_err().code, Code::Refused);
     }
 
     type Parts = Vec<Result<Bytes, axum::Error>>;

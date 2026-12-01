@@ -74,7 +74,10 @@ class KubernetesFilesystemService extends ContainerFilesystemService
             throw new RuntimeException('The uploaded file is not there any more.');
         }
         try {
-            $this->output($this->gateway()->copyIn($this->target->pod->cluster, $this->container(), ['sh', '-c', "cat > $quoted"], $input));
+            $size = trim($this->output($this->gateway()->copyIn($this->target->pod->cluster, $this->container(), ['sh', '-c', "cat > $quoted && wc -c < $quoted"], $input)));
+            if ($size !== (string) fstat($input)['size']) {
+                throw new RuntimeException('The container did not get all of the file.');
+            }
             $this->execute($this->dockerExecShell("cat $quoted > $destination"));
         } finally {
             fclose($input);
