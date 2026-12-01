@@ -128,6 +128,11 @@ class KubernetesWorkload extends BaseModel
         return 'kubernetes-application';
     }
 
+    public function isDatabase(): bool
+    {
+        return false;
+    }
+
     public function isAdopted(): bool
     {
         return $this->adopted !== null;
@@ -191,7 +196,7 @@ class KubernetesWorkload extends BaseModel
             files: $entries->map(fn (string|array $entry): string => is_array($entry) ? $entry['value'] : $entry)->sortKeys()->all(),
             fileModes: $entries->filter(fn (string|array $entry): bool => isset($entry['mode']))->map(fn (array $entry): int => $entry['mode'])->sortKeys()->all(),
             volumes: $this->volumes()->attached()->orderBy('name')->get()->map(fn (KubernetesVolume $volume): Volume => $volume->toSpec())->all(),
-            routes: array_map(fn (array $route): Route => new Route($route['host'], (int) $route['port'], $route['path'] ?? '/', (bool) ($route['noindex'] ?? false)), $this->domain_routes ?? []),
+            routes: array_map(fn (array $route): Route => new Route($route['host'], (int) $route['port'], $route['path'] ?? '/', (bool) ($route['noindex'] ?? false), ($route['scheme'] ?? 'https') === 'https'), $this->domain_routes ?? []),
             ingress: $this->ingress(), healthCheck: $this->healthCheck(),
             command: $this->command ?? [], arguments: $this->arguments ?? [],
             cpuRequest: $this->cpu_request, cpuLimit: $this->cpu_limit, memoryRequest: $this->memory_request, memoryLimit: $this->memory_limit, gpus: $this->gpus,

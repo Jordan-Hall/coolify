@@ -2,6 +2,7 @@
 
 namespace App\Actions\Node;
 
+use App\Models\KubernetesWorkload;
 use App\Models\NodeCluster;
 use App\Models\NodeWorkload;
 use App\Models\User;
@@ -73,7 +74,7 @@ class UpdateNodeWorkloadDomains
      *
      * @throws ValidationException with `routes` and redirect setting keys.
      */
-    public function validated(NodeWorkload $workload, array $routes, User $user, array $redirects = []): array
+    public function validated(NodeWorkload|KubernetesWorkload $workload, array $routes, User $user, array $redirects = []): array
     {
         Gate::forUser($user)->authorize('update', $workload);
         // A database has no public HTTP domain (decision 0010); public access uses port publishing.
@@ -150,7 +151,7 @@ class UpdateNodeWorkloadDomains
                 throw ValidationException::withMessages(['routes' => "{$taken} is already used by another application."]);
             }
             // v4 applications and services of the team route through another proxy, so the same host cannot serve both.
-            $legacyConflict = legacyResourceDomainConflict($domains, $workload->team_id, $user);
+            $legacyConflict = legacyResourceDomainConflict($domains, $workload->team_id, $user) ?? kubernetesDomainConflicts(collect($domains), $workload->team_id)[0]['message'] ?? null;
             if ($legacyConflict !== null) {
                 throw ValidationException::withMessages(['routes' => $legacyConflict]);
             }

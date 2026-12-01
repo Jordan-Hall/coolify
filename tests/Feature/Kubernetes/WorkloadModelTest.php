@@ -50,7 +50,7 @@ test('every setting reaches the spec', function () {
         ->and([$spec->cpuRequest, $spec->cpuLimit, $spec->memoryRequest, $spec->memoryLimit, $spec->gpus])->toBe(['1', '2', '1Gi', '2Gi', 1])
         ->and([$spec->profile, $spec->runAsUser, $spec->fsGroup, $spec->capabilities, $spec->readOnlyRoot])->toBe([PodProfile::Baseline, 0, 7, ['CHOWN'], true])
         ->and([$spec->command, $spec->arguments, $spec->labels, $spec->drainSeconds, $spec->stopSeconds, $spec->restarts])->toBe([['run'], ['-v'], ['team' => 'a'], 1, 2, 3])
-        ->and(get_object_vars($spec->routes[0]))->toBe(['host' => 'a.test', 'port' => 3000, 'path' => '/api', 'noindex' => true])
+        ->and(get_object_vars($spec->routes[0]))->toBe(['host' => 'a.test', 'port' => 3000, 'path' => '/api', 'noindex' => true, 'isSecure' => true])
         ->and([$spec->gpuResource, $spec->nodeSelector, $spec->maintenance])->toBe(['amd.com/gpu', ['zone' => 'a'], '<p>'])
         ->and(get_object_vars($spec->mounts[0]))->toBe(['path' => '/etc/a', 'content' => 'x', 'mode' => 0400])
         ->and(get_object_vars($spec->volumes[0]))->toBe(['name' => 'data', 'path' => '/data', 'size' => '5Gi', 'class' => 'fast', 'isShared' => true, 'isReadOnly' => false, 'claim' => null])

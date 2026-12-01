@@ -21,11 +21,16 @@ final readonly class IngressRenderer
             return [];
         }
         // A search engine is told per domain and path, so the routes that tell it have an Ingress of their own.
-        $groups = ['' => array_filter($this->spec->routes, fn (Route $route): bool => ! $route->noindex), '-noindex' => array_filter($this->spec->routes, fn (Route $route): bool => $route->noindex)];
+        $groups = [];
+        foreach ($this->spec->routes as $route) {
+            $groups[$route->isSecure ? '' : '-plain'][$route->noindex ? '-noindex' : ''][] = $route;
+        }
         if (! $ingress->isTraefik()) {
             $objects = [];
-            foreach (array_filter($groups) as $suffix => $routes) {
-                $objects[] = $this->ingress($this->spec->name.$suffix, $this->rules($routes), true);
+            foreach ($groups as $plain => $bySearch) {
+                foreach ($bySearch as $suffix => $routes) {
+                    $objects[] = $this->ingress($this->spec->name.$plain.$suffix, $this->rules($routes), $plain === '');
+                }
             }
 
             return $objects;
@@ -35,21 +40,24 @@ final readonly class IngressRenderer
         $objects = $middlewares;
         $redirect = $this->middleware('https', ['redirectScheme' => ['scheme' => 'https', 'permanent' => $ingress->permanentRedirect]]);
         $noindex = $this->middleware('noindex', ['headers' => ['customResponseHeaders' => ['X-Robots-Tag' => 'noindex, nofollow']]]);
-        $ingress->forceHttps && $objects[] = $redirect;
-        $groups['-noindex'] !== [] && $objects[] = $noindex;
-        foreach (array_filter($groups) as $suffix => $routes) {
+        $ingress->forceHttps && isset($groups['']) && $objects[] = $redirect;
+        array_any($this->spec->routes, fn (Route $route): bool => $route->noindex) && $objects[] = $noindex;
+        foreach ($groups['-plain'] ?? [] as $suffix => $routes) {
+            $objects[] = $this->ingress("{$this->spec->name}-plain$suffix", $this->rules($routes), false, [...array_filter($middlewares, fn (array $object): bool => $object['kind'] === 'Middleware'), ...($suffix === '' ? [] : [$noindex])]);
+        }
+        foreach ($groups[''] ?? [] as $suffix => $routes) {
             $https = [...array_filter($middlewares, fn (array $object): bool => $object['kind'] === 'Middleware'), ...($suffix === '' ? [] : [$noindex])];
             $objects[] = $this->ingress($this->spec->name.$suffix, $this->rules($routes), true, $https);
             $objects[] = $this->ingress("{$this->spec->name}$suffix-http", $this->rules($routes), false, $ingress->forceHttps ? [$redirect] : $https);
         }
         foreach ($this->redirects() as $from => $to) {
             $name = "{$this->spec->name}-www-{$this->hash($from)}";
-            $port = array_find($this->spec->routes, fn (Route $route): bool => $route->host === $to)->port;
+            $target = array_find($this->spec->routes, fn (Route $route): bool => $route->host === $to);
             $middleware = $this->middleware("www-{$this->hash($from)}", ['redirectRegex' => [
                 'regex' => '^(https?)://'.preg_quote($from).'(:[0-9]+)?/(.*)', 'replacement' => '${1}://'.$to.'${2}/${3}', 'permanent' => $ingress->permanentRedirect,
             ]]);
-            $rule = [$from => [$this->path('/', $port)]];
-            $objects = [...$objects, $middleware, $this->ingress($name, $rule, true, [$middleware]), $this->ingress("$name-http", $rule, false, [$middleware])];
+            $rule = [$from => [$this->path('/', $target->port)]];
+            $objects = [...$objects, $middleware, ...($target->isSecure ? [$this->ingress($name, $rule, true, [$middleware])] : []), $this->ingress("$name-http", $rule, false, [$middleware])];
         }
 
         return $objects;
