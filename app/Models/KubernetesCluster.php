@@ -33,6 +33,8 @@ class KubernetesCluster extends BaseModel
             'credentials' => 'encrypted:array',
             'cloudflare_tunnel_token' => 'encrypted',
             'observability_config' => 'array',
+            'failover_config' => 'array',
+            'provisioning_config' => 'array',
             'is_connected' => 'boolean',
             'last_seen_at' => 'immutable_datetime',
             'inventory_cursor' => 'integer',

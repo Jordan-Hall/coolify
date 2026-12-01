@@ -10,7 +10,11 @@
     "5",
     "5b",
     "6",
-    "7"
+    "7",
+    "8",
+    "8a",
+    "8b",
+    "8d"
   ],
   "answers": {
     "kubernetesworkload-with-the-same-form-and-action": {
@@ -397,6 +401,7 @@
     "API DELETE api/v1/kubernetes/databases/{uuid}/backups/{backup_uuid}/executions/{execution_uuid}": "dump-jobs-or-csi-snapshots-to-existing-destinati",
     "API DELETE api/v1/kubernetes/databases/{uuid}/external-secrets/{secret_uuid}": "existing-providers-or-externalsecret",
     "API DELETE api/v1/kubernetes/stacks/{uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
+    "API DELETE api/v1/kubernetes/{cluster_uuid}/servers/{server_uuid}": "attach-and-validate-servers",
     "API DELETE api/v1/nodes/{uuid}": "server-settings-and-agent-on-a-cluster-server",
     "API DELETE api/v1/projects/{uuid}": "projects-and-creation-flows-take-kubernetes-resources",
     "API DELETE api/v1/projects/{uuid}/environments/{environment_name_or_uuid}": "projects-and-creation-flows-take-kubernetes-resources",
@@ -551,6 +556,7 @@
     "API GET api/v1/kubernetes/databases/{uuid}/imports/{import_uuid}": "import-and-restore-jobs-new-target-by-default",
     "API GET api/v1/kubernetes/databases/{uuid}/logs": "operator-or-statefulset-engine-settings-users-ss",
     "API GET api/v1/kubernetes/databases/{uuid}/scheduled-tasks": "cronjob-or-exec-task-with-history",
+    "API GET api/v1/kubernetes/onboarding": "first-server-or-cluster-setup-with-kubernetes-ch",
     "API GET api/v1/kubernetes/stacks": "cluster-stack-functions-for-a-kubernetes-stack",
     "API GET api/v1/kubernetes/stacks/{uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
     "API GET api/v1/kubernetes/stacks/{uuid}/services": "cluster-stack-functions-for-a-kubernetes-stack",
@@ -559,6 +565,7 @@
     "API GET api/v1/kubernetes/{cluster_uuid}/ingress": "traefik-and-ingress-controls-middleware-certific",
     "API GET api/v1/kubernetes/{cluster_uuid}/ingress/logs": "traefik-and-ingress-controls-middleware-certific",
     "API GET api/v1/kubernetes/{cluster_uuid}/kubelink": "kubelink-health-version-and-logs-host-metrics-co",
+    "API GET api/v1/kubernetes/{cluster_uuid}/layers": "ingress-network-and-policy-layers",
     "API GET api/v1/kubernetes/{cluster_uuid}/metrics": "metrics-api-prometheus-and-traefik-traffic",
     "API GET api/v1/kubernetes/{cluster_uuid}/objects": "cluster-actions-on-any-object",
     "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}": "cluster-actions-on-any-object",
@@ -573,7 +580,9 @@
     "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/release/revisions": "owner-aware-edit-of-any-object",
     "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/revisions": "owner-aware-edit-of-any-object",
     "API GET api/v1/kubernetes/{cluster_uuid}/runners": "ephemeral-runner-pods-in-an-isolated-namespace",
+    "API GET api/v1/kubernetes/{cluster_uuid}/servers": "attach-and-validate-servers",
     "API GET api/v1/kubernetes/{cluster_uuid}/settings": "kubernetesworkload-with-the-same-form-and-action",
+    "API GET api/v1/kubernetes/{cluster_uuid}/sysbox": "sysbox-runtimeclass-when-an-administrator-instal",
     "API GET api/v1/nodes": "v5-nodes-unchanged-same-function-exists-for-kube",
     "API GET api/v1/nodes/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
     "API GET api/v1/notifications/discord": "existing-channels-with-new-cluster-events",
@@ -700,17 +709,21 @@
     "API PATCH api/v1/kubernetes/applications/{uuid}": "kubernetesworkload-with-the-same-form-and-action",
     "API PATCH api/v1/kubernetes/applications/{uuid}/envs": "configmap-and-secret-same-scopes-locks-and-redac",
     "API PATCH api/v1/kubernetes/applications/{uuid}/envs/bulk": "configmap-and-secret-same-scopes-locks-and-redac",
+    "API PATCH api/v1/kubernetes/applications/{uuid}/failover": "failover-settings-of-a-cluster",
     "API PATCH api/v1/kubernetes/applications/{uuid}/files/{file_uuid}": "pvc-file-and-directory-mounts-browse-resize-clon",
     "API PATCH api/v1/kubernetes/applications/{uuid}/previews/{pull_request_id}": "preview-namespace-with-quota-domain-and-expiry",
+    "API PATCH api/v1/kubernetes/applications/{uuid}/runtime-class": "sysbox-runtimeclass-when-an-administrator-instal",
     "API PATCH api/v1/kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}": "kubernetesworkload-with-the-same-form-and-action",
     "API PATCH api/v1/kubernetes/applications/{uuid}/volumes/{volume_uuid}": "pvc-file-and-directory-mounts-browse-resize-clon",
     "API PATCH api/v1/kubernetes/databases/{uuid}": "operator-or-statefulset-engine-settings-users-ss",
     "API PATCH api/v1/kubernetes/databases/{uuid}/backups/{backup_uuid}": "dump-jobs-or-csi-snapshots-to-existing-destinati",
     "API PATCH api/v1/kubernetes/stacks/{uuid}": "cluster-stack-functions-for-a-kubernetes-stack",
+    "API PATCH api/v1/kubernetes/{cluster_uuid}/failover": "failover-settings-of-a-cluster",
     "API PATCH api/v1/kubernetes/{cluster_uuid}/image-inventory/policy": "image-inventory-by-server-kubelet-garbage-collec",
     "API PATCH api/v1/kubernetes/{cluster_uuid}/image-scanning": "grype-and-syft-jobs-by-running-digest-policies-i",
     "API PATCH api/v1/kubernetes/{cluster_uuid}/ingress": "traefik-and-ingress-controls-middleware-certific",
     "API PATCH api/v1/kubernetes/{cluster_uuid}/log-drains": "alloy-or-fluent-bit-collector-for-the-same-desti",
+    "API PATCH api/v1/kubernetes/{cluster_uuid}/servers/{server_uuid}": "server-settings-and-agent-on-a-cluster-server",
     "API PATCH api/v1/kubernetes/{cluster_uuid}/settings": "kubernetesworkload-with-the-same-form-and-action",
     "API PATCH api/v1/nodes/{uuid}/builds": "server-settings-and-agent-on-a-cluster-server",
     "API PATCH api/v1/nodes/{uuid}/roles": "server-settings-and-agent-on-a-cluster-server",
@@ -890,6 +903,7 @@
     "API POST api/v1/kubernetes/databases/{uuid}/scheduled-tasks/{task_uuid}/execute": "cronjob-or-exec-task-with-history",
     "API POST api/v1/kubernetes/databases/{uuid}/start": "operator-or-statefulset-engine-settings-users-ss",
     "API POST api/v1/kubernetes/databases/{uuid}/stop": "operator-or-statefulset-engine-settings-users-ss",
+    "API POST api/v1/kubernetes/provision/k3s": "existing-provider-creates-servers-for-a-new-k3s",
     "API POST api/v1/kubernetes/stacks": "cluster-stack-functions-for-a-kubernetes-stack",
     "API POST api/v1/kubernetes/stacks/git": "cluster-stack-functions-for-a-kubernetes-stack",
     "API POST api/v1/kubernetes/stacks/template": "cluster-stack-functions-for-a-kubernetes-stack",
@@ -904,6 +918,7 @@
     "API POST api/v1/kubernetes/{cluster_uuid}/events": "existing-channels-with-new-cluster-events",
     "API POST api/v1/kubernetes/{cluster_uuid}/host-metrics": "kubelink-health-version-and-logs-host-metrics-co",
     "API POST api/v1/kubernetes/{cluster_uuid}/ingress/restart": "traefik-and-ingress-controls-middleware-certific",
+    "API POST api/v1/kubernetes/{cluster_uuid}/layers/reconcile": "ingress-network-and-policy-layers",
     "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/actions/{action}": "cluster-actions-on-any-object",
     "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/adoption": "kubernetesworkload-with-the-same-form-and-action",
     "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/adoption/review": "kubernetesworkload-with-the-same-form-and-action",
@@ -922,6 +937,10 @@
     "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo/review": "owner-aware-edit-of-any-object",
     "API POST api/v1/kubernetes/{cluster_uuid}/runners": "ephemeral-runner-pods-in-an-isolated-namespace",
     "API POST api/v1/kubernetes/{cluster_uuid}/runners/{runner_uuid}/cancel": "ephemeral-runner-pods-in-an-isolated-namespace",
+    "API POST api/v1/kubernetes/{cluster_uuid}/security/collector": "server-security-host-collector-patch-one-drained",
+    "API POST api/v1/kubernetes/{cluster_uuid}/servers": "attach-and-validate-servers",
+    "API POST api/v1/kubernetes/{cluster_uuid}/servers/{server_uuid}/patch": "server-security-host-collector-patch-one-drained",
+    "API POST api/v1/kubernetes/{cluster_uuid}/servers/{server_uuid}/validate": "attach-and-validate-servers",
     "API POST api/v1/mcp/disable": "shared-instance-function-unchanged",
     "API POST api/v1/mcp/enable": "shared-instance-function-unchanged",
     "API POST api/v1/nodes/{uuid}/image-cleanup": "server-settings-and-agent-on-a-cluster-server",
@@ -994,6 +1013,7 @@
     "API POST webhooks/source/gitlab/events/manual": "existing-git-sources-and-webhooks-used-by-build",
     "API PUT api/v1/applications/{uuid}/storages/{storage_uuid}/backups": "dump-jobs-or-csi-snapshots-to-existing-destinati",
     "API PUT api/v1/databases/{uuid}/storages/{storage_uuid}/backups": "dump-jobs-or-csi-snapshots-to-existing-destinati",
+    "API PUT api/v1/kubernetes/{cluster_uuid}/layers/{layer}": "ingress-network-and-policy-layers",
     "API PUT api/v1/servers/{uuid}/proxy/configuration": "traefik-and-ingress-controls-middleware-certific",
     "API PUT api/v1/services/{uuid}/storages/{storage_uuid}/backups": "dump-jobs-or-csi-snapshots-to-existing-destinati",
     "API PUT api/{any}": "shared-instance-function-unchanged",
@@ -1117,6 +1137,7 @@
     "MCP ManageKubernetesApplication": "kubernetesworkload-with-the-same-form-and-action",
     "MCP ManageKubernetesDatabase": "cluster-database-functions-for-a-kubernetes-database",
     "MCP ManageKubernetesObservability": "metrics-api-prometheus-and-traefik-traffic",
+    "MCP ManageKubernetesProvisioning": "existing-provider-creates-servers-for-a-new-k3s",
     "MCP ManageKubernetesStack": "cluster-stack-functions-for-a-kubernetes-stack",
     "MCP ManageNotifications": "existing-channels-with-new-cluster-events",
     "MCP ManagePreview": "preview-namespace-with-quota-domain-and-expiry",
@@ -3365,6 +3386,12 @@
       "Tests.Feature.Kubernetes.CreationFlowTest::it connects and disconnects a tag",
       "Tests.Feature.Kubernetes.CreationFlowTest::it shows the applications of a tag, deploys them and follows the deployments"
     ],
+    "API DELETE api/v1/cloud-init-scripts/{uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API DELETE api/v1/cloud-tokens/{uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
     "API DELETE api/v1/cluster-applications/{uuid}": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it deletes an application, with its volumes when asked"
     ],
@@ -3435,6 +3462,15 @@
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
+    ],
+    "API DELETE api/v1/clusters/{uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "API DELETE api/v1/clusters/{uuid}/firewall-rules/{rule_uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "API DELETE api/v1/clusters/{uuid}/servers/{server_uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "API DELETE api/v1/databases/{uuid}": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it creates, configures, deploys, stops, rotates SSL, exposes publicly, and deletes Kubernetes databases across engines"
@@ -3538,6 +3574,12 @@
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
     ],
+    "API DELETE api/v1/kubernetes/{cluster_uuid}/servers/{server_uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "API DELETE api/v1/nodes/{uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
     "API DELETE api/v1/projects/{uuid}": [
       "Tests.Feature.Kubernetes.WorkloadModelTest::its environment and project are not empty, and what belongs to it goes with it",
       "Tests.Feature.Kubernetes.CreationFlowTest::it lists the applications of an environment with their place, address and tags"
@@ -3560,6 +3602,9 @@
     ],
     "API DELETE api/v1/security/integration-tokens/{uuid}": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it manages scheduled tasks as CronJobs or exec tasks with execution history and ExternalSecrets"
+    ],
+    "API DELETE api/v1/servers/{uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "API DELETE api/v1/services/{uuid}": [
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
@@ -3685,6 +3730,18 @@
     "API GET api/v1/audit-events": [
       "Tests.Feature.Kubernetes.ObjectActionsTest::it records what is tried, also when the connector does not answer",
       "Tests.Feature.Kubernetes.ObjectTerminalTest::it records the open and the close, and keeps no secret in the record"
+    ],
+    "API GET api/v1/cloud-init-scripts": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/cloud-init-scripts/{uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/cloud-tokens": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/cloud-tokens/{uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
     ],
     "API GET api/v1/cluster-applications": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it lists and shows applications",
@@ -3837,6 +3894,9 @@
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
     ],
+    "API GET api/v1/clusters/{uuid}/firewall-rules": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
     "API GET api/v1/databases": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it creates, configures, deploys, stops, rotates SSL, exposes publicly, and deletes Kubernetes databases across engines"
     ],
@@ -3902,6 +3962,18 @@
       "Tests.Feature.Kubernetes.DestinationsTest::it shows a namespace and what runs there",
       "Tests.Feature.Kubernetes.DestinationsTest::it keeps a namespace from another team, and from who does not see the whole team"
     ],
+    "API GET api/v1/digitalocean/images": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/digitalocean/regions": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/digitalocean/sizes": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/digitalocean/ssh-keys": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
     "API GET api/v1/dns/zones": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
@@ -3929,6 +4001,39 @@
       "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it triggers Kubernetes builds and preview deployments from GitHub, GitLab and Gitea webhooks with watch_paths and secret verification",
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespaces out of creation destinations"
+    ],
+    "API GET api/v1/hetzner/firewalls": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/hetzner/images": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/hetzner/locations": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/hetzner/networks": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/hetzner/server-types": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/hetzner/ssh-keys": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/hostinger/catalog": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/hostinger/data-centers": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/hostinger/post-install-scripts": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/hostinger/ssh-keys": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/hostinger/templates": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
     ],
     "API GET api/v1/kubernetes": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
@@ -4051,6 +4156,9 @@
     "API GET api/v1/kubernetes/databases/{uuid}/scheduled-tasks": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it manages scheduled tasks as CronJobs or exec tasks with execution history and ExternalSecrets"
     ],
+    "API GET api/v1/kubernetes/onboarding": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
     "API GET api/v1/kubernetes/stacks": [
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
@@ -4081,6 +4189,9 @@
     ],
     "API GET api/v1/kubernetes/{cluster_uuid}/kubelink": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "API GET api/v1/kubernetes/{cluster_uuid}/layers": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
     ],
     "API GET api/v1/kubernetes/{cluster_uuid}/metrics": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
@@ -4138,10 +4249,16 @@
     "API GET api/v1/kubernetes/{cluster_uuid}/runners": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
+    "API GET api/v1/kubernetes/{cluster_uuid}/servers": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
     "API GET api/v1/kubernetes/{cluster_uuid}/settings": [
       "Tests.Feature.Kubernetes.ClusterSettingsTest::it saves how applications are served and where they keep data",
       "Tests.Feature.Kubernetes.ClusterSettingsTest::it reads and changes the settings through the API and MCP",
       "Tests.Feature.Kubernetes.ClusterSettingsTest::it keeps the settings from another team, also one that was given a namespace"
+    ],
+    "API GET api/v1/kubernetes/{cluster_uuid}/sysbox": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
     ],
     "API GET api/v1/nodes": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
@@ -4255,6 +4372,9 @@
     ],
     "API GET api/v1/servers/{uuid}/transfer": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it exposes Kubernetes database API, MCP tool, and cross-cluster/environment migration with explicit data copy"
+    ],
+    "API GET api/v1/servers/{uuid}/validate": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "API GET api/v1/services": [
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
@@ -4378,6 +4498,18 @@
     "API GET api/v1/vulnerabilities": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
+    "API GET api/v1/vultr/os": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/vultr/plans": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/vultr/regions": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API GET api/v1/vultr/ssh-keys": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
     "API GET api/v1/{resource_type}/{uuid}/secret-manager": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it manages scheduled tasks as CronJobs or exec tasks with execution history and ExternalSecrets"
     ],
@@ -4431,6 +4563,12 @@
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages files",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it adds, changes, detaches and deletes volumes",
       "Tests.Feature.Kubernetes.CreateWorkloadTest::it grows storage and never makes it smaller"
+    ],
+    "API PATCH api/v1/cloud-init-scripts/{uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API PATCH api/v1/cloud-tokens/{uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
     ],
     "API PATCH api/v1/cluster-applications/{uuid}": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it lists and shows applications",
@@ -4523,6 +4661,9 @@
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
     ],
+    "API PATCH api/v1/clusters/{uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
     "API PATCH api/v1/databases/{uuid}": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it creates, configures, deploys, stops, rotates SSL, exposes publicly, and deletes Kubernetes databases across engines"
     ],
@@ -4569,6 +4710,9 @@
       "Tests.Feature.Kubernetes.DeployWorkloadTest::it keeps the values of variables out of the log and the audit",
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it does not answer for storage, files and variables of another application"
     ],
+    "API PATCH api/v1/kubernetes/applications/{uuid}/failover": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
     "API PATCH api/v1/kubernetes/applications/{uuid}/files/{file_uuid}": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages storage",
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it manages files",
@@ -4579,6 +4723,9 @@
     "API PATCH api/v1/kubernetes/applications/{uuid}/previews/{pull_request_id}": [
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it provisions a preview namespace with ResourceQuota, LimitRange, preview domain and expiry, and tears it down on removal",
       "Tests.Feature.Kubernetes.PreviewsAndWebhooksTest::it manages previews via the Livewire Previews tab, REST API and MCP"
+    ],
+    "API PATCH api/v1/kubernetes/applications/{uuid}/runtime-class": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
     ],
     "API PATCH api/v1/kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}": [
       "Tests.Feature.Kubernetes.WorkloadOperationsTest::it manages scheduled tasks with the API",
@@ -4602,6 +4749,9 @@
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
     ],
+    "API PATCH api/v1/kubernetes/{cluster_uuid}/failover": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
     "API PATCH api/v1/kubernetes/{cluster_uuid}/image-inventory/policy": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
@@ -4614,10 +4764,19 @@
     "API PATCH api/v1/kubernetes/{cluster_uuid}/log-drains": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
+    "API PATCH api/v1/kubernetes/{cluster_uuid}/servers/{server_uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
     "API PATCH api/v1/kubernetes/{cluster_uuid}/settings": [
       "Tests.Feature.Kubernetes.ClusterSettingsTest::it saves how applications are served and where they keep data",
       "Tests.Feature.Kubernetes.ClusterSettingsTest::it reads and changes the settings through the API and MCP",
       "Tests.Feature.Kubernetes.ClusterSettingsTest::it keeps the settings from another team, also one that was given a namespace"
+    ],
+    "API PATCH api/v1/nodes/{uuid}/builds": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "API PATCH api/v1/nodes/{uuid}/roles": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "API PATCH api/v1/notifications/discord": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
@@ -4666,6 +4825,9 @@
     ],
     "API PATCH api/v1/security/integration-tokens/{uuid}": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it manages scheduled tasks as CronJobs or exec tasks with execution history and ExternalSecrets"
+    ],
+    "API PATCH api/v1/servers/{uuid}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "API PATCH api/v1/servers/{uuid}/cloudflare-tunnel": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
@@ -4830,6 +4992,15 @@
       "Tests.Feature.Kubernetes.WorkloadOperationsTest::it tags an application, and deploys by tag",
       "Tests.Feature.Kubernetes.CreationFlowTest::it connects and disconnects a tag",
       "Tests.Feature.Kubernetes.CreationFlowTest::it shows the applications of a tag, deploys them and follows the deployments"
+    ],
+    "API POST api/v1/cloud-init-scripts": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API POST api/v1/cloud-tokens": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API POST api/v1/cloud-tokens/{uuid}/validate": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
     ],
     "API POST api/v1/cluster-applications/docker-image": [
       "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
@@ -5026,8 +5197,23 @@
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete"
     ],
+    "API POST api/v1/clusters": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "API POST api/v1/clusters/{uuid}/firewall-rules": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "API POST api/v1/clusters/{uuid}/network/reconcile": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "API POST api/v1/clusters/{uuid}/network/repair": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
     "API POST api/v1/clusters/{uuid}/sentinel/upgrade": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "API POST api/v1/clusters/{uuid}/servers": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "API POST api/v1/databases/clickhouse": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it creates, configures, deploys, stops, rotates SSL, exposes publicly, and deletes Kubernetes databases across engines"
@@ -5258,6 +5444,9 @@
     "API POST api/v1/kubernetes/databases/{uuid}/stop": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it creates, configures, deploys, stops, rotates SSL, exposes publicly, and deletes Kubernetes databases across engines"
     ],
+    "API POST api/v1/kubernetes/provision/k3s": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
     "API POST api/v1/kubernetes/stacks": [
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
       "Tests.Feature.Kubernetes.StacksTest::it rejects privileged, host-network, host-system-path and cyclic Compose stacks",
@@ -5315,6 +5504,9 @@
     ],
     "API POST api/v1/kubernetes/{cluster_uuid}/ingress/restart": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "API POST api/v1/kubernetes/{cluster_uuid}/layers/reconcile": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
     ],
     "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/actions/{action}": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it acts, and says how it went",
@@ -5393,6 +5585,21 @@
     "API POST api/v1/kubernetes/{cluster_uuid}/runners/{runner_uuid}/cancel": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
+    "API POST api/v1/kubernetes/{cluster_uuid}/security/collector": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "API POST api/v1/kubernetes/{cluster_uuid}/servers": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "API POST api/v1/kubernetes/{cluster_uuid}/servers/{server_uuid}/patch": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "API POST api/v1/kubernetes/{cluster_uuid}/servers/{server_uuid}/validate": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "API POST api/v1/nodes/{uuid}/image-cleanup": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
     "API POST api/v1/nodes/{uuid}/sentinel/upgrade": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
     ],
@@ -5431,8 +5638,23 @@
     "API POST api/v1/sentinel/push": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
     ],
+    "API POST api/v1/servers": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "API POST api/v1/servers/digitalocean": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API POST api/v1/servers/hetzner": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "API POST api/v1/servers/hostinger": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
     "API POST api/v1/servers/import": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it runs import and restore Jobs targeting a new database by default and requiring explicit overwrite"
+    ],
+    "API POST api/v1/servers/vultr": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
     ],
     "API POST api/v1/servers/{uuid}/cloudflare-tunnel/disable": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
@@ -5443,6 +5665,9 @@
     "API POST api/v1/servers/{uuid}/docker-cleanup/run": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
+    "API POST api/v1/servers/{uuid}/host-key/reset": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
     "API POST api/v1/servers/{uuid}/migrate": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it exposes Kubernetes database API, MCP tool, and cross-cluster/environment migration with explicit data copy"
     ],
@@ -5451,6 +5676,9 @@
     ],
     "API POST api/v1/servers/{uuid}/transfer/complete": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it exposes Kubernetes database API, MCP tool, and cross-cluster/environment migration with explicit data copy"
+    ],
+    "API POST api/v1/servers/{uuid}/validate": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "API POST api/v1/services": [
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order",
@@ -5617,6 +5845,9 @@
     ],
     "API PUT api/v1/databases/{uuid}/storages/{storage_uuid}/backups": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it runs dump Jobs to existing S3 destinations and CSI VolumeSnapshots with retention pruning"
+    ],
+    "API PUT api/v1/kubernetes/{cluster_uuid}/layers/{layer}": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
     ],
     "API PUT api/v1/servers/{uuid}/proxy/configuration": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
@@ -5798,6 +6029,9 @@
     "MCP CancelDeployment": [
       "Tests.Feature.Kubernetes.WorkloadOperationsTest::it lists, shows and cancels deployments with the API of all deployments",
       "Tests.Feature.Kubernetes.DeployWorkloadTest::it stops a deployment and leaves what ran before"
+    ],
+    "MCP CloudProvider": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
     ],
     "MCP Control": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents read logs without what looks like a secret with data set \"('kubernetes_pod')\"",
@@ -6069,6 +6303,9 @@
     "MCP ManageKubernetesObservability": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
     ],
+    "MCP ManageKubernetesProvisioning": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
     "MCP ManageKubernetesStack": [
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
       "Tests.Feature.Kubernetes.StacksTest::it renders a multi-service Compose stack to Kubernetes workloads with PVCs, shared volumes, files, magic variables and topological deploy order"
@@ -6101,6 +6338,9 @@
     ],
     "MCP ManageSecretManager": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it manages scheduled tasks as CronJobs or exec tasks with execution history and ExternalSecrets"
+    ],
+    "MCP ManageServer": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "MCP ManageService": [
       "Tests.Feature.Kubernetes.StacksTest::it creates stacks from one-click templates, Docker Compose UI, REST API and MCP, and supports lifecycle, clone, move and delete",
@@ -6178,6 +6418,66 @@
     ],
     "Screen Analytics::uniquesSpark": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Boarding/Index": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::createNewProject": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::createNewServer": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::explanation": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::getProjects": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::getProxyType": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::handlePrerequisitesInstalled": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::installServer": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::restartBoarding": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::saveAndValidateServer": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::savePrivateKey": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::saveServer": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::selectExistingPrivateKey": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::selectExistingProject": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::selectProxy": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::setPrivateKey": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::setServerType": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::showNewResource": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::skipBoarding": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Boarding/Index::validateServer": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
     ],
     "Screen Dashboard": [
       "Tests.Feature.Kubernetes.InventoryPagesTest::it shows the clusters on the map of the dashboard"
@@ -7263,14 +7563,47 @@
     "Screen Node/Metrics::toggleMetrics": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
     ],
+    "Screen Node/Onboarding": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Node/Onboarding::connect": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Node/Onboarding::install": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Node/Onboarding::refreshStatus": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Node/Onboarding::retry": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Node/Onboarding::saveImageStorage": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
     "Screen Node/Show": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+    ],
+    "Screen Node/Show::cleanupImages": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::deleteNode": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "Screen Node/Show::deployRevision": [
       "Tests.Feature.Kubernetes.ApplicationsApiTest::it rolls back to a revision",
       "Tests.Feature.Kubernetes.DeployWorkloadTest::it goes back to the image of an earlier deployment",
       "Tests.Feature.Kubernetes.DeployWorkloadTest::it runs what the tag points to at the deployment, also after a rollback"
+    ],
+    "Screen Node/Show::fluxCertificateValidUntil": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::forceDeleteNode": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::installSentinel": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "Screen Node/Show::manageWorkload": [
       "Tests.Feature.Kubernetes.ObjectActionsTest::it restarts, scales, pauses and resumes from the page, with a record of each"
@@ -7287,9 +7620,18 @@
       "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('v1', 'ConfigMap', 'shop', …)\"",
       "Tests.Feature.Kubernetes.ObjectActionsTest::it offers what the kind can do with data set \"('v1', 'Node', null, …)\""
     ],
+    "Screen Node/Show::pollFluxConnection": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::pollSentinelUpgrade": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
     "Screen Node/Show::refreshContainers": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+    ],
+    "Screen Node/Show::refreshFluxConnection": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "Screen Node/Show::refreshInformation": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
@@ -7298,6 +7640,99 @@
     "Screen Node/Show::refreshWorkloads": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+    ],
+    "Screen Node/Show::renewFluxCertificate": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::repairFluxTrust": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::restartSentinel": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::rotateSentinelToken": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::saveBuildLimits": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::saveConnection": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::saveGpu": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::saveImageCleanup": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::saveWorkloadDnsName": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::testFluxConnection": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::upgradeSentinel": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Node/Show::validateNode": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen NodeCluster/Index": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen NodeCluster/Index::createCluster": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen NodeCluster/Show": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen NodeCluster/Show::addFirewallRule": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen NodeCluster/Show::assignNode": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen NodeCluster/Show::createFirewallRule": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen NodeCluster/Show::deleteCluster": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen NodeCluster/Show::reconcileNetwork": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen NodeCluster/Show::removeFirewallRule": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen NodeCluster/Show::removeNode": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen NodeCluster/Show::repairNetwork": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen NodeCluster/Show::rotateIngressTlsKey": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen NodeCluster/Show::saveFailover": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen NodeCluster/Show::saveImageStorage": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen NodeCluster/Show::savePressurePolicy": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen NodeCluster/Show::saveSettings": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen NodeCluster/Show::setBuilder": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen NodeCluster/Show::setIngress": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen NodeCluster/Show::upgradeClusterSentinel": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "Screen Notifications/Discord": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events",
@@ -8554,6 +8989,9 @@
     "Screen Project/ClusterApplication/Show::saveDetails": [
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it saves every card",
       "Tests.Feature.Kubernetes.ApplicationPagesTest::it shows the pods and where they run"
+    ],
+    "Screen Project/ClusterApplication/Show::saveFailover": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
     ],
     "Screen Project/ClusterApplication/Show::saveGitOptions": [
       "Tests.Feature.Kubernetes.BuildSettingsTest::it creates and updates Git and inline Dockerfile workloads via CreateWorkload, API and UI",
@@ -11803,6 +12241,63 @@
       "Tests.Feature.Kubernetes.CreationFlowTest::it makes an application of a Docker image in the namespace",
       "Tests.Feature.Kubernetes.CreationFlowTest::it lists the applications of an environment with their place, address and tags"
     ],
+    "Screen Security/CloudInitScript/Show": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudInitScript/Show::delete": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudInitScript/Show::save": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudInitScriptForm": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudInitScriptForm::save": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudInitScripts": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudInitScripts::deleteScript": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudInitScripts::loadScripts": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudProviderToken/Show": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudProviderToken/Show::delete": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudProviderToken/Show::providerName": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudProviderToken/Show::save": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudProviderToken/Show::validateToken": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudProviderTokenForm": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudProviderTokenForm::addToken": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudProviderTokens": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudProviderTokens::deleteToken": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudProviderTokens::loadTokens": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Security/CloudProviderTokens::validateToken": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
     "Screen Security/IntegrationTokenEditor": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it manages scheduled tasks as CronJobs or exec tasks with execution history and ExternalSecrets"
     ],
@@ -11855,6 +12350,15 @@
       "Tests.Feature.Kubernetes.SaveWorkloadTest::it uses a login of its own team and registry only, and only with the right to",
       "Tests.Feature.Kubernetes.DeployWorkloadTest::it reads the digest with a login of its own registry and team only"
     ],
+    "Screen Server/Advanced": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Advanced::instantSave": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Advanced::submit": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
     "Screen Server/Analytics/Show": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
     ],
@@ -11872,6 +12376,12 @@
     ],
     "Screen Server/CaCertificate/Show::toggleCertificate": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
+    ],
+    "Screen Server/Canvas": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Canvas::saveListView": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "Screen Server/Charts": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
@@ -11893,6 +12403,21 @@
     ],
     "Screen Server/Charts::toggleMetrics": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
+    ],
+    "Screen Server/CloudProviderToken/Show": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/CloudProviderToken/Show::handleTokenAdded": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/CloudProviderToken/Show::loadTokens": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/CloudProviderToken/Show::setCloudProviderToken": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/CloudProviderToken/Show::validateToken": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
     ],
     "Screen Server/CloudflareTunnel": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
@@ -11923,6 +12448,18 @@
     ],
     "Screen Server/CloudflareTunnel::updateCloudflareTunnel": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
+    ],
+    "Screen Server/Create": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/CreatePage": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Delete": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Delete::delete": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "Screen Server/DockerCleanup": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
@@ -12049,9 +12586,273 @@
     "Screen Server/LogDrains::toggleLogDrain": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events"
     ],
+    "Screen Server/Navbar": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Navbar::checkProxy": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen Server/Navbar::checkProxyStatus": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen Server/Navbar::getHasPendingProxyConfigurationProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen Server/Navbar::getHasTraefikOutdatedProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen Server/Navbar::hideSentinelWarning": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Navbar::ignoreStaleTeamChannelEvent": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Navbar::loadProxyConfiguration": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen Server/Navbar::refreshAgentStatus": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Navbar::refreshSentinelStatus": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
     "Screen Server/Navbar::refreshServer": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+    ],
+    "Screen Server/Navbar::restart": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen Server/Navbar::showNotification": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen Server/Navbar::startProxy": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen Server/Navbar::stop": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen Server/New/ByDigitalOcean": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::clearCloudInitScript": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::getAdvancedDigitalOceanOptionsSummaryProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::getAvailableImagesProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::getAvailableSizesProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::getSelectedDropletPriceProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::handlePrivateKeyCreated": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::handleTokenAdded": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::loadDigitalOceanData": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::loadSavedCloudInitScripts": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::loadTokens": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::nextStep": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::previousStep": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::resetSelection": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::selectToken": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::showCloudInitScript": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByDigitalOcean::submit": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::clearCloudInitScript": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::getAdvancedHetznerOptionsSummaryProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::getAvailableImagesProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::getAvailableNetworksProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::getAvailableServerTypesProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::getSelectedServerBackupSurchargeProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::getSelectedServerPriceProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::handlePrivateKeyCreated": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::handleTokenAdded": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::loadHetznerData": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::loadSavedCloudInitScripts": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::loadTokens": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::nextStep": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::previousStep": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::resetSelection": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::selectToken": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::showCloudInitScript": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHetzner::submit": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHostinger": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHostinger::getAppTemplatesProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHostinger::getOsTemplatesProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHostinger::getPriceOptionsProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHostinger::getSelectedPriceProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHostinger::handlePrivateKeyCreated": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHostinger::handleTokenAdded": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHostinger::loadHostingerData": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHostinger::loadTokens": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHostinger::nextStep": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHostinger::priceLabel": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHostinger::resetSelection": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByHostinger::submit": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByIp": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/New/ByIp::generatePrivateKey": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/New/ByIp::handlePrivateKeyCreated": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/New/ByIp::instantSave": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/New/ByIp::setPrivateKey": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/New/ByIp::submit": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/New/ByVultr": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByVultr::clearCloudInitScript": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByVultr::getAdvancedVultrOptionsSummaryProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByVultr::getAvailablePlansProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByVultr::getSelectedServerPriceProperty": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByVultr::handlePrivateKeyCreated": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByVultr::handleTokenAdded": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByVultr::loadSavedCloudInitScripts": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByVultr::loadTokens": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByVultr::loadVultrData": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByVultr::nextStep": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByVultr::previousStep": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByVultr::resetSelection": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByVultr::selectToken": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/New/ByVultr::submit": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it offers Kubernetes onboarding choices and provisions a K3s cluster using an existing cloud provider token and cloud-init script"
+    ],
+    "Screen Server/PrivateKey/Show": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/PrivateKey/Show::checkConnection": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/PrivateKey/Show::generatePrivateKey": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/PrivateKey/Show::setPrivateKey": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "Screen Server/Proxy": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it manages Traefik Ingress controls, middlewares, certificates, logs, and Helm release configuration"
@@ -12220,6 +13021,21 @@
     "Screen Server/Resources::stopUnmanaged": [
       "Tests.Feature.Kubernetes.ObjectActionsTest::it restarts, scales, pauses and resumes from the page, with a record of each"
     ],
+    "Screen Server/Security/HostKey": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/HostKey::resetHostKey": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/HostKey::setHostKeyCheckDisabled": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/HostKey::setHostKeyCheckMode": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/HostKey::trustPendingKey": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
     "Screen Server/Security/HostVulnerabilities": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
     ],
@@ -12273,6 +13089,78 @@
     ],
     "Screen Server/Security/HostVulnerabilities::updateVulnerablePackage": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate"
+    ],
+    "Screen Server/Security/Index": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Index::pollConnectionCheck": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Index::waitForConnectionCheck": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::checkForUpdates": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::getPage": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::gotoPage": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::ignoreStaleTeamChannelEvent": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::loadResult": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::nextPage": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::patchCheckFinished": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::previousPage": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::queryStringHandlesPagination": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::rebootServer": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::removeUnusedPackages": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::resetPage": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::sendTestEmail": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::setPage": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::submit": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::toggleAllPackages": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::toggleAutomaticSecurityUpdates": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::updateAllPackages": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::updatePackage": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Security/Patches::updateSelectedPackages": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "Screen Server/Security/TerminalAccess": [
       "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('write', 'deployments')\"",
@@ -12356,6 +13244,63 @@
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
     ],
+    "Screen Server/Show::checkDigitalOceanDropletStatus": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::checkHetznerServerStatus": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::checkHostingerVirtualMachineStatus": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::checkLocalhostConnection": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::checkVultrInstanceStatus": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::confirmServerRoleChange": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::enableManagement": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::handleSentinelRestarted": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::handleServerValidated": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::instantSave": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::limaStartCommand": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::linkToDigitalOcean": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::linkToHetzner": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::linkToHostinger": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::linkToVultr": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::loadDigitalOceanTokens": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::loadHetznerTokens": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::loadHostingerTokens": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::loadVultrTokens": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
     "Screen Server/Show::refresh": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
@@ -12363,6 +13308,72 @@
     "Screen Server/Show::refreshServerMetadata": [
       "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
       "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it"
+    ],
+    "Screen Server/Show::regenerateSentinelToken": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::requestServerRoleChange": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::restartSentinel": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::searchDigitalOceanDroplet": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::searchDigitalOceanDropletById": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::searchHetznerServer": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::searchHetznerServerById": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::searchHostingerVirtualMachine": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::searchHostingerVirtualMachineById": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::searchVultrInstance": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::searchVultrInstanceById": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::startDigitalOceanDroplet": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::startHetznerServer": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::startHostingerVirtualMachine": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::startVultrInstance": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::submit": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::timezones": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/Show::validateServer": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/SysboxStatus": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen Server/SysboxStatus::checkSysbox": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen Server/SysboxStatus::installSysbox": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
+    ],
+    "Screen Server/SysboxStatus::placeholder": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it reconciles ingress, firewall, network, pressure policy and image storage layers, Sysbox RuntimeClass, and failover settings"
     ],
     "Screen Server/TrafficAnalyticsSettings": [
       "Tests.Feature.Kubernetes.ObservabilityAndSecurityTest::it reads Metrics API, Prometheus, Traefik traffic, kubelink health, and deploys the host metrics collector"
@@ -12423,6 +13434,33 @@
     ],
     "Screen Server/TransferFinish::reloadServer": [
       "Tests.Feature.Kubernetes.DatabasesAndBackupsTest::it exposes Kubernetes database API, MCP tool, and cross-cluster/environment migration with explicit data copy"
+    ],
+    "Screen Server/ValidateAndInstall": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/ValidateAndInstall::init": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/ValidateAndInstall::retry": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/ValidateAndInstall::startValidatingAfterAsking": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/ValidateAndInstall::validateConnection": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/ValidateAndInstall::validateDockerEngine": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/ValidateAndInstall::validateDockerVersion": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/ValidateAndInstall::validateOS": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
+    ],
+    "Screen Server/ValidateAndInstall::validatePrerequisites": [
+      "Tests.Feature.Kubernetes.ClusterProvisioningTest::it attaches, validates, configures, host-key-manages, security-patches one drained server at a time, and removes cluster servers"
     ],
     "Screen Settings/Updates": [
       "Tests.Feature.KubernetesUpgradeTest::it saves the update settings without a server to write to with data set \"('submit')\"",

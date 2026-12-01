@@ -19,4 +19,19 @@ enum ErrorCode: string
     case Refused = 'refused';
     /** Kubelink itself does not answer. */
     case KubelinkDown = 'kubelink_down';
+
+    public function status(): int
+    {
+        return match ($this) {
+            self::Unauthorized, self::BadCredential => 401,
+            self::Forbidden => 403,
+            self::NotFound, self::UnknownCluster => 404,
+            self::Conflict => 409,
+            self::Expired => 410,
+            self::TooLarge => 413,
+            self::Invalid, self::Refused => 422,
+            self::Busy => 429,
+            self::Unreachable, self::KubelinkDown => 502,
+        };
+    }
 }
