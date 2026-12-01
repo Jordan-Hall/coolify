@@ -2,12 +2,14 @@
 
 use App\Actions\Kubernetes\CloneWorkload;
 use App\Actions\Kubernetes\DeployWorkload;
+use App\Actions\Kubernetes\ReconcileKubernetesInventory;
 use App\Livewire\Project\CloneMe;
 use App\Livewire\Project\KubernetesApplication\Operations;
 use App\Models\Environment;
 use App\Models\InstanceSettings;
 use App\Models\KubernetesWorkload;
 use App\Models\Project;
+use App\Models\RegistryCredential;
 use App\Models\Tag;
 use App\Models\Team;
 use App\Services\Kubernetes\Data\ObjectRef;
@@ -15,6 +17,7 @@ use App\Services\Kubernetes\KubernetesException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\Support\Kubernetes\AccessWorld;
 use Tests\Support\Kubernetes\DeployWorld;
@@ -144,6 +147,25 @@ it('refuses what it cannot copy', function (Closure $change, string $message, ar
     }, 'being deleted', [false]],
     'a closed namespace' => [function () {}, 'may not run in the namespace', [false, null, 'kube-system']],
 ]);
+
+it('copies a claim that nobody marked as its own only when it was given one, and only for who may use it', function () {
+    $this->world->fake->put(['apiVersion' => 'v1', 'kind' => 'PersistentVolumeClaim', 'metadata' => ['name' => 'web-data', 'namespace' => 'shop'], 'spec' => ['accessModes' => ['ReadWriteMany'], 'resources' => ['requests' => ['storage' => '2Gi']]]]);
+    expect(fn () => ($this->clone)(true))->toThrow(KubernetesException::class, 'belongs to another application');
+    $this->source->volumes()->sole()->forceFill(['claim' => 'web-data'])->save();
+    expect(fn () => ($this->clone)(true))->toThrow(ValidationException::class, 'that you may use');
+    ReconcileKubernetesInventory::run($this->world->cluster);
+    expect(($this->clone)(true)->volumes()->sole()->copy_of['claim'])->toBe('web-data');
+});
+
+it('gives a login of the team only to a copy of who may use it', function () {
+    $this->source->forceFill(['registry_credential_id' => RegistryCredential::create(['team_id' => $this->world->team->id, 'name' => 'r', 'registry' => 'ghcr.io', 'username' => 'u', 'password' => 'p'])->id])->save();
+    $member = AccessWorld::user($this->world->team, 'member', [['scope' => 'environment', 'uuid' => $this->world->environment->uuid, 'levels' => ['write']]]);
+    ($this->as)($member);
+    expect(fn () => ($this->clone)(user: $member))->toThrow(AuthorizationException::class);
+    expect(KubernetesWorkload::query()->withoutGlobalScopes()->count())->toBe(1);
+    ($this->as)($this->world->user);
+    expect(($this->clone)()->registry_credential_id)->toBe($this->source->registry_credential_id);
+});
 
 it('copies root files only where the pod may run as root', function () {
     ($this->claim)();

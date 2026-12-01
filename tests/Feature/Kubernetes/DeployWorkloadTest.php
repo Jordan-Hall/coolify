@@ -361,7 +361,9 @@ it('does not wait for ever', function () {
 it('ends a job that broke, and starts what waits', function () {
     $first = ($this->deploy)();
     $second = ($this->deploy)();
-    new DeployKubernetesWorkloadJob($first)->failed(null);
+    foreach ([1, 2] as $time) {
+        new DeployKubernetesWorkloadJob($first)->failed(null);
+    }
 
     expect($first->refresh()->status)->toBe(Status::Failed)->and($second->refresh()->active_workload_id)->toBe($this->workload->id);
 });

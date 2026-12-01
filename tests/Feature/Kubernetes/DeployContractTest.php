@@ -128,3 +128,47 @@ it('gives a clone the data of the volume', function () {
     expect($world->kubectl(['exec', "deployment/$clone->object_name", '-n', $world->namespace, '--', 'cat', '/data/deep/link']))->toBe("kept\n")
         ->and($clone->volumes()->first()->copy_of)->toBeNull();
 });
+
+it('puts the version before back, and serves its port and the new one until the next deployment', function () {
+    $world = $this->world;
+    $workload = ($this->workload)();
+    ($this->finish)(DeployWorkload::deploy($workload->fresh(), $this->user));
+    $workload->update(['ports' => [8080, 9090]]);
+    $next = DeployWorkload::deploy($workload->fresh(), $this->user, image: 'nginxinc/nginx-unprivileged:no-such-tag');
+    $world->eventually(function () use ($next, $world): bool {
+        new DeployKubernetesWorkloadJob($next->fresh())->handle($world->gateway);
+
+        return $next->refresh()->applied_generation !== null;
+    }, 60);
+    DeployWorkload::cancel($next);
+    $world->eventually(function () use ($next, $world): bool {
+        new DeployKubernetesWorkloadJob($next->fresh())->handle($world->gateway);
+
+        return ! $next->refresh()->status->isActive();
+    }, 60);
+    expect($next->status)->toBe(Status::Cancelled)->and($next->message)->toContain('The version before it is back')
+        ->and($world->kubectl(['get', 'service', 'web', '-n', $world->namespace, '-o', 'jsonpath={.spec.ports[*].port}']))->toContain('8080')->toContain('9090');
+    ($this->finish)(DeployWorkload::restart($workload->fresh(), $this->user));
+    expect($world->kubectl(['get', 'service', 'web', '-n', $world->namespace, '-o', 'jsonpath={.spec.ports[*].port}']))->toBe('8080');
+});
+
+it('brings an application with an autoscaler back when its stop is cancelled', function () {
+    $world = $this->world;
+    $workload = ($this->workload)(['replicas' => 2, 'max_replicas' => 4]);
+    ($this->finish)(DeployWorkload::deploy($workload, $this->user));
+    $stop = DeployWorkload::stop($workload->fresh(), $this->user);
+    $world->eventually(function () use ($stop, $world): bool {
+        new DeployKubernetesWorkloadJob($stop->fresh())->handle($world->gateway);
+
+        return $stop->refresh()->applied_generation !== null;
+    }, 60);
+    $replicas = fn (): string => $world->kubectl(['get', 'deployment', 'web', '-n', $world->namespace, '-o', 'jsonpath={.spec.replicas}']);
+    expect($replicas())->toBe('0');
+    DeployWorkload::cancel($stop);
+    $world->eventually(function () use ($stop, $world): bool {
+        new DeployKubernetesWorkloadJob($stop->fresh())->handle($world->gateway);
+
+        return ! $stop->refresh()->status->isActive();
+    }, 60);
+    expect($stop->status)->toBe(Status::Cancelled)->and($replicas())->toBe('2');
+});

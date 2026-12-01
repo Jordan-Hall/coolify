@@ -9,8 +9,9 @@ use App\Actions\Node\UpdateNodeWorkloadSettings;
 use App\Models\KubernetesWorkload;
 use App\Models\RegistryCredential;
 use App\Models\User;
-use App\Services\Access\AccessResolver;
 use App\Services\Kubernetes\Deploy\PodProfile;
+use App\Services\Kubernetes\Deploy\Quantity;
+use App\Services\Kubernetes\Deploy\TakenDomains;
 use App\Support\ValidationPatterns;
 use Closure;
 use Illuminate\Support\Arr;
@@ -254,19 +255,8 @@ final class SaveWorkload
         if ($hosts === []) {
             return;
         }
-        $others = app(AccessResolver::class)->withoutVisibilityScope(fn () => KubernetesWorkload::query()->whereKeyNot($workload->id)
-            ->where(fn ($query) => $query->where('kubernetes_cluster_id', $workload->kubernetes_cluster_id)->orWhere('team_id', $workload->team_id))->whereNotNull('domain_routes')->get());
-        $message = null;
-        foreach ($workload->domain_routes as $route) {
-            foreach ($others as $other) {
-                foreach ($other->domain_routes as $theirs) {
-                    // One team may serve a domain from two clusters, and share it by path in one.
-                    $isTaken = strtolower($theirs['host']) === $route['host'] && $other->kubernetes_cluster_id === $workload->kubernetes_cluster_id
-                        && ($other->team_id !== $workload->team_id || rtrim($theirs['path'] ?? '', '/') === rtrim($route['path'], '/'));
-                    $isTaken && $message ??= $route['host'].' is already used by another application of the cluster.';
-                }
-            }
-        }
+        $taken = TakenDomains::of($workload, TakenDomains::saved($workload));
+        $message = $taken === [] ? null : $taken[0].' is already used by another application of the cluster.';
         $message ??= array_first(array_map(fn (array $conflict): string => $conflict['message'], clusterApplicationDomainConflicts(collect($hosts), $workload->team_id)))
             ?? legacyResourceDomainConflict($hosts, $workload->team_id, $user);
         $message === null || throw ValidationException::withMessages(['routes' => $message]);
@@ -276,20 +266,11 @@ final class SaveWorkload
     private static function refuseUnequal(KubernetesWorkload $workload): void
     {
         foreach (['cpu', 'memory'] as $kind) {
-            [$request, $limit] = [self::amount($workload->{"{$kind}_request"}), self::amount($workload->{"{$kind}_limit"})];
+            [$request, $limit] = [Quantity::of($workload->{"{$kind}_request"}), Quantity::of($workload->{"{$kind}_limit"})];
             if ($request !== null && $limit !== null && $request > $limit && $workload->isDirty(["{$kind}_request", "{$kind}_limit"])) {
                 throw ValidationException::withMessages(["{$kind}_limit" => 'The limit is lower than the request.']);
             }
         }
-    }
-
-    private static function amount(?string $text): ?float
-    {
-        if ($text === null || preg_match('/\A([\d.]+)(m|Ki|Mi|Gi|Ti|k|M|G|T)?\z/', $text, $match) !== 1) {
-            return null;
-        }
-
-        return (float) $match[1] * ['' => 1, 'm' => 0.001, 'k' => 1e3, 'M' => 1e6, 'G' => 1e9, 'T' => 1e12, 'Ki' => 2 ** 10, 'Mi' => 2 ** 20, 'Gi' => 2 ** 30, 'Ti' => 2 ** 40][$match[2] ?? ''];
     }
 
     /** The whole domain has the path / here, and none at Node clusters. */

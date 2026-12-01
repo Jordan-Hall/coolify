@@ -10,7 +10,6 @@ use App\Models\KubernetesCluster;
 use App\Models\KubernetesDeployment;
 use App\Models\KubernetesVolume;
 use App\Models\KubernetesWorkload;
-use App\Services\Access\AccessResolver;
 use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\Access\NamespaceIdentity;
 use App\Services\Kubernetes\Action;
@@ -39,6 +38,9 @@ final class Rollout
 
     /** What has the data of people. It is never removed here. */
     private const array DATA = ['PersistentVolumeClaim'];
+
+    /** What has the ports of pods. */
+    private const array PORTS = ['Service', 'NetworkPolicy'];
 
     private KubernetesWorkload $workload;
 
@@ -120,7 +122,7 @@ final class Rollout
         if ($problems !== []) {
             return $this->stop(Status::Failed, implode(' ', $problems));
         }
-        $taken = $this->takenHosts();
+        $taken = TakenDomains::of($this->workload, TakenDomains::inSpec($this->deployment->workloadSpec()));
         if ($taken !== []) {
             return $this->stop(Status::Failed, 'Another application of this cluster has the domain '.implode(', ', $taken).'.');
         }
@@ -144,7 +146,7 @@ final class Rollout
             }
         }
         // Everything that the cluster would refuse, before anything changes.
-        $wrong = array_filter($this->gateway->dryRun($this->cluster, $this->ready($manifests), $this->deployment->is_forced), fn ($result): bool => $result->outcome === Outcome::Failed && ! $this->isScalingOnly($result->conflicts));
+        $wrong = array_filter($this->gateway->dryRun($this->cluster, $this->ready($manifests, $this->deployment->workloadSpec()), $this->deployment->is_forced), fn ($result): bool => $result->outcome === Outcome::Failed && ! $this->isScalingOnly($result->conflicts));
         if ($wrong !== []) {
             $first = reset($wrong);
             throw new KubernetesException($first->code ?? ErrorCode::Invalid, implode("\n", array_map(fn ($result): string => "{$result->object->kind} {$result->object->name}: {$result->error}", $wrong)), array_merge(...array_map(fn ($result): array => $result->conflicts, array_values($wrong))));
@@ -156,7 +158,9 @@ final class Rollout
 
     private function migrate(): bool
     {
-        $this->apply($this->renderer->surroundings());
+        // Old pods have their old ports until the last one is gone.
+        $before = $this->before();
+        $this->apply($before === null ? $this->renderer->surroundings() : self::overlap($this->renderer->surroundings(), new WorkloadRenderer($before->workloadSpec()), $this->renderer));
         if (! $this->copy()) {
             return true;
         }
@@ -189,12 +193,12 @@ final class Rollout
         return $isDone;
     }
 
-    /** @return Collection<int, KubernetesVolume> */
+    /** @return Collection<int, KubernetesVolume> Also what was detached since, because this deployment uses it. */
     private function copies(): Collection
     {
         $names = array_map(fn (Volume $volume): string => $volume->name, $this->deployment->workloadSpec()->volumes);
 
-        return $this->workload->volumes()->attached()->whereNotNull('copy_of')->whereIn('name', $names)->orderBy('id')->get();
+        return $this->workload->volumes()->whereNotNull('copy_of')->whereIn('name', $names)->orderBy('id')->get();
     }
 
     private function removeCopyJobs(): void
@@ -263,6 +267,8 @@ final class Rollout
 
     private function complete(): bool
     {
+        // In every step, as a domain or its page may change while the command runs.
+        $this->apply([...$this->renderer->traffic(), ...array_values(array_filter($this->renderer->surroundings(), fn (array $manifest): bool => in_array($manifest['kind'], self::PORTS, true)))]);
         $this->prune($this->deployment);
         $command = $this->workload->post_deployment_command;
         if (! $this->isLifecycle() && filled($command)) {
@@ -355,12 +361,22 @@ final class Rollout
                 return true;
             }
         }
+        if ($before === null) {
+            try {
+                $this->withdraw();
+            } catch (KubernetesException $exception) {
+                if ($this->isTemporary($exception) && ! $this->isLate()) {
+                    return true;
+                }
+                $message .= ' What it made could not be removed: '.$exception->getMessage();
+            }
+        }
         // Nothing has changed before this.
         if ($before !== null && ! $this->deployment->stage->isBefore($this->workload->isAdopted() ? Stage::Start : Stage::Migrate)) {
             try {
                 $this->removeJob('pre');
                 $renderer = new WorkloadRenderer($before->workloadSpec());
-                $this->apply([...$renderer->surroundings(), $renderer->deployment(), ...$renderer->traffic()]);
+                $this->apply([...self::overlap($renderer->surroundings(), $renderer, $this->renderer), $renderer->deployment(), ...$renderer->traffic()], $before->workloadSpec());
                 $this->prune($before);
                 $message .= ' The version before it is back.';
             } catch (KubernetesException $exception) {
@@ -371,7 +387,55 @@ final class Rollout
             }
         }
 
+        $this->restoreState($before);
+
         return $this->end($status, $message);
+    }
+
+    /** A first deployment that ends leaves its pods to look at, but no command at work and no domain. */
+    private function withdraw(): void
+    {
+        $this->removeJob('pre');
+        $this->removeJob('post');
+        foreach ($this->renderer->traffic() as $manifest) {
+            $this->remove(ObjectRef::of($manifest));
+        }
+    }
+
+    /** Whether it runs is what the version says that is back, unless somebody asked for something newer. */
+    private function restoreState(?KubernetesDeployment $before): void
+    {
+        $isKnown = $before !== null && ($this->workload->adoption()?->has('replicas') ?? true);
+        if ($isKnown && ! $this->workload->deployments()->where('status', Status::Queued)->where('id', '>', $this->deployment->id)->exists()) {
+            $this->workload->update(['desired_state' => $before->workloadSpec()->replicas === 0 ? 'stopped' : 'running']);
+        }
+    }
+
+    /**
+     * The ports of two versions at once. One that both have stays as it is in the old one.
+     *
+     * @param  list<array>  $manifests
+     * @return list<array>
+     */
+    private static function overlap(array $manifests, WorkloadRenderer $old, WorkloadRenderer $new): array
+    {
+        [$old, $new] = [$old->surroundings(), $new->surroundings()];
+
+        return array_map(function (array $manifest) use ($old, $new): array {
+            $same = fn (array $one): bool => $one['kind'] === $manifest['kind'] && $one['metadata']['name'] === $manifest['metadata']['name'];
+            [$before, $after] = [array_find($old, $same), array_find($new, $same)];
+            if ($before === null || $after === null) {
+                return $manifest;
+            }
+            if ($manifest['kind'] === 'Service') {
+                $manifest['spec']['ports'] = array_values(array_column($before['spec']['ports'], null, 'name') + array_column($after['spec']['ports'], null, 'name'));
+            }
+            if ($manifest['kind'] === 'NetworkPolicy') {
+                $manifest['spec']['ingress'] = array_values(array_unique([...$before['spec']['ingress'], ...$after['spec']['ingress']], SORT_REGULAR));
+            }
+
+            return $manifest;
+        }, $manifests);
     }
 
     private function end(Status $status, ?string $message): bool
@@ -457,9 +521,10 @@ final class Rollout
     }
 
     /** @param list<array> $manifests */
-    private function apply(array $manifests): void
+    private function apply(array $manifests, ?WorkloadSpec $spec = null): void
     {
-        $results = $this->gateway->apply($this->cluster, $this->ready($manifests), $this->deployment->is_forced && ! $this->workload->isAdopted());
+        $spec ??= $this->deployment->workloadSpec();
+        $results = $this->gateway->apply($this->cluster, $this->ready($manifests, $spec), $this->deployment->is_forced && ! $this->workload->isAdopted());
         $failed = array_find($results, fn ($result): bool => $result->outcome === Outcome::Failed);
         if ($failed === null) {
             return;
@@ -467,9 +532,9 @@ final class Rollout
         if (! $this->workload->isAdopted() && $this->isScalingOnly($failed->conflicts)) {
             // Only the number of pods, which the autoscaler or a person changed since. The rest is not forced.
             $at = array_search($failed, $results, true);
-            $forced = $this->gateway->apply($this->cluster, $this->ready([$manifests[$at]]), true);
+            $forced = $this->gateway->apply($this->cluster, $this->ready([$manifests[$at]], $spec), true);
             if ($forced[0]->outcome !== Outcome::Failed) {
-                $this->apply(array_slice($manifests, $at + 1));
+                $this->apply(array_slice($manifests, $at + 1), $spec);
 
                 return;
             }
@@ -480,17 +545,23 @@ final class Rollout
 
     /**
      * An autoscaler decides the number of pods. To leave the field out would set it to one, so it is sent as it is.
+     * A volume never gets smaller, also not when an earlier version comes back.
      *
      * @param  list<array>  $manifests
      * @return list<array>
      */
-    private function ready(array $manifests): array
+    private function ready(array $manifests, WorkloadSpec $spec): array
     {
-        return $this->workload->isAdopted() ? $manifests : array_map(function (array $manifest): array {
+        return $this->workload->isAdopted() ? $manifests : array_map(function (array $manifest) use ($spec): array {
             if ($manifest['kind'] === 'Deployment' && ! isset($manifest['spec']['replicas'])) {
-                $spec = $this->deployment->workloadSpec();
                 $live = $this->read($this->ref())['spec']['replicas'] ?? $spec->replicas;
                 $manifest['spec']['replicas'] = max($spec->replicas, min($live, $spec->maxReplicas ?? $live));
+            }
+            if ($manifest['kind'] === 'PersistentVolumeClaim') {
+                $live = $this->read(ObjectRef::of($manifest))['spec']['resources']['requests']['storage'] ?? null;
+                if (Quantity::of($live) > Quantity::of($manifest['spec']['resources']['requests']['storage'])) {
+                    $manifest['spec']['resources']['requests']['storage'] = $live;
+                }
             }
 
             return $manifest;
@@ -517,8 +588,13 @@ final class Rollout
         }
         $before = $this->before();
         if ($before !== null && ! $this->deployment->is_forced) {
-            [$result] = $this->gateway->dryRun($this->cluster, [new WorkloadRenderer($before->workloadSpec())->deployment()]);
-            $isSame = $result->outcome === Outcome::Unchanged || ($result->outcome === Outcome::Changed && $result->before['spec'] == $result->after['spec']);
+            // A worker that was lost after it wrote left the new version there, which is no change by somebody else.
+            [$result, $isSame] = [null, false];
+            foreach ([new WorkloadRenderer($before->workloadSpec()), $this->renderer] as $renderer) {
+                [$answer] = $this->gateway->dryRun($this->cluster, [$renderer->deployment()]);
+                $result ??= $answer;
+                $isSame = $isSame || $answer->outcome === Outcome::Unchanged || ($answer->outcome === Outcome::Changed && $answer->before['spec'] == $answer->after['spec']);
+            }
             if (! $isSame && $result->code !== null && $result->code !== ErrorCode::Conflict) {
                 throw new KubernetesException($result->code, (string) $result->error);
             }
@@ -570,25 +646,6 @@ final class Rollout
     private function isOurs(array $live): bool
     {
         return ($live['metadata']['labels'][WorkloadRenderer::WORKLOAD] ?? null) === $this->workload->uuid;
-    }
-
-    /** @return list<string> The domains that other applications of any team have in this cluster. */
-    private function takenHosts(): array
-    {
-        $routes = $this->deployment->workloadSpec()->routes;
-        if ($routes === []) {
-            return [];
-        }
-        $others = app(AccessResolver::class)->withoutVisibilityScope(fn () => KubernetesWorkload::query()->where('kubernetes_cluster_id', $this->cluster->id)->whereKeyNot($this->workload->id)->get());
-
-        // Applications of one team may share a domain by path. Those of two teams may not.
-        $isTaken = fn (Route $route): bool => $others->contains(fn (KubernetesWorkload $other): bool => array_any(
-            $other->domain_routes ?? [],
-            fn (array $theirs): bool => strtolower($theirs['host']) === strtolower($route->host)
-                && ($other->team_id !== $this->workload->team_id || rtrim($theirs['path'] ?? '/', '/') === rtrim($route->path, '/')),
-        ));
-
-        return array_values(array_unique(array_map(fn (Route $route): string => $route->host, array_filter($routes, $isTaken))));
     }
 
     /** A start, stop or restart is no new version, so its commands do not run. */

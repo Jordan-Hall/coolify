@@ -113,7 +113,7 @@ final readonly class WorkloadRenderer
             'activeDeadlineSeconds' => $timeout,
             'ttlSecondsAfterFinished' => 86400,
             'template' => [
-                'metadata' => ['labels' => [...$this->labels(), self::ROLE => 'job']],
+                'metadata' => ['labels' => [...$this->podLabels(), self::ROLE => 'job']],
                 'spec' => [...$pod, 'restartPolicy' => 'Never', 'containers' => [$container]],
             ],
         ]]);
@@ -131,7 +131,7 @@ final readonly class WorkloadRenderer
             'activeDeadlineSeconds' => $timeout,
             'ttlSecondsAfterFinished' => 86400,
             'template' => [
-                'metadata' => ['labels' => [...$this->labels(), self::ROLE => 'job']],
+                'metadata' => ['labels' => [...$this->podLabels(), self::ROLE => 'job']],
                 'spec' => self::known([
                     'automountServiceAccountToken' => false,
                     'enableServiceLinks' => false,
@@ -177,8 +177,13 @@ final readonly class WorkloadRenderer
     /** @return array<string, string> */
     public function labels(): array
     {
+        return [...$this->spec->labels, ...$this->podLabels()];
+    }
+
+    /** Without what people chose: a Service of somebody else may look for that, and tools of the cluster change pods by it. @return array<string, string> */
+    private function podLabels(): array
+    {
         return [
-            ...$this->spec->labels,
             'app.kubernetes.io/name' => $this->spec->name,
             'app.kubernetes.io/managed-by' => 'coolify',
             self::WORKLOAD => $this->spec->uuid,
@@ -194,8 +199,10 @@ final readonly class WorkloadRenderer
     private function template(): array
     {
         return [
-            'metadata' => ['labels' => [...$this->labels(), ...$this->selector()]]
-                + ($this->spec->restarts > 0 ? ['annotations' => ['coolify.io/restarts' => (string) $this->spec->restarts]] : []),
+            'metadata' => self::known([
+                'labels' => [...$this->podLabels(), ...$this->selector()],
+                'annotations' => $this->spec->restarts > 0 ? ['coolify.io/restarts' => (string) $this->spec->restarts] : null,
+            ]),
             'spec' => $this->pod(),
         ];
     }

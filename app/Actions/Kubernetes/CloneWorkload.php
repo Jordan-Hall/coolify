@@ -48,11 +48,13 @@ final class CloneWorkload
         $refusal === null || throw new KubernetesException(ErrorCode::Refused, $refusal);
 
         $volumes = $source->volumes()->attached()->get();
-        $claims = $withVolumes ? $volumes->mapWithKeys(fn (KubernetesVolume $volume): array => [$volume->id => self::claim($source, $volume)])->all() : [];
+        $claims = $withVolumes ? $volumes->mapWithKeys(fn (KubernetesVolume $volume): array => [$volume->id => self::claim($user, $source, $volume)])->all() : [];
 
         return DB::transaction(function () use ($user, $source, $environment, $cluster, $namespace, $name, $volumes, $claims): KubernetesWorkload {
             $workload = CreateWorkload::run($user, $environment, $cluster, $namespace, ['name' => $name, 'image' => $source->image]);
             $workload->setRawAttributes([...$workload->getAttributes(), ...array_diff_key($source->fresh()->getAttributes(), array_flip(self::OWN))])->save();
+            // The copy pulls with a login of the team, which is a new use of it.
+            $workload->registry_credential_id === null || Gate::forUser($user)->authorize('useTeamCredentials', $workload);
             foreach ($volumes as $volume) {
                 // A claim that something else made stays with the first one.
                 $workload->volumes()->make($volume->only(['name', 'mount_path', 'size', 'storage_class', 'is_shared', 'is_read_only']))
@@ -82,14 +84,16 @@ final class CloneWorkload
     }
 
     /** @return ?array{claim: string, uid: string} The claim itself, so that another one with its name is never read. Null when it never had data. */
-    private static function claim(KubernetesWorkload $source, KubernetesVolume $volume): ?array
+    private static function claim(User $user, KubernetesWorkload $source, KubernetesVolume $volume): ?array
     {
+        // Something else made it, so whoever may not use it may not copy it either.
+        $volume->claim === null || ManageVolume::foreignClaim($source, $volume->claim, $user);
         try {
             $claim = app(KubernetesGateway::class)->read($source->cluster, new ObjectRef('v1', 'PersistentVolumeClaim', $volume->claimName(), $source->namespace));
         } catch (KubernetesException $exception) {
             return $exception->reason === ErrorCode::NotFound ? null : throw $exception;
         }
-        if (($claim['metadata']['labels'][WorkloadRenderer::WORKLOAD] ?? $source->uuid) !== $source->uuid) {
+        if (($claim['metadata']['labels'][WorkloadRenderer::WORKLOAD] ?? null) !== ($volume->claim === null ? $source->uuid : null)) {
             throw new KubernetesException(ErrorCode::Refused, "The claim {$volume->claimName()} belongs to another application.");
         }
 

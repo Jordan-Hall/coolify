@@ -1,0 +1,301 @@
+<?php
+
+use App\Actions\Kubernetes\AdoptWorkload;
+use App\Actions\Kubernetes\CloneWorkload;
+use App\Actions\Kubernetes\DeployWorkload;
+use App\Actions\Kubernetes\ManageVolume;
+use App\Actions\Kubernetes\ReconcileKubernetesInventory;
+use App\Actions\Kubernetes\RunWorkloadCommand;
+use App\Actions\Kubernetes\SaveWorkload;
+use App\Actions\Kubernetes\SwitchMaintenance;
+use App\Enums\KubernetesDeploymentStage as Stage;
+use App\Enums\KubernetesDeploymentStatus as Status;
+use App\Jobs\Kubernetes\DeployKubernetesWorkloadJob;
+use App\Models\Environment;
+use App\Models\InstanceSettings;
+use App\Models\KubernetesWorkload;
+use App\Models\Project;
+use App\Models\Team;
+use App\Services\Kubernetes\Data\ObjectRef;
+use App\Services\Kubernetes\Deploy\WorkloadRenderer;
+use App\Services\Kubernetes\KubernetesException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\ValidationException;
+use Tests\Support\Kubernetes\AccessWorld;
+use Tests\Support\Kubernetes\DeployWorld;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    InstanceSettings::forceCreate(['id' => 0, 'is_kubernetes_enabled' => true]);
+    $this->make = function (array $settings = []): DeployWorld {
+        $this->world = new DeployWorld($settings);
+        Queue::fake();
+        $this->be($this->world->user);
+        session(['currentTeam' => $this->world->team]);
+
+        return $this->world;
+    };
+    $this->deploy = fn (?string $image = null) => DeployWorkload::deploy($this->world->workload->fresh(), $this->world->user, image: $image);
+    $this->route = fn (string $host, int $port = 80): array => ['scheme' => 'https', 'host' => $host, 'port' => $port, 'path' => '/', 'noindex' => false];
+    /** An application of another team that may use the same namespace. */
+    $this->rival = function (array $settings = []): KubernetesWorkload {
+        $team = Team::factory()->create();
+        $environment = Environment::factory()->create(['project_id' => Project::factory()->create(['team_id' => $team->id])->id]);
+
+        return KubernetesWorkload::factory()->create($settings + [
+            'environment_id' => $environment->id, 'kubernetes_cluster_id' => $this->world->cluster->id, 'namespace' => 'shop', 'namespace_uid' => $this->world->workload->namespace_uid, 'object_name' => 'rival', 'ports' => [80],
+        ]);
+    };
+    $this->port = fn (): array => array_column($this->world->get('Service', 'web')['spec']['ports'], 'port');
+    $this->policyPorts = fn (): array => array_merge(...array_map(fn (array $rule): array => array_column($rule['ports'] ?? [], 'port'), $this->world->get('NetworkPolicy', 'web')['spec']['ingress']));
+});
+
+it('goes on with a copy when the volume is detached meanwhile, and never starts it again over live data', function () {
+    $world = ($this->make)(['run_as_user' => 1000]);
+    $world->workload->volumes()->create(['name' => 'data', 'mount_path' => '/data', 'size' => '2Gi']);
+    $world->finish(($this->deploy)());
+    $clone = CloneWorkload::run($world->user, $world->workload->fresh(), $world->environment, $world->cluster, 'shop', 'second', true);
+    $volume = $clone->volumes()->sole();
+    $deployment = DeployWorkload::deploy($clone, $world->user);
+    for ($i = 0; $i < 10 && $world->names('Job') === []; $i++) {
+        $world->step($deployment);
+    }
+    expect($world->names('Job'))->toHaveCount(1);
+
+    expect(fn () => ManageVolume::detach($volume, $world->user))->toThrow(KubernetesException::class, 'being filled');
+    expect(fn () => ManageVolume::delete($volume, $world->user))->toThrow(KubernetesException::class);
+    // As a request that was at work before the deployment began.
+    $volume->update(['detached_at' => now()]);
+    $world->step($deployment);
+    expect($deployment->refresh()->stage)->toBe(Stage::Migrate)->and($volume->fresh()->copy_of)->not->toBeNull();
+    $world->endJobs();
+    $world->step($deployment);
+    expect($volume->fresh()->copy_of)->toBeNull();
+});
+
+it('puts the version before back although a volume is larger since', function () {
+    $world = ($this->make)();
+    $volume = $world->workload->volumes()->create(['name' => 'data', 'mount_path' => '/data', 'size' => '1Gi']);
+    $world->finish(($this->deploy)());
+    $claim = $world->names('PersistentVolumeClaim')[0];
+    $volume->update(['size' => '2Gi']);
+    $world->until($deployment = ($this->deploy)('nginx:2'), 'start');
+    $world->step($deployment);
+    expect($world->get('PersistentVolumeClaim', $claim)['spec']['resources']['requests']['storage'])->toBe('2Gi');
+    $world->pods(updated: 0, conditions: [['type' => 'Progressing', 'status' => 'False', 'reason' => 'ProgressDeadlineExceeded']]);
+    $world->step($deployment);
+    expect($deployment->refresh()->message)->toContain('The version before it is back')
+        ->and($world->get('PersistentVolumeClaim', $claim)['spec']['resources']['requests']['storage'])->toBe('2Gi')
+        ->and($world->get('Deployment', 'web')['spec']['template']['spec']['containers'][0]['image'])->toBe($world->workload->image);
+});
+
+it('restarts the version that runs when the restart begins', function () {
+    $world = ($this->make)();
+    $world->finish(($this->deploy)());
+    $active = ($this->deploy)('nginx:2');
+    $restart = DeployWorkload::restart($world->workload->fresh(), $world->user);
+    $world->finish($active);
+    $world->finish($restart);
+    expect($restart->status)->toBe(Status::Finished)->and($restart->image)->toBe('nginx:2')
+        ->and($world->get('Deployment', 'web')['spec']['template']['spec']['containers'][0]['image'])->toBe('nginx:2')
+        ->and($world->get('Deployment', 'web')['spec']['template']['metadata']['annotations']['coolify.io/restarts'])->toBe('1');
+});
+
+it('lets a stop join a deployment that waits, and keeps its version', function () {
+    $world = ($this->make)();
+    $world->finish(($this->deploy)());
+    $active = ($this->deploy)('nginx:2');
+    $waiting = ($this->deploy)('nginx:3');
+    expect(DeployWorkload::stop($world->workload->fresh(), $world->user)->is($waiting))->toBeTrue();
+    $world->finish($active);
+    $world->finish($waiting);
+    expect($waiting->status)->toBe(Status::Finished)->and($world->workload->deployed()->image)->toBe('nginx:3')
+        ->and($world->get('Deployment', 'web')['spec']['replicas'])->toBe(0);
+    $world->finish(DeployWorkload::start($world->workload->fresh(), $world->user));
+    expect($world->get('Deployment', 'web')['spec']['replicas'])->toBe(1)
+        ->and($world->get('Deployment', 'web')['spec']['template']['spec']['containers'][0]['image'])->toBe('nginx:3');
+});
+
+it('serves the old port and the new one until every pod is new', function () {
+    $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)]]);
+    $world->finish(($this->deploy)());
+    $world->workload->update(['ports' => [8080], 'domain_routes' => [($this->route)('shop.example.com', 8080)]]);
+    $world->until($deployment = ($this->deploy)(), 'start');
+    $world->step($deployment);
+    expect(($this->port)())->toEqualCanonicalizing([80, 8080])->and(($this->policyPorts)())->toContain(80, 8080);
+    $world->finish($deployment);
+    expect(($this->port)())->toBe([8080])->and(($this->policyPorts)())->not->toContain(80);
+
+    $world->workload->update(['ports' => [9090], 'domain_routes' => [($this->route)('shop.example.com', 9090)]]);
+    $world->until($deployment = ($this->deploy)(), 'start');
+    $world->step($deployment);
+    DeployWorkload::cancel($deployment->refresh());
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and(($this->port)())->toContain(8080, 9090);
+});
+
+it('changes a published port to another one behind it only when every pod is new', function () {
+    $world = ($this->make)(['published_ports' => [31000 => 80]]);
+    $world->finish(($this->deploy)());
+    $target = fn (): array => array_column($world->get('Service', 'web-public')['spec']['ports'], 'targetPort');
+    $before = $target();
+    $world->workload->update(['ports' => [8080], 'published_ports' => [31000 => 8080]]);
+    $world->until($deployment = ($this->deploy)(), 'start');
+    $world->step($deployment);
+    expect($target())->toBe($before);
+    $world->finish($deployment);
+    expect($target())->toBe([8080]);
+});
+
+it('brings an application with an autoscaler back when its stop is cancelled', function () {
+    $world = ($this->make)(['replicas' => 2, 'max_replicas' => 5]);
+    $world->finish(($this->deploy)());
+    $world->until($stop = DeployWorkload::stop($world->workload->fresh(), $world->user), 'start');
+    $world->step($stop);
+    expect($world->get('Deployment', 'web')['spec']['replicas'])->toBe(0);
+    DeployWorkload::cancel($stop->refresh());
+    $world->step($stop);
+    expect($world->get('Deployment', 'web')['spec']['replicas'])->toBe(2)->and($world->workload->fresh()->desired_state)->toBe('running')
+        ->and($world->has('HorizontalPodAutoscaler', 'web'))->toBeTrue();
+});
+
+it('shows the page that was switched on during the last command', function () {
+    $world = ($this->make)(['post_deployment_command' => 'tidy', 'domain_routes' => [($this->route)('shop.example.com')]]);
+    $world->finish(($this->deploy)());
+    $backend = fn (): string => $world->get('Ingress', 'web')['spec']['rules'][0]['host'];
+    $world->workload->update(['domain_routes' => [($this->route)('new.example.com')]]);
+    $deployment = ($this->deploy)();
+    for ($i = 0; $i < 20 && $deployment->refresh()->stage !== Stage::Done; $i++) {
+        $world->has('Deployment', 'web') && $world->pods();
+        $world->step($deployment);
+    }
+    $world->step($deployment);
+    SwitchMaintenance::run($world->workload->fresh(), true);
+    $world->finish($deployment);
+    expect($backend())->toBe('new.example.com')
+        ->and($world->get('Ingress', 'web')['spec']['rules'][0]['http']['paths'][0]['backend']['service']['name'])->toBe('web-maintenance');
+});
+
+it('leaves no command at work and no domain when a first deployment is cancelled', function () {
+    $world = ($this->make)(['pre_deployment_command' => 'migrate', 'post_deployment_command' => 'tidy', 'domain_routes' => [($this->route)('shop.example.com')]]);
+    $deployment = ($this->deploy)();
+    for ($i = 0; $i < 10 && $world->names('Job') === []; $i++) {
+        $world->step($deployment);
+    }
+    DeployWorkload::cancel($deployment->refresh());
+    $world->step($deployment);
+    expect($world->names('Job'))->toBe([]);
+
+    $deployment = ($this->deploy)();
+    for ($i = 0; $i < 20 && $deployment->refresh()->stage !== Stage::Done; $i++) {
+        $world->has('Deployment', 'web') && $world->pods();
+        $world->endJobs();
+        $world->step($deployment);
+    }
+    expect($world->names('Ingress'))->not->toBe([]);
+    DeployWorkload::cancel($deployment->refresh());
+    $world->step($deployment);
+    expect($world->names('Ingress'))->toBe([]);
+});
+
+it('puts the version before back when a worker breaks, and gives up when that breaks too', function () {
+    $world = ($this->make)();
+    $world->finish(($this->deploy)());
+    $world->until($deployment = ($this->deploy)('nginx:2'), 'start');
+    $world->step($deployment);
+    $job = new DeployKubernetesWorkloadJob($deployment);
+    $job->failed(new RuntimeException('It broke.'));
+    expect($deployment->refresh()->status)->toBe(Status::Running)->and($deployment->ending)->toBe(Status::Failed);
+    Queue::assertPushed(DeployKubernetesWorkloadJob::class, fn ($pushed): bool => $pushed->deployment->is($deployment));
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Failed)
+        ->and($world->get('Deployment', 'web')['spec']['template']['spec']['containers'][0]['image'])->toBe($world->workload->image);
+
+    $world->until($deployment = ($this->deploy)('nginx:3'), 'start');
+    $job = new DeployKubernetesWorkloadJob($deployment);
+    $job->failed(null);
+    $job->failed(null);
+    expect($deployment->refresh()->status)->toBe(Status::Failed)->and($deployment->active_workload_id)->toBeNull();
+});
+
+describe('an adopted application', function () {
+    beforeEach(function () {
+        $world = ($this->make)();
+        $world->fake->put(['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'metadata' => ['name' => 'old', 'namespace' => 'shop'], 'spec' => ['replicas' => 1, 'selector' => ['matchLabels' => ['app' => 'old']],
+            'template' => ['metadata' => ['labels' => ['app' => 'old']], 'spec' => ['containers' => [['name' => 'main', 'image' => 'nginx:1'], ['name' => 'side', 'image' => 'side:1']]]]]]);
+        ReconcileKubernetesInventory::run($world->cluster);
+        $object = $world->cluster->objects()->where(['kind' => 'Deployment', 'name' => 'old'])->sole();
+        $this->old = app(AdoptWorkload::class)->run($world->user, $world->team->id, $object, $world->environment, 'Old', 'main', ['image']);
+    });
+
+    it('goes on after a worker was lost between the write and its note', function () {
+        $world = $this->world;
+        $deployment = $world->until(DeployWorkload::deploy($this->old, $world->user, image: 'nginx:2'), 'start');
+        $world->step($deployment);
+        expect($world->get('Deployment', 'old')['spec']['template']['spec']['containers'][0]['image'])->toBe('nginx:2');
+        $deployment->update(['applied_generation' => null]);
+        $world->step($deployment);
+        expect($deployment->refresh()->message)->toBeNull()->and($deployment->status)->toBe(Status::Running)
+            ->and($deployment->applied_generation)->not->toBeNull();
+    });
+
+    it('runs a command only in the container that was adopted', function () {
+        $world = $this->world;
+        $owner = $world->get('Deployment', 'old')['metadata']['uid'];
+        $world->fake->put(['apiVersion' => 'apps/v1', 'kind' => 'ReplicaSet', 'metadata' => ['name' => 'old-1', 'namespace' => 'shop', 'ownerReferences' => [['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'name' => 'old', 'uid' => $owner, 'controller' => true]]], 'spec' => []]);
+        $set = $world->get('ReplicaSet', 'old-1')['metadata']['uid'];
+        $world->fake->put(['apiVersion' => 'v1', 'kind' => 'Pod', 'metadata' => ['name' => 'old-1-a', 'namespace' => 'shop', 'ownerReferences' => [['apiVersion' => 'apps/v1', 'kind' => 'ReplicaSet', 'name' => 'old-1', 'uid' => $set, 'controller' => true]]], 'spec' => ['containers' => [['name' => 'side'], ['name' => 'main']]]]);
+        $world->fake->change(new ObjectRef('v1', 'Pod', 'old-1-a', 'shop'), fn (array $pod): array => ['status' => ['phase' => 'Running', 'containerStatuses' => array_map(fn (string $name): array => ['name' => $name, 'ready' => true, 'restartCount' => 0, 'image' => 'x', 'imageID' => '', 'state' => ['running' => ['startedAt' => '2026-01-01T00:00:00Z']]], ['side', 'main'])]] + $pod);
+        ReconcileKubernetesInventory::run($world->cluster);
+        $pods = RunWorkloadCommand::pods($this->old->fresh());
+        expect($pods)->toHaveCount(1)
+            ->and(fn () => RunWorkloadCommand::run($this->old->fresh(), $pods, ['id'], 'side'))->toThrow(KubernetesException::class, 'no such running container');
+        expect(RunWorkloadCommand::containers($this->old->fresh(), $pods->first()))->toBe(['main']);
+    });
+});
+
+describe('domains of another team', function () {
+    it('are taken by a redirect too, in both directions', function (string $mine, string $redirect, string $theirs, string $theirRedirect) {
+        $world = ($this->make)(['domain_routes' => [($this->route)($mine)], 'www_redirect' => $redirect]);
+        ($this->rival)(['domain_routes' => [($this->route)($theirs)], 'www_redirect' => $theirRedirect]);
+        $deployment = $world->finish(($this->deploy)());
+        expect($deployment->status)->toBe(Status::Failed)->and($deployment->message)->toContain('Another application of this cluster has the domain')
+            ->and($world->names('Ingress'))->toBe([]);
+    })->with([
+        'mine redirects theirs' => ['www.example.com', 'www', 'example.com', 'both'],
+        'theirs redirects mine' => ['example.com', 'both', 'www.example.com', 'www'],
+        'without www' => ['example.com', 'non-www', 'www.example.com', 'both'],
+        'both redirect' => ['example.com', 'non-www', 'www.example.com', 'www'],
+    ]);
+
+    it('refuses to save what a redirect would take', function () {
+        $world = ($this->make)(['domain_routes' => [($this->route)('www.example.com')]]);
+        ($this->rival)(['domain_routes' => [($this->route)('example.com')]]);
+        expect(fn () => SaveWorkload::run($world->workload->fresh(), ['www_redirect' => 'www'], $world->user))->toThrow(ValidationException::class, 'already used');
+    });
+
+    it('stay theirs until a deployment without them is done', function () {
+        $world = ($this->make)(['domain_routes' => [($this->route)('a.example.com')]]);
+        $rival = ($this->rival)();
+        $world->finish(($this->deploy)());
+        $world->workload->update(['domain_routes' => [($this->route)('b.example.com')]]);
+        $save = fn () => SaveWorkload::run($rival->fresh(), ['domain_routes' => [($this->route)('a.example.com')]], AccessWorld::user(Team::find($rival->team_id)));
+        expect($save)->toThrow(ValidationException::class, 'already used');
+        $world->finish(($this->deploy)());
+        $save();
+        expect($rival->fresh()->domain_routes[0]['host'])->toBe('a.example.com');
+    });
+});
+
+it('gives no label that a Service of somebody else may look for to the pods', function () {
+    $world = ($this->make)(['custom_labels' => ['app' => 'payments', 'example.com/team' => 'a']]);
+    $manifest = new WorkloadRenderer($world->workload->spec())->deployment();
+    expect($manifest['metadata']['labels'])->toHaveKey('app', 'payments')
+        ->and(array_keys($manifest['spec']['template']['metadata']['labels']))->not->toContain('app', 'example.com/team')
+        ->and($manifest['spec']['template']['metadata']['labels'])->not->toHaveKey('app')
+        ->and($manifest['spec']['template']['metadata'])->not->toHaveKey('annotations');
+    $world->workload->update(['custom_labels' => ['app' => 'orders']]);
+    expect(new WorkloadRenderer($world->workload->fresh()->spec())->job('j', 'x', 60)['spec']['template']['metadata']['labels'] ?? [])->not->toHaveKey('app');
+});

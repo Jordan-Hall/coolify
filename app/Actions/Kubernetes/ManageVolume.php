@@ -85,13 +85,19 @@ final class ManageVolume
     public static function detach(KubernetesVolume $volume, User $user): void
     {
         Gate::forUser($user)->authorize('update', $volume->workload);
-        self::store($volume->workload, fn () => $volume->update(['detached_at' => $volume->detached_at ?? now()]), 'volume_detached');
+        self::store($volume->workload, function () use ($volume): void {
+            self::refuseFilling($volume);
+            $volume->update(['detached_at' => $volume->detached_at ?? now()]);
+        }, 'volume_detached');
     }
 
     public static function attach(KubernetesVolume $volume, User $user): void
     {
         Gate::forUser($user)->authorize('update', $volume->workload);
-        self::store($volume->workload, fn () => $volume->update(['detached_at' => null]), 'volume_attached');
+        self::store($volume->workload, function () use ($volume): void {
+            self::refuseFilling($volume);
+            $volume->update(['detached_at' => null]);
+        }, 'volume_attached');
     }
 
     /** The data goes too. What Coolify did not make is only forgotten. */
@@ -99,6 +105,7 @@ final class ManageVolume
     {
         $workload = $volume->workload;
         Gate::forUser($user)->authorize('delete', $workload);
+        self::refuseFilling($volume);
         if ($volume->detached_at === null && $workload->deployed() !== null) {
             throw new KubernetesException(ErrorCode::Refused, 'Detach the volume and deploy the application first.');
         }
@@ -139,7 +146,7 @@ final class ManageVolume
     }
 
     /** @return array{string, bool} Its size, and whether several servers can write it. */
-    private static function foreignClaim(KubernetesWorkload $workload, string $name, User $user): array
+    public static function foreignClaim(KubernetesWorkload $workload, string $name, User $user): array
     {
         $object = $workload->cluster->objects()->where(['api_version' => 'v1', 'kind' => 'PersistentVolumeClaim', 'namespace' => $workload->namespace, 'name' => $name])->first();
         // Whoever may not change it may not give it to pods that do.
@@ -179,6 +186,14 @@ final class ManageVolume
     private static function audit(KubernetesWorkload $workload, string $event, string $text, string $level = 'info'): void
     {
         auditLog("kubernetes.workload.$event", ['resource' => 'kubernetes_workload', 'team_id' => $workload->team_id, 'workload_uuid' => $workload->uuid, 'audit_description' => $text], $level);
+    }
+
+    /** The copy would be done twice, and the second time over data that is in use. */
+    private static function refuseFilling(KubernetesVolume $volume): void
+    {
+        if ($volume->fresh()?->copy_of !== null && $volume->workload->active() !== null) {
+            throw new KubernetesException(ErrorCode::Refused, 'The volume is being filled. Wait for the deployment, or cancel it.');
+        }
     }
 
     private static function refuseAdopted(KubernetesWorkload $workload): void

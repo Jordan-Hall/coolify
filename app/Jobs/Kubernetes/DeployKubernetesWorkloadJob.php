@@ -56,6 +56,15 @@ class DeployKubernetesWorkloadJob implements ShouldBeEncrypted, ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
+        // Once more, so that the version before it comes back. When that breaks too, nothing is left to try.
+        $isFirst = KubernetesDeployment::query()->whereKey($this->deployment->id)->whereNotNull('active_workload_id')->whereNull('ending')->update([
+            'ending' => KubernetesDeploymentStatus::Failed, 'ending_message' => 'Coolify could not go on with this.', 'heartbeat_at' => now(),
+        ]);
+        if ($isFirst > 0) {
+            self::dispatch($this->deployment);
+
+            return;
+        }
         $ended = KubernetesDeployment::query()->whereKey($this->deployment->id)->whereNotNull('active_workload_id')->update([
             'status' => KubernetesDeploymentStatus::Failed, 'active_workload_id' => null, 'finished_at' => now(),
             'message' => 'Coolify could not go on with this. Look at the application before you deploy it again.',

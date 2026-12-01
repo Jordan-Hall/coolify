@@ -21,6 +21,9 @@ final class DeployWorkload
 {
     private const array AUTOMATIC = ['api', 'webhook', 'mcp'];
 
+    /** What brings no new version. */
+    private const array LIFECYCLE = ['start', 'stop', 'restart'];
+
     /** Deploys the settings as they are now. */
     public static function deploy(KubernetesWorkload $workload, ?User $user, string $trigger = 'manual', ?string $image = null, ?string $commit = null, bool $force = false, CancelPreviousDeployments $cancelPrevious = CancelPreviousDeployments::NONE): KubernetesDeployment
     {
@@ -83,10 +86,20 @@ final class DeployWorkload
         }
         $last = $workload->deployed() ?? throw new KubernetesException(ErrorCode::Refused, 'Deploy the application first.');
         $workload->update(['desired_state' => $state]);
-        $isStopped = $state === 'stopped';
-        $spec = WorkloadSpec::fromArray(['replicas' => $isStopped ? 0 : $workload->replicas, 'maxReplicas' => $isStopped ? null : $workload->max_replicas, 'restarts' => $workload->restarts] + $last->spec);
 
-        return self::queue($workload, $user, $trigger, $spec, ['commit' => $last->commit]);
+        return self::queue($workload, $user, $trigger, self::scaled($workload, $last->spec, $state === 'stopped'), ['commit' => $last->commit]);
+    }
+
+    /** @param array<string, mixed> $spec */
+    private static function scaled(KubernetesWorkload $workload, array $spec, bool $isStopped): WorkloadSpec
+    {
+        return WorkloadSpec::fromArray(['replicas' => $isStopped ? 0 : $workload->replicas, 'maxReplicas' => $isStopped ? null : $workload->max_replicas, 'restarts' => $workload->restarts] + $spec);
+    }
+
+    /** @return array<string, mixed> */
+    private static function stored(WorkloadSpec $spec): array
+    {
+        return ['image' => $spec->image, 'spec' => ['maintenance' => null] + $spec->toArray(), 'spec_hash' => $spec->hash()];
     }
 
     /** @param array<string, mixed> $more */
@@ -112,6 +125,13 @@ final class DeployWorkload
             if ($now->deleting_at !== null) {
                 throw new KubernetesException(ErrorCode::Refused, 'The application is being deleted.');
             }
+            $waiting = in_array($trigger, self::LIFECYCLE, true) ? $workload->deployments()->where('status', Status::Queued)->whereNull('active_workload_id')->whereNotIn('trigger', self::LIFECYCLE)->latest('id')->first() : null;
+            if ($waiting !== null) {
+                // Its pods are new anyway, and the version that somebody asked for is not lost.
+                $waiting->update(self::stored(self::scaled($now, $waiting->spec, $trigger === 'stop')));
+
+                return $waiting;
+            }
             // One waits at most, and it is the newest.
             $workload->deployments()->where('status', Status::Queued)->whereNull('active_workload_id')
                 ->update(['status' => Status::Cancelled, 'message' => 'A newer deployment took its place.', 'finished_at' => now()]);
@@ -124,7 +144,7 @@ final class DeployWorkload
             }
 
             return $workload->deployments()->create($more + [
-                'user_id' => $user?->id, 'trigger' => $trigger, 'image' => $spec->image, 'spec' => ['maintenance' => null] + $spec->toArray(), 'spec_hash' => $spec->hash(),
+                'user_id' => $user?->id, 'trigger' => $trigger, ...self::stored($spec),
             ]);
         });
         auditLog('kubernetes.deployment.queued', [
@@ -140,8 +160,12 @@ final class DeployWorkload
     public static function startNext(KubernetesWorkload $workload): void
     {
         $deployment = DB::transaction(function () use ($workload): ?KubernetesDeployment {
-            KubernetesWorkload::withoutGlobalScopes()->lockForUpdate()->find($workload->id);
+            $now = KubernetesWorkload::withoutGlobalScopes()->lockForUpdate()->find($workload->id);
             $next = $workload->deployments()->active()->exists() ? null : $workload->deployments()->where('status', Status::Queued)->latest('id')->first();
+            if ($now !== null && in_array($next?->trigger, self::LIFECYCLE, true) && ($last = $now->deployed()) !== null) {
+                // Another version may have come while it waited.
+                $next->update(['commit' => $last->commit] + self::stored(self::scaled($now, $last->spec, $next->trigger === 'stop')));
+            }
             $next?->update(['active_workload_id' => $workload->id, 'heartbeat_at' => now()]);
 
             return $next;

@@ -21,7 +21,7 @@ final class RunWorkloadCommand
         $object = ReadWorkloadLogs::object($workload);
 
         return ($object === null || $object->trashed() ? collect() : ReadObjectLogs::pods($object))
-            ->filter(fn (KubernetesObject $pod): bool => self::containers($pod) !== [])
+            ->filter(fn (KubernetesObject $pod): bool => self::containers($workload, $pod) !== [])
             ->sortByDesc(fn (KubernetesObject $pod): bool => ($pod->status['ready'] ?? 0) === ($pod->status['wanted'] ?? 0))->values();
     }
 
@@ -33,19 +33,20 @@ final class RunWorkloadCommand
      */
     public static function run(KubernetesWorkload $workload, Collection $pods, array $command, ?string $container = null, ?int $seconds = null): CommandResult
     {
-        $pod = blank($container) ? $pods->first() : $pods->first(fn (KubernetesObject $pod): bool => in_array($container, self::containers($pod), true));
+        $pod = blank($container) ? $pods->first() : $pods->first(fn (KubernetesObject $pod): bool => in_array($container, self::containers($workload, $pod), true));
         if ($pod === null) {
             throw new KubernetesException(ErrorCode::NotFound, 'There is no such running container.');
         }
         NamespaceIdentity::require($workload->cluster, $pod->namespace);
 
-        return app(KubernetesGateway::class)->run($workload->cluster, new Container($pod->namespace, $pod->name, $pod->uid, blank($container) ? self::containers($pod)[0] : $container, $workload->team_id), $command, seconds: $seconds);
+        return app(KubernetesGateway::class)->run($workload->cluster, new Container($pod->namespace, $pod->name, $pod->uid, blank($container) ? self::containers($workload, $pod)[0] : $container, $workload->team_id), $command, seconds: $seconds);
     }
 
-    /** @return list<string> */
-    private static function containers(KubernetesObject $pod): array
+    /** @return list<string> Of an adopted application only the one that was adopted. The others were never given to Coolify. */
+    public static function containers(KubernetesWorkload $workload, KubernetesObject $pod): array
     {
-        $running = array_filter($pod->status['containers'] ?? [], fn (array $container): bool => $container['state'] === 'running' && in_array($container['type'], ['main', 'sidecar'], true));
+        $running = array_filter($pod->status['containers'] ?? [], fn (array $container): bool => $container['state'] === 'running' && in_array($container['type'], ['main', 'sidecar'], true)
+            && in_array($workload->adoption()?->container, [null, $container['name']], true));
         usort($running, fn (array $a, array $b): int => $a['type'] <=> $b['type']);
 
         return array_column($running, 'name');
