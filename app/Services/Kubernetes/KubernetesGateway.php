@@ -4,6 +4,7 @@ namespace App\Services\Kubernetes;
 
 use App\Models\KubernetesCluster;
 use App\Services\Kubernetes\Data\Applied;
+use App\Services\Kubernetes\Data\CommandResult;
 use App\Services\Kubernetes\Data\Container;
 use App\Services\Kubernetes\Data\Credential;
 use App\Services\Kubernetes\Data\Discovery;
@@ -80,4 +81,11 @@ interface KubernetesGateway
      * @param  list<string>  $command
      */
     public function openExec(KubernetesCluster $cluster, Container $container, array $command): string;
+
+    /**
+     * Runs a short command and waits for it. The input is at most 1 MiB and the output 4 MiB.
+     *
+     * @param  list<string>  $command
+     */
+    public function run(KubernetesCluster $cluster, Container $container, array $command, string $input = ''): CommandResult;
 }

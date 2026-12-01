@@ -351,6 +351,59 @@ it('reads the log of the container of exactly that pod, opens a terminal and evi
     expect($world->eventually(fn () => refusal(fn () => $world->gateway->read($world->cluster, $ref))?->reason === ErrorCode::NotFound))->toBeTrue();
 })->with('worlds');
 
+it('runs a command and gives its exact bytes', function (string $kind) {
+    $world = world($kind);
+    $world->pod('worker', []);
+    $uid = $world->gateway->read($world->cluster, new ObjectRef('v1', 'Pod', 'worker', $world->namespace))['metadata']['uid'];
+    $container = new Container($world->namespace, 'worker', $uid, 'main');
+    $run = fn (array $command, string $input = '') => $world->gateway->run($world->cluster, $container, $command, $input);
+    $bytes = random_bytes(200_000)."\0\r\n\xFF";
+
+    expect($run(['cat'], $bytes)->output)->toBe($bytes)
+        ->and($run(['cat'])->output)->toBe('')
+        ->and($run(['true'])->successful())->toBeTrue();
+    $failed = $run(['sh', '-c', 'echo out; echo wrong >&2; exit 3']);
+    expect([$failed->exitCode, $failed->output, trim($failed->error), $failed->successful()])->toBe([3, "out\n", 'wrong', false])
+        ->and(refusal(fn () => $run([]))?->reason)->toBe(ErrorCode::Invalid)
+        ->and(refusal(fn () => $world->gateway->run($world->cluster, new Container($world->namespace, 'worker', '00000000-0000-0000-0000-000000000000', 'main'), ['true']))?->reason)->toBe(ErrorCode::Conflict);
+})->with('worlds');
+
+it('sets and removes labels', function (string $kind) {
+    $world = world($kind);
+    [$applied] = $world->gateway->apply($world->cluster, [configMap($world, ['a' => 'b'])]);
+    $label = fn (array $labels) => $world->gateway->act($world->cluster, $applied->object, $applied->uid, Action::label($labels));
+    $read = fn () => $world->gateway->read($world->cluster, $applied->object)['metadata']['labels'] ?? [];
+
+    $label(['example.com/tier' => 'web', 'old' => 'yes']);
+    expect($read())->toMatchArray(['example.com/tier' => 'web', 'old' => 'yes']);
+    $label(['old' => null]);
+    expect($read())->toHaveKey('example.com/tier')->not->toHaveKey('old');
+})->with('worlds');
+
+it('adds a debug container to a running pod, and runs a command in it', function (string $kind) {
+    $world = world($kind);
+    $world->pod('worker', []);
+    $ref = new ObjectRef('v1', 'Pod', 'worker', $world->namespace);
+    $uid = $world->gateway->read($world->cluster, $ref)['metadata']['uid'];
+    $world->gateway->act($world->cluster, $ref, $uid, Action::debug('debug-1', 'busybox', 'main'));
+    $state = fn () => collect($world->gateway->read($world->cluster, $ref)['status']['ephemeralContainerStatuses'] ?? [])->firstWhere('name', 'debug-1')['state'] ?? [];
+
+    expect($world->eventually(fn () => array_key_exists('running', $state())))->toBeTrue()
+        ->and($world->gateway->run($world->cluster, new Container($world->namespace, 'worker', $uid, 'debug-1'), ['echo', 'here'])->output)->toBe("here\n");
+})->with('worlds');
+
+it('opens a terminal once with its ticket', function () {
+    $world = world('real');
+    $world->pod('shell', []);
+    $uid = $world->gateway->read($world->cluster, new ObjectRef('v1', 'Pod', 'shell', $world->namespace))['metadata']['uid'];
+    $ticket = $world->gateway->openExec($world->cluster, new Container($world->namespace, 'shell', $uid, 'main'), ['sh']);
+
+    $shown = $world->terminal($ticket, "stty size; echo sum-$((40+2)); exit 7\n");
+    expect($shown)->toContain('30 100')->toContain('sum-42')->toContain('"exit_code":7')
+        ->and($world->terminal($ticket, "id\n"))->not->toContain(' 101 ')->not->toContain('uid=')
+        ->and($world->terminal('not-a-ticket', "id\n"))->not->toContain('uid=');
+});
+
 it('has the usage only when the cluster measures it', function (string $kind) {
     $world = world($kind);
     $usage = $world->gateway->usage($world->cluster);

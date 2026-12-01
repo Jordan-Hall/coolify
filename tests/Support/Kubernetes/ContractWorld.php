@@ -89,12 +89,45 @@ class ContractWorld
 
             return;
         }
-        $script = implode('; ', array_map(fn (string $line): string => 'echo '.escapeshellarg($line), $lines)).'; exec sleep 3600';
+        $script = implode('', array_map(fn (string $line): string => 'echo '.escapeshellarg($line).'; ', $lines)).'exec sleep 3600';
         $this->outside(['apiVersion' => 'v1', 'kind' => 'Pod', 'metadata' => ['name' => $name, 'namespace' => $this->namespace], 'spec' => [
             'terminationGracePeriodSeconds' => 0,
             'containers' => [['name' => 'main', 'image' => 'busybox', 'command' => ['sh', '-c', $script]]],
         ]]);
         $this->kubectl(['wait', '--for=condition=Ready', "pod/$name", '-n', $this->namespace, '--timeout=180s']);
+    }
+
+    /** What a terminal shows for the input, until the program in it ends. This is what the terminal server does. */
+    public function terminal(string $ticket, string $input): string
+    {
+        ['host' => $host, 'port' => $port] = parse_url(config('constants.kubelink.url'));
+        $socket = stream_socket_client("tcp://$host:$port", timeout: 10);
+        stream_set_timeout($socket, 30);
+        $send = function (int $type, string $data) use ($socket): void {
+            $mask = random_bytes(4);
+            fwrite($socket, chr(0x80 | $type).chr(0x80 | strlen($data)).$mask.($data ^ str_pad('', strlen($data), $mask)));
+        };
+        fwrite($socket, "GET /v1/exec/$ticket HTTP/1.1\r\nHost: $host\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ".base64_encode(random_bytes(16))."\r\n\r\n");
+        $status = fgets($socket);
+        while (trim((string) fgets($socket)) !== '') {
+        }
+        if (! str_contains((string) $status, ' 101 ')) {
+            return trim((string) $status);
+        }
+        $send(1, '{"resize":{"cols":100,"rows":30}}');
+        $send(2, $input);
+        $shown = '';
+        while (($head = stream_get_contents($socket, 2)) !== '' && $head !== false) {
+            $length = ord($head[1]) & 0x7F;
+            $length = $length === 126 ? unpack('n', stream_get_contents($socket, 2))[1] : $length;
+            $data = $length === 0 ? '' : stream_get_contents($socket, $length);
+            if ((ord($head[0]) & 0xF) === 8) {
+                break;
+            }
+            $shown .= $data;
+        }
+
+        return $shown;
     }
 
     public function close(): void

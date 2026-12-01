@@ -43,6 +43,19 @@ final readonly class Action
         return new self('uncordon');
     }
 
+    /** @param array<string, string|null> $labels A null removes the label. */
+    public static function label(array $labels): self
+    {
+        // An empty array would be a list in JSON.
+        return new self('label', ['labels' => (object) $labels]);
+    }
+
+    /** Adds a container with tools to a running pod. It sees the processes of the target, and stays until the pod ends. */
+    public static function debug(string $name, string $image, string $target): self
+    {
+        return new self('debug', ['name' => $name, 'image' => $image, 'target' => $target]);
+    }
+
     /** Removes a pod only when its disruption budget allows it. */
     public static function evict(): self
     {

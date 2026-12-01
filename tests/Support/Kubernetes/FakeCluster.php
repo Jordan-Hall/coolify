@@ -37,6 +37,12 @@ class FakeCluster
 
     public ?array $usage = null;
 
+    /** The state in which a debug container starts. */
+    public array $debugState = ['running' => ['startedAt' => '2026-01-01T00:00:00Z']];
+
+    /** @var list<string> Why the next evictions do not happen. */
+    public array $blockedEvictions = [];
+
     private int $version = 0;
 
     public function __construct(public string $endpoint = 'https://cluster.test:6443', public string $token = 'test-token', public string $kubernetes = 'v1.37.2+k3s1')

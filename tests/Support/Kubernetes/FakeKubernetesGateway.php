@@ -6,6 +6,7 @@ use App\Models\KubernetesCluster;
 use App\Services\Kubernetes\Action;
 use App\Services\Kubernetes\Data\ApiResource;
 use App\Services\Kubernetes\Data\Applied;
+use App\Services\Kubernetes\Data\CommandResult;
 use App\Services\Kubernetes\Data\Container;
 use App\Services\Kubernetes\Data\Credential;
 use App\Services\Kubernetes\Data\Discovery;
@@ -24,6 +25,7 @@ use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 
 class FakeKubernetesGateway implements KubernetesGateway
@@ -35,6 +37,9 @@ class FakeKubernetesGateway implements KubernetesGateway
     public array $connected = [];
 
     public bool $down = false;
+
+    /** @var ?callable(list<string>, string): CommandResult What commands give, when they should not run here. */
+    public mixed $answer = null;
 
     /** @var list<array> Everything that changed something, for tests that nothing else happened. */
     public array $sent = [];
@@ -130,18 +135,18 @@ class FakeKubernetesGateway implements KubernetesGateway
 
     public function dryRun(KubernetesCluster $cluster, array $manifests, bool $force = false): array
     {
-        return $this->run($cluster, $manifests, $force, true);
+        return $this->write($cluster, $manifests, $force, true);
     }
 
     public function apply(KubernetesCluster $cluster, array $manifests, bool $force = false): array
     {
         $this->sent[] = ['apply', $cluster->uuid, $manifests];
 
-        return $this->run($cluster, $manifests, $force, false);
+        return $this->write($cluster, $manifests, $force, false);
     }
 
     /** @return list<Applied> */
-    private function run(KubernetesCluster $cluster, array $manifests, bool $force, bool $dry): array
+    private function write(KubernetesCluster $cluster, array $manifests, bool $force, bool $dry): array
     {
         $fake = $this->cluster($cluster);
         $results = [];
@@ -198,9 +203,26 @@ class FakeKubernetesGateway implements KubernetesGateway
             in_array($action->type, ['pause', 'resume'], true) && $object->kind === 'Deployment' => $set('spec.paused', $action->type === 'pause'),
             in_array($action->type, ['pause', 'resume'], true) && in_array($object->kind, ['CronJob', 'Job'], true) => $set('spec.suspend', $action->type === 'pause'),
             in_array($action->type, ['cordon', 'uncordon'], true) && $object->kind === 'Node' => $set('spec.unschedulable', $action->type === 'cordon'),
+            $action->type === 'label' => function (array $live) use ($action): array {
+                $labels = [...$live['metadata']['labels'] ?? [], ...(array) $action->options['labels']];
+                $live['metadata']['labels'] = array_filter($labels, fn (?string $value): bool => $value !== null);
+
+                return $live;
+            },
+            $action->type === 'debug' && $object->kind === 'Pod' => function (array $live) use ($fake, $action): array {
+                ['name' => $name, 'image' => $image, 'target' => $target] = $action->options;
+                $live['spec']['ephemeralContainers'][] = ['name' => $name, 'image' => $image, 'targetContainerName' => $target];
+                $live['status']['ephemeralContainerStatuses'][] = ['name' => $name, 'ready' => false, 'restartCount' => 0, 'image' => $image, 'state' => $fake->debugState];
+                $fake->lines["{$live['metadata']['uid']}/$name"] = [];
+
+                return $live;
+            },
             $action->type === 'evict' && $object->kind === 'Pod', $action->type === 'delete' => null,
             default => throw new KubernetesException(ErrorCode::Invalid, "A {$object->kind} cannot do this."),
         };
+        if ($action->type === 'evict' && ($why = array_shift($fake->blockedEvictions)) !== null) {
+            throw new KubernetesException(ErrorCode::Busy, $why);
+        }
         $live = $fake->get($object);
         if ($live['metadata']['uid'] !== $uid || ($resourceVersion !== null && $live['metadata']['resourceVersion'] !== $resourceVersion)) {
             throw new KubernetesException(ErrorCode::Conflict, 'The object changed since it was shown.');
@@ -244,6 +266,22 @@ class FakeKubernetesGateway implements KubernetesGateway
         $this->sent[] = ['exec', $cluster->uuid, $container, $command];
 
         return Str::random(43);
+    }
+
+    public function run(KubernetesCluster $cluster, Container $container, array $command, string $input = ''): CommandResult
+    {
+        if ($command === []) {
+            throw new KubernetesException(ErrorCode::Invalid, 'The command is missing.');
+        }
+        $this->lines($cluster, $container);
+        $this->sent[] = ['run', $cluster->uuid, $container, $command, $input];
+        if ($this->answer) {
+            return ($this->answer)($command, $input);
+        }
+        // The same programs as in a container, on this machine.
+        $result = Process::timeout(60)->input($input)->run($command);
+
+        return new CommandResult($result->exitCode(), $result->output(), $result->errorOutput(), false);
     }
 
     /** @return list<LogLine> */

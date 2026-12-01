@@ -4,6 +4,7 @@ namespace App\Services\Kubernetes;
 
 use App\Models\KubernetesCluster;
 use App\Services\Kubernetes\Data\Applied;
+use App\Services\Kubernetes\Data\CommandResult;
 use App\Services\Kubernetes\Data\Container;
 use App\Services\Kubernetes\Data\Credential;
 use App\Services\Kubernetes\Data\Discovery;
@@ -27,6 +28,9 @@ class KubelinkClient implements KubernetesGateway
 
     /** A set of manifests is several requests. */
     private const APPLY_TIMEOUT = 600;
+
+    /** kubelink allows 60 seconds for a command, and time to start it. */
+    private const RUN_TIMEOUT = 100;
 
     /** kubelink ends a followed log after one hour. */
     private const FOLLOW_TIMEOUT = 3700;
@@ -134,6 +138,11 @@ class KubelinkClient implements KubernetesGateway
     public function openExec(KubernetesCluster $cluster, Container $container, array $command): string
     {
         return $this->cluster($cluster, 'POST', '/exec', $container->toArray() + ['command' => $command])['ticket'];
+    }
+
+    public function run(KubernetesCluster $cluster, Container $container, array $command, string $input = ''): CommandResult
+    {
+        return CommandResult::fromArray($this->cluster($cluster, 'POST', '/run', $container->toArray() + ['command' => $command, 'input' => base64_encode($input)], self::RUN_TIMEOUT));
     }
 
     private function cluster(KubernetesCluster $cluster, string $method, string $path, ?array $body = null, int $timeout = self::TIMEOUT): array
