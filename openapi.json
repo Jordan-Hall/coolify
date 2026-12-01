@@ -24554,6 +24554,553 @@
                 ]
             }
         },
+        "\/kubernetes\/{cluster_uuid}\/objects\/{object_uid}\/git": {
+            "get": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "Get Git source",
+                "description": "Get where Argo CD or Flux takes an object from, if it is paused, and the files of one location.",
+                "operationId": "get-kubernetes-git",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "object_uid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "location",
+                        "in": "query",
+                        "description": "Which of the locations, counted from 0.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "app",
+                        "in": "query",
+                        "description": "The uuid of the GitHub App. Without it, the first of the team that can read the repository.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Get Git source.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Not allowed for the token, the user, the team or the GitHub App."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "409": {
+                        "description": "The file or the pull request changed, or GitHub refused it."
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "Open pull request",
+                "description": "Put a new text of a file on a new branch, and open a pull request.",
+                "operationId": "propose-kubernetes-git",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "object_uid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application\/json": {
+                            "schema": {
+                                "properties": {
+                                    "path": {
+                                        "description": "The file.",
+                                        "type": "string"
+                                    },
+                                    "version": {
+                                        "description": "The version of the file that was read. An edit of another one is refused.",
+                                        "type": "string"
+                                    },
+                                    "text": {
+                                        "description": "All of the new text.",
+                                        "type": "string"
+                                    },
+                                    "location": {
+                                        "description": "Which of the locations, counted from 0.",
+                                        "type": "integer"
+                                    },
+                                    "app": {
+                                        "description": "The uuid of the GitHub App.",
+                                        "type": "string"
+                                    },
+                                    "title": {
+                                        "description": "The title of the pull request.",
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Open pull request.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Not allowed for the token, the user, the team or the GitHub App."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "409": {
+                        "description": "The file or the pull request changed, or GitHub refused it."
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "\/kubernetes\/{cluster_uuid}\/objects\/{object_uid}\/git\/file": {
+            "get": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "Get file of a Git source",
+                "description": "Get a file of the repository with its version. It needs the write and the read:sensitive permission.",
+                "operationId": "get-kubernetes-git-file",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "object_uid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "path",
+                        "in": "query",
+                        "description": "The file.",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "location",
+                        "in": "query",
+                        "description": "Which of the locations, counted from 0.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "app",
+                        "in": "query",
+                        "description": "The uuid of the GitHub App. Without it, the first of the team that can read the repository.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Get file of a Git source.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Not allowed for the token, the user, the team or the GitHub App."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "409": {
+                        "description": "The file or the pull request changed, or GitHub refused it."
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "\/kubernetes\/{cluster_uuid}\/objects\/{object_uid}\/git\/review": {
+            "post": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "Review change of a file",
+                "description": "Show which lines would change. Nothing changes. The lines are shown only with the read:sensitive permission.",
+                "operationId": "review-kubernetes-git",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "object_uid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application\/json": {
+                            "schema": {
+                                "properties": {
+                                    "path": {
+                                        "description": "The file.",
+                                        "type": "string"
+                                    },
+                                    "version": {
+                                        "description": "The version of the file that was read. An edit of another one is refused.",
+                                        "type": "string"
+                                    },
+                                    "text": {
+                                        "description": "All of the new text.",
+                                        "type": "string"
+                                    },
+                                    "location": {
+                                        "description": "Which of the locations, counted from 0.",
+                                        "type": "integer"
+                                    },
+                                    "app": {
+                                        "description": "The uuid of the GitHub App.",
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Review change of a file.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Not allowed for the token, the user, the team or the GitHub App."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "409": {
+                        "description": "The file or the pull request changed, or GitHub refused it."
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "\/kubernetes\/{cluster_uuid}\/objects\/{object_uid}\/git\/revisions": {
+            "get": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "List pull requests of an object",
+                "description": "List the pull requests that Coolify opened for an object.",
+                "operationId": "list-kubernetes-git-revisions",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "object_uid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List pull requests of an object.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Not allowed for the token, the user, the team or the GitHub App."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "409": {
+                        "description": "The file or the pull request changed, or GitHub refused it."
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "\/kubernetes\/{cluster_uuid}\/objects\/{object_uid}\/git\/revisions\/{revision_uuid}\/undo\/review": {
+            "post": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "Review undo of a pull request",
+                "description": "Show what an undo would do: close the pull request, or open one that takes it back. Nothing changes.",
+                "operationId": "review-kubernetes-git-undo",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "object_uid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "revision_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Review undo of a pull request.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Not allowed for the token, the user, the team or the GitHub App."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "409": {
+                        "description": "The file or the pull request changed, or GitHub refused it."
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "\/kubernetes\/{cluster_uuid}\/objects\/{object_uid}\/git\/revisions\/{revision_uuid}\/undo": {
+            "post": {
+                "tags": [
+                    "Kubernetes"
+                ],
+                "summary": "Undo pull request",
+                "description": "Close an open pull request, or open one with the text from before when it was merged.",
+                "operationId": "undo-kubernetes-git",
+                "parameters": [
+                    {
+                        "name": "cluster_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "object_uid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "revision_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Undo pull request.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "description": "Not allowed for the token, the user, the team or the GitHub App."
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/404"
+                    },
+                    "409": {
+                        "description": "The file or the pull request changed, or GitHub refused it."
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/422"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
         "\/kubernetes\/{cluster_uuid}\/objects\/{object_uid}\/release": {
             "get": {
                 "tags": [

@@ -238,6 +238,9 @@ final readonly class ObjectSummary
             'cordoned' => $object['spec']['unschedulable'] ?? false,
             'taints' => array_map(fn (array $t): string => $t['key'].(filled($t['value'] ?? null) ? '='.$t['value'] : '').':'.$t['effect'], $object['spec']['taints'] ?? []),
             'ip' => collect($object['status']['addresses'] ?? [])->firstWhere('type', 'InternalIP')['address'] ?? null,
+            // Who edits a file on a server compares both: another server can have the same address.
+            'addresses' => collect($object['status']['addresses'] ?? [])->pluck('address')->unique()->values()->all(),
+            'machine' => filled($info['machineID'] ?? null) ? hash('sha256', $info['machineID']) : null,
             'version' => $info['kubeletVersion'] ?? null, 'os' => $info['osImage'] ?? null, 'kernel' => $info['kernelVersion'] ?? null,
             'runtime' => $info['containerRuntimeVersion'] ?? null, 'architecture' => $info['architecture'] ?? null,
             'capacity' => $object['status']['capacity'] ?? null, 'allocatable' => $object['status']['allocatable'] ?? null,

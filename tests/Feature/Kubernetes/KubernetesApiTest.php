@@ -9,6 +9,7 @@ use App\Mcp\Tools\GetLogs;
 use App\Mcp\Tools\ListKubernetesObjects;
 use App\Mcp\Tools\ManageKubernetes;
 use App\Models\AuditEvent;
+use App\Models\GithubApp;
 use App\Models\InstanceSettings;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesEvent;
@@ -25,7 +26,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\Kubernetes\AccessWorld;
+use Tests\Support\Kubernetes\FakeGithub;
 use Tests\Support\Kubernetes\FakeKubernetesGateway;
+use Tests\Support\Kubernetes\GitWorld;
 
 uses(RefreshDatabase::class);
 
@@ -497,4 +500,79 @@ it('lets agents change a Helm release, with a confirmation', function () {
     $act('review_release_undo', [], ['revision_uuid' => $edit])->assertSee('consent');
     $consent = ($this->as)(['write'])->postJson(($this->url)($this->web, "/release/revisions/$edit/undo/review"))->json('consent');
     $act('undo_release', ['consent' => $consent], ['revision_uuid' => $edit, 'confirm' => true])->assertSee('rollback');
+});
+
+/** Makes the Deployment web a part of an application of Argo CD. */
+function inGit(object $test): FakeGithub
+{
+    GitWorld::kinds($test->fake);
+    $test->web = GitWorld::argo($test->fake);
+    ReconcileKubernetesInventory::run($test->cluster);
+    $test->cluster->refresh();
+    GitWorld::app($test->cluster->team);
+    $github = FakeGithub::fake();
+    $github->put('apps/web/web.yaml', GitWorld::FILE);
+
+    return $github;
+}
+
+it('reads, reviews, proposes and takes back a change in Git', function () {
+    $github = inGit($this);
+    $url = ($this->url)($this->web, '/git');
+    $all = ['write', 'read:sensitive'];
+    ($this->as)(['write'])->getJson($url)->assertOk()->assertJson(['controller' => 'Argo CD', 'name' => 'Application web', 'is_paused' => false, 'repository' => 'acme/deploy', 'branch' => 'main', 'files' => ['apps/web/web.yaml'],
+        'locations' => [['url' => 'https://github.com/acme/deploy.git', 'revision' => 'HEAD', 'path' => 'apps/web']]])->assertJsonPath('app', GithubApp::query()->sole()->uuid);
+    $file = ($this->as)($all)->getJson("$url/file?path=apps/web/web.yaml")->assertOk()->assertJson(['path' => 'apps/web/web.yaml', 'text' => GitWorld::FILE])->json();
+    $body = ['path' => $file['path'], 'version' => $file['version'], 'text' => str_replace('replicas: 1', 'replicas: 3', GitWorld::FILE)];
+    ($this->as)($all)->postJson("$url/review", $body)->assertOk()->assertJson(['added' => 1, 'removed' => 1]);
+    expect(($this->as)($all)->postJson("$url/review", $body)->json('lines'))->toContain('+   replicas: 3');
+    ($this->as)($all)->postJson($url, $body + ['title' => 'Scale'])->assertOk()->assertJson(['status' => 'finished', 'pull_request' => 'https://github.com/acme/deploy/pull/1']);
+    $edit = ($this->as)($all)->getJson("$url/revisions")->assertOk()->assertJsonCount(1)->json('0.uuid');
+    ($this->as)($all)->postJson("$url/revisions/$edit/undo/review")->assertOk()->assertExactJson(['does' => 'close']);
+    ($this->as)($all)->postJson("$url/revisions/$edit/undo")->assertOk()->assertJson(['status' => 'finished']);
+    ($this->as)($all)->postJson("$url/revisions/$edit/undo")->assertConflict();
+    ($this->as)($all)->postJson("$url/revisions/none/undo")->assertNotFound();
+    expect($github->pulls[1]['state'])->toBe('closed');
+});
+
+it('shows files of Git only to who may see values', function () {
+    inGit($this);
+    $url = ($this->url)($this->web, '/git');
+    ($this->as)(['write'])->getJson("$url/file?path=apps/web/web.yaml")->assertForbidden();
+    ($this->as)(['read', 'read:sensitive'])->getJson("$url/file?path=apps/web/web.yaml")->assertForbidden();
+    $file = ($this->as)(['write', 'read:sensitive'])->getJson("$url/file?path=apps/web/web.yaml")->json();
+    ($this->as)(['write'])->postJson("$url/review", ['text' => "a: 1\n"] + $file)->assertOk()->assertJsonMissingPath('lines');
+    foreach ([['path' => ['x']] + $file, ['path' => $file['path'], 'text' => 'a: 1'], ['location' => 'x', 'text' => 'a: 1'] + $file, ['location' => -1, 'text' => 'a: 1'] + $file, ['app' => ['x'], 'text' => 'a: 1'] + $file] as $body) {
+        ($this->as)(['write'])->postJson("$url/review", $body)->assertUnprocessable();
+    }
+    ($this->as)(['write'])->postJson("$url/review", ['location' => 1, 'text' => 'a: 1'] + $file)->assertStatus(409);
+});
+
+it('opens Git to no other team, not even a guest', function () {
+    inGit($this);
+    $guest = ($this->guest)(['logs', 'write', 'terminal']);
+    foreach ([[$guest, 403], [Team::factory()->create(), 404]] as [$team, $status]) {
+        foreach ([['getJson', ''], ['getJson', '/file?path=a'], ['postJson', '/review'], ['postJson', ''], ['getJson', '/revisions'], ['postJson', '/revisions/x/undo/review'], ['postJson', '/revisions/x/undo']] as [$method, $path]) {
+            expect(($this->as)(['root'], $team)->$method(($this->url)($this->web, "/git$path"))->status())->toBe($status);
+        }
+    }
+    Http::assertNothingSent();
+});
+
+it('lets agents propose a change in Git, with a confirmation', function () {
+    $github = inGit($this);
+    $call = agent($this, ['write', 'read:sensitive']);
+    $act = fn (string $action, array $data = [], array $more = []) => $call(ManageKubernetes::class, ['action' => $action, 'data' => $data, 'cluster_uuid' => $this->cluster->uuid, 'object_uid' => $this->web['metadata']['uid']] + $more);
+    $act('git')->assertSee('acme/deploy');
+    $act('git_file', ['path' => 'apps/web/web.yaml'])->assertSee('replicas');
+    $body = ['path' => 'apps/web/web.yaml', 'version' => sha1(GitWorld::FILE), 'text' => "a: 1\n"];
+    $act('review_git', $body)->assertSee('removed');
+    $act('propose_git', $body);
+    expect($github->pulls)->toBe([]);
+    $act('propose_git', $body, ['confirm' => true])->assertSee('pull/1');
+    $act('git_revisions')->assertSee('can_undo');
+    $edit = KubernetesRevision::query()->sole()->uuid;
+    $act('review_git_undo', [], ['revision_uuid' => $edit])->assertSee('close');
+    $act('undo_git', [], ['revision_uuid' => $edit, 'confirm' => true])->assertSee('finished');
+    expect($github->pulls[1]['state'])->toBe('closed');
 });

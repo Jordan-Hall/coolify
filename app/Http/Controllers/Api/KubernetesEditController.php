@@ -196,7 +196,9 @@ class KubernetesEditController extends Controller
     /** @param Closure(EditObject): JsonResponse $do */
     private function edit(Request $request, string $cluster, string $uid, Closure $do): JsonResponse
     {
-        $object = $this->find($this->cluster($request, $cluster), $uid);
+        $object = $this->find($this->cluster($request, $cluster), $uid, gone: true);
+        // A wrong file takes a static pod out of the cluster, and has to be undone even so.
+        abort_if($object->trashed() && ! EditTarget::isStaticPod($object), 404, 'Object not found.');
         if (! $this->tokenCan($request, Ability::Change)) {
             return $this->missing(Ability::Change);
         }
@@ -221,7 +223,7 @@ class KubernetesEditController extends Controller
     {
         $object = $editor->target()->object;
 
-        return KubernetesRevision::query()->where(['kubernetes_cluster_id' => $object->kubernetes_cluster_id, 'object_uid' => $object->uid]);
+        return KubernetesRevision::query()->where(['kubernetes_cluster_id' => $object->kubernetes_cluster_id, 'object_uid' => $editor->target()->key()]);
     }
 
     private function revision(EditObject $editor, string $uuid): KubernetesRevision

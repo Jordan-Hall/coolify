@@ -56,6 +56,13 @@ class ManageKubernetes extends RestActionTool
             'release_revisions' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/release/revisions', 'ability' => 'write', 'description' => 'what Coolify changed of the release'],
             'review_release_undo' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/release/revisions/{revision_uuid}/undo/review', 'ability' => 'write', 'description' => 'what an undo of an upgrade would do'],
             'undo_release' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/release/revisions/{revision_uuid}/undo', 'ability' => 'write', 'confirm' => true, 'description' => 'take back an upgrade. data: the consent of the review'],
+            'git' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/git', 'ability' => 'write', 'description' => 'where Argo CD or Flux takes the object from, if it is paused, and the files. data: location, app'],
+            'git_file' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/git/file', 'ability' => 'write', 'description' => 'a file of the repository with its version. data: path'],
+            'review_git' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/git/review', 'ability' => 'write', 'description' => 'which lines a change of a file would change. data: path, version, text'],
+            'propose_git' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/git', 'ability' => 'write', 'confirm' => true, 'description' => 'open a pull request with a new text of a file. data: as for review_git, and title'],
+            'git_revisions' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/git/revisions', 'ability' => 'write', 'description' => 'the pull requests that Coolify opened for the object'],
+            'review_git_undo' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/git/revisions/{revision_uuid}/undo/review', 'ability' => 'write', 'description' => 'what an undo of a pull request would do'],
+            'undo_git' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/git/revisions/{revision_uuid}/undo', 'ability' => 'write', 'confirm' => true, 'description' => 'close a pull request, or open one that takes it back when it was merged'],
             'operation' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}', 'ability' => 'read', 'description' => 'how an action goes on or ended'],
             'cancel' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}/cancel', 'ability' => 'deploy', 'description' => 'stop a drain that goes on. What it did until then stays'],
         ];
@@ -66,13 +73,13 @@ class ManageKubernetes extends RestActionTool
         return [
             'cluster_uuid' => 'Cluster UUID.',
             'object_uid' => 'The uid of the object.',
-            'revision_uuid' => 'The uuid of an edit (review_undo, undo, review_release_undo, undo_release).',
+            'revision_uuid' => 'The uuid of an edit (review_undo, undo, review_release_undo, undo_release, review_git_undo, undo_git).',
             'operation_uuid' => 'The uuid of the answer to an action (operation, cancel).',
         ];
     }
 
     protected function dataDescription(): string
     {
-        return 'replicas (scale), key and value (label), orphan (delete), manifest and version (review_edit, edit), consent (edit, undo, upgrade_release, undo_release), values, revision and chart {url, username, password or package in base64} (review_release, upgrade_release).';
+        return 'replicas (scale), key and value (label), orphan (delete), manifest and version (review_edit, edit), consent (edit, undo, upgrade_release, undo_release), values, revision and chart {url, username, password or package in base64} (review_release, upgrade_release), path, version, text, title, location and app (the git actions).';
     }
 }

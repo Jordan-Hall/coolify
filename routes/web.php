@@ -49,6 +49,7 @@ use App\Livewire\ImageScan\ServerImageScanning;
 use App\Livewire\ImageScan\TeamImageScanning;
 use App\Livewire\KubernetesCluster\Access as KubernetesClusterAccess;
 use App\Livewire\KubernetesCluster\Attach as KubernetesClusterAttach;
+use App\Livewire\KubernetesCluster\GitEdit as KubernetesClusterGitEdit;
 use App\Livewire\KubernetesCluster\ObjectEdit as KubernetesClusterObjectEdit;
 use App\Livewire\KubernetesCluster\ObjectFiles as KubernetesClusterObjectFiles;
 use App\Livewire\KubernetesCluster\ObjectLogs as KubernetesClusterObjectLogs;
@@ -610,6 +611,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/kubernetes/{cluster_uuid}/pods', KubernetesClusterPods::class)->name('kubernetes-cluster.pods');
         Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}', KubernetesClusterObject::class)->name('kubernetes-cluster.object');
         Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/edit', KubernetesClusterObjectEdit::class)->name('kubernetes-cluster.edit');
+        Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/git', KubernetesClusterGitEdit::class)->name('kubernetes-cluster.git');
         Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/values', KubernetesClusterReleaseEdit::class)->name('kubernetes-cluster.values');
         Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/terminal', KubernetesClusterObjectTerminal::class)->name('kubernetes-cluster.terminal')->middleware('can.access.terminal');
         Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/files', KubernetesClusterObjectFiles::class)->name('kubernetes-cluster.files')->middleware('can.access.terminal');

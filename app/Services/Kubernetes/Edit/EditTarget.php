@@ -22,9 +22,6 @@ final readonly class EditTarget
     {
         $access = app(KubernetesAccess::class);
         self::allow($access->refusal($user, $teamId, $asked, Ability::View));
-        if ($asked->trashed()) {
-            throw new KubernetesException(ErrorCode::NotFound, 'This is no longer in the cluster.');
-        }
         $cluster = $asked->cluster;
         if ($cluster->team_id === $teamId && self::isStaticPod($asked)) {
             if (! $user->isAdminOfTeam($teamId)) {
@@ -32,6 +29,10 @@ final readonly class EditTarget
             }
 
             return new self($asked, $asked, EditRoute::StaticPod);
+        }
+        // A wrong file takes its pod out of the cluster, and has to be undone even so. Nothing else is there to edit.
+        if ($asked->trashed()) {
+            throw new KubernetesException(ErrorCode::NotFound, 'This is no longer in the cluster.');
         }
         self::allow($access->refusal($user, $teamId, $asked, Ability::Change));
         $root = $asked->root_uid === $asked->uid ? $asked : $cluster->objects()->where('uid', $asked->root_uid)->first();
@@ -66,6 +67,12 @@ final readonly class EditTarget
     public static function isStaticPod(KubernetesObject $object): bool
     {
         return $object->api_version === 'v1' && $object->kind === 'Pod' && ($object->owner['kind'] ?? null) === 'Node' && ($object->owner['api_version'] ?? null) === 'v1';
+    }
+
+    /** Under what the edits are kept. */
+    public function key(): string
+    {
+        return $this->route === EditRoute::StaticPod ? StaticPod::key($this->object) : $this->object->uid;
     }
 
     /** What the person has to know before anything else. */

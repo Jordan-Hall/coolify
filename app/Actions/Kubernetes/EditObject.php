@@ -8,6 +8,7 @@ use App\Models\KubernetesOperation;
 use App\Models\KubernetesRevision;
 use App\Models\User;
 use App\Services\Kubernetes\Access\NamespaceIdentity;
+use App\Services\Kubernetes\Data\Edited;
 use App\Services\Kubernetes\Data\Manifest;
 use App\Services\Kubernetes\Data\Outcome;
 use App\Services\Kubernetes\Edit\Change;
@@ -16,7 +17,9 @@ use App\Services\Kubernetes\Edit\EditRoute;
 use App\Services\Kubernetes\Edit\EditRules;
 use App\Services\Kubernetes\Edit\EditTarget;
 use App\Services\Kubernetes\Edit\Review;
+use App\Services\Kubernetes\Edit\StaticPod;
 use App\Services\Kubernetes\ErrorCode;
+use App\Services\Kubernetes\Git\GitOps;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +30,13 @@ final class EditObject
 {
     private const string HIDDEN = '(hidden)';
 
-    private function __construct(private readonly User $user, private readonly int $teamId, private readonly EditTarget $target) {}
+    /** Only of a static pod: it is a file on a server. */
+    private readonly ?StaticPod $file;
+
+    private function __construct(private readonly User $user, private readonly int $teamId, private readonly EditTarget $target)
+    {
+        $this->file = $target->route === EditRoute::StaticPod ? new StaticPod($target->object) : null;
+    }
 
     public static function for(User $user, int $teamId, KubernetesObject $object): self
     {
@@ -47,9 +56,8 @@ final class EditObject
     /** What the person edits. The values of a Secret are hidden, and stay when they are left so. */
     public function open(): Manifest
     {
-        $this->requireObject();
         $object = $this->target->object;
-        $manifest = $this->gateway()->manifest($object->cluster, $object->ref());
+        $manifest = $this->file?->read() ?? $this->gateway()->manifest($object->cluster, $object->ref());
         $this->require($manifest);
 
         return $manifest;
@@ -58,10 +66,11 @@ final class EditObject
     /** Asks the cluster what would come out of it. Nothing changes. */
     public function review(Manifest $manifest, string $version): Review
     {
-        $this->requireObject();
         $object = $this->target->object;
-        NamespaceIdentity::require($object->cluster, $object->namespace);
-        $edited = $this->gateway()->replace($object->cluster, $object->ref(), $object->uid, $version, $manifest, dry: true);
+        if ($this->file === null) {
+            NamespaceIdentity::require($object->cluster, $object->namespace);
+        }
+        $edited = $this->replace($version, $manifest, dry: true);
         $this->require($edited->before);
         $this->require($edited->after);
         $forbidden = EditRules::forbidden($edited->before, $edited->after);
@@ -73,6 +82,14 @@ final class EditObject
         $reaches = EditRules::reaches($edited->before, $edited->after);
         if ($forbidden !== [] || ($this->isGuest() && $reaches !== [])) {
             throw new KubernetesException(ErrorCode::Forbidden, implode(' ', [...$forbidden, ...($this->isGuest() ? $reaches : [])]).($forbidden === [] ? ' Only the team of the cluster can allow this.' : ''));
+        }
+        if ($this->target->route === EditRoute::Git) {
+            GitOps::of($object)->requirePaused();
+        }
+        if ($this->file !== null) {
+            $changes = Change::between($edited->before, $edited->after);
+
+            return new Review($this->target, $edited->before, $edited->after, $changes, $changes === [] ? [] : [...$reaches, ...$this->file->warnings($edited->after)], '');
         }
         $disruption = Disruption::of($object->cluster, $object->namespace, $edited->before, $edited->after, $this->target->route === EditRoute::Operator ? $this->target->controller() : null);
         $changes = Change::between($edited->before, $edited->after);
@@ -130,12 +147,12 @@ final class EditObject
             ]);
 
             return [$operation, KubernetesRevision::create([
-                'kubernetes_cluster_id' => $cluster->id, 'kubernetes_operation_id' => $operation->id, 'object_uid' => $object->uid, 'route' => $this->target->route,
+                'kubernetes_cluster_id' => $cluster->id, 'kubernetes_operation_id' => $operation->id, 'object_uid' => $this->target->key(), 'route' => $this->target->route,
                 'before' => $before->json(), 'after' => $after->json(), 'paths' => $review->paths(), 'undo_of_id' => $undoes?->id,
             ])];
         });
         try {
-            $done = $this->gateway()->replace($cluster, $object->ref(), $object->uid, $version, $manifest);
+            $done = $this->replace($version, $manifest);
         } catch (KubernetesException $exception) {
             $operation->finish('failed', $exception->getMessage());
             ActOnObject::audit($operation, 'warning');
@@ -151,7 +168,7 @@ final class EditObject
         }
         $operation->finish('finished');
         $undoes?->update(['undone_at' => now()]);
-        KubernetesRevision::trim($cluster->id, $object->uid);
+        KubernetesRevision::trim($cluster->id, $this->target->key());
         ReconcileKubernetesInventoryJob::dispatch($cluster);
         ActOnObject::audit($operation);
 
@@ -166,16 +183,15 @@ final class EditObject
     private function undone(KubernetesRevision $revision): array
     {
         $object = $this->target->object;
-        if ($revision->kubernetes_cluster_id !== $object->kubernetes_cluster_id || $revision->object_uid !== $object->uid) {
+        if ($revision->kubernetes_cluster_id !== $object->kubernetes_cluster_id || $revision->object_uid !== $this->target->key()) {
             throw new KubernetesException(ErrorCode::NotFound, 'There is no such edit of this object.');
         }
         if (! $revision->canUndo()) {
             throw new KubernetesException(ErrorCode::Conflict, $revision->undone_at === null ? 'This edit did not happen.' : 'This was undone before.');
         }
-        $this->requireObject();
-        $live = $this->gateway()->manifest($object->cluster, $object->ref(), $object->kind === 'Secret');
+        $live = $this->file?->read() ?? $this->gateway()->manifest($object->cluster, $object->ref(), $object->kind === 'Secret');
         $this->require($live);
-        if ($live->uid() !== $object->uid) {
+        if ($live->uid() !== $this->target->key()) {
             throw new KubernetesException(ErrorCode::Conflict, 'Another object has this name now.');
         }
         [$before, $after] = [Manifest::fromJson($revision->before), Manifest::fromJson($revision->after)];
@@ -235,14 +251,15 @@ final class EditObject
         return $after;
     }
 
-    /** A direct edit needs an object, and a guest only edits kinds that stay in the namespace. */
-    private function requireObject(): void
+    private function replace(string $version, Manifest $manifest, bool $dry = false): Edited
     {
-        if ($this->target->route === EditRoute::StaticPod) {
-            throw new KubernetesException(ErrorCode::Refused, $this->target->note());
-        }
+        $object = $this->target->object;
+
+        return $this->file?->replace($version, $manifest, $dry)
+            ?? $this->gateway()->replace($object->cluster, $object->ref(), $object->uid, $version, $manifest, dry: $dry);
     }
 
+    /** A guest only edits kinds that stay in the namespace. */
     private function require(Manifest $manifest): void
     {
         if ($this->isGuest() && ! EditRules::guestMayEdit($manifest)) {

@@ -16,6 +16,8 @@
             <x-callout :type="$target->route->isTemporary() ? 'warning' : 'info'" :title="$target->object->kind.' '.$target->object->name">{{ $target->note() }}
                 @if ($target->route === App\Services\Kubernetes\Edit\EditRoute::Helm && $cluster->team_id === currentTeam()->id)
                     <div class="mt-3"><a class="button" href="{{ route('kubernetes-cluster.values', ['cluster_uuid' => $cluster->uuid, 'object_uid' => $object->uid]) }}" {{ wireNavigate() }}>Edit values</a></div>
+                @elseif ($target->route === App\Services\Kubernetes\Edit\EditRoute::Git && $cluster->team_id === currentTeam()->id)
+                    <div class="mt-3"><a class="button" href="{{ route('kubernetes-cluster.git', ['cluster_uuid' => $cluster->uuid, 'object_uid' => $object->uid]) }}" {{ wireNavigate() }}>Edit in Git</a></div>
                 @endif
             </x-callout>
         @endif

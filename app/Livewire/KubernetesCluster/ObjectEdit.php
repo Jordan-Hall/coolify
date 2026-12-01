@@ -136,12 +136,16 @@ class ObjectEdit extends Component
 
     private function revision(string $uuid): KubernetesRevision
     {
-        return $this->cluster->revisions()->where('object_uid', $this->target()->object->uid)->where('uuid', $uuid)->firstOr(fn () => abort(404));
+        return $this->cluster->revisions()->where('object_uid', $this->target()->key())->where('uuid', $uuid)->firstOr(fn () => abort(404));
     }
 
     private function object(): KubernetesObject
     {
-        return $this->visibleObjects()->where('uid', $this->uid)->firstOr(fn () => abort(404));
+        $object = $this->visibleObjects()->withTrashed()->where('uid', $this->uid)->first();
+        // A new file gives a static pod a new uid, and a wrong one no pod at all. It stays open for the undo.
+        abort_if($object === null || ($object->trashed() && ! EditTarget::isStaticPod($object)), 404);
+
+        return $object;
     }
 
     private function try(Closure $do): void
@@ -175,7 +179,7 @@ class ObjectEdit extends Component
         return view('livewire.kubernetes-cluster.object-edit', [
             'object' => $object, 'target' => $target, 'fields' => $fields, 'review' => $review instanceof Review ? $review : null, 'problem' => $problem,
             'events' => $target?->object->events()->orderByDesc('last_at')->limit(50)->get() ?? collect(),
-            'revisions' => $target === null ? collect() : $this->cluster->revisions()->with('operation.user')->where('object_uid', $target->object->uid)->latest('id')->limit(KubernetesRevision::KEPT)->get(),
+            'revisions' => $target === null ? collect() : $this->cluster->revisions()->with('operation.user')->where('object_uid', $target->key())->latest('id')->limit(KubernetesRevision::KEPT)->get(),
         ]);
     }
 }
