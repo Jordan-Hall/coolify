@@ -9,10 +9,20 @@ use App\Actions\Kubernetes\UpdateKubernetesClusterCredential;
 use App\Livewire\KubernetesCluster\Concerns\AsksForCredential;
 use App\Livewire\KubernetesCluster\Concerns\FindsCluster;
 use App\Models\KubernetesCluster;
+use App\Models\KubernetesClusterLayer;
+use App\Models\KubernetesDatabase;
+use App\Models\KubernetesServer;
+use App\Models\KubernetesStack;
 use App\Models\RegistryCredential;
 use App\Services\Kubernetes\Data\SyncState;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\ObjectHealth;
+use App\Services\Kubernetes\Observability\ClusterMetricsService;
+use App\Services\Kubernetes\Observability\ImageInventoryService;
+use App\Services\Kubernetes\Observability\SecurityScanService;
+use App\Services\Kubernetes\Provisioning\ClusterFailoverService;
+use App\Services\Kubernetes\Provisioning\ClusterLayerService;
+use App\Services\Kubernetes\Provisioning\ServerSecurityPatchService;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -33,6 +43,12 @@ class Show extends Component
     /** @var array<string, mixed> */
     public array $builds = [];
 
+    /** @var array<string, mixed> */
+    public array $observability = [];
+
+    /** @var array<string, mixed> */
+    public array $failover = [];
+
     public function mount(string $cluster_uuid): void
     {
         $this->findCluster($cluster_uuid);
@@ -40,6 +56,102 @@ class Show extends Component
         $this->description = (string) $this->cluster->description;
         $this->settings = $this->cluster->only(SaveClusterSettings::FIELDS);
         $this->fillBuilds();
+        $this->fillObservabilityAndFailover();
+    }
+
+    private function fillObservabilityAndFailover(): void
+    {
+        $cfg = is_array($this->cluster->observability_config) ? $this->cluster->observability_config : [];
+        $scan = is_array($cfg['image_scanning'] ?? null) ? $cfg['image_scanning'] : [];
+        $gc = is_array($cfg['image_gc'] ?? null) ? $cfg['image_gc'] : [];
+        $this->observability = [
+            'prometheus_url' => (string) ($cfg['prometheus_url'] ?? ''),
+            'block_deploy' => (bool) ($scan['block_deploy'] ?? false),
+            'max_critical' => (int) ($scan['max_critical'] ?? 0),
+            'max_high' => (int) ($scan['max_high'] ?? 5),
+            'image_gc_high_threshold_percent' => (int) ($gc['image_gc_high_threshold_percent'] ?? 85),
+            'image_gc_low_threshold_percent' => (int) ($gc['image_gc_low_threshold_percent'] ?? 80),
+        ];
+
+        $fo = is_array($this->cluster->failover_config) ? $this->cluster->failover_config : [];
+        $this->failover = [
+            'enabled' => (bool) ($fo['enabled'] ?? false),
+            'node_unhealthy_timeout_seconds' => (int) ($fo['node_unhealthy_timeout_seconds'] ?? 40),
+            'pod_eviction_timeout_seconds' => (int) ($fo['pod_eviction_timeout_seconds'] ?? 300),
+            'min_available_percent' => (int) ($fo['min_available_percent'] ?? 50),
+            'ha_control_plane' => (bool) ($fo['ha_control_plane'] ?? false),
+        ];
+    }
+
+    public function saveObservabilitySettings(): void
+    {
+        $this->authorize('update', $this->cluster);
+        $cfg = is_array($this->cluster->observability_config) ? $this->cluster->observability_config : [];
+        $promUrl = trim((string) ($this->observability['prometheus_url'] ?? ''));
+        $cfg['prometheus_enabled'] = $promUrl !== '';
+        $cfg['prometheus_url'] = $promUrl !== '' ? $promUrl : null;
+        $this->cluster->forceFill(['observability_config' => $cfg])->save();
+
+        SecurityScanService::updatePolicy($this->cluster, [
+            'block_deploy' => (bool) ($this->observability['block_deploy'] ?? false),
+            'max_critical' => (int) ($this->observability['max_critical'] ?? 0),
+            'max_high' => (int) ($this->observability['max_high'] ?? 5),
+        ]);
+        try {
+            ImageInventoryService::updatePolicy($this->cluster, [
+                'image_gc_high_threshold_percent' => (int) ($this->observability['image_gc_high_threshold_percent'] ?? 85),
+                'image_gc_low_threshold_percent' => (int) ($this->observability['image_gc_low_threshold_percent'] ?? 80),
+            ]);
+        } catch (KubernetesException $e) {
+            $this->dispatch('error', $e->getMessage());
+
+            return;
+        }
+        $this->cluster->refresh();
+        $this->fillObservabilityAndFailover();
+        $this->dispatch('success', 'Observability and security settings saved.');
+    }
+
+    public function deployHostMetrics(): void
+    {
+        $this->authorize('update', $this->cluster);
+        try {
+            ClusterMetricsService::deployHostMetricsCollector($this->cluster);
+            $this->dispatch('success', 'Host metrics collector DaemonSet applied.');
+        } catch (KubernetesException $e) {
+            $this->dispatch('error', $e->getMessage());
+        }
+    }
+
+    public function deploySecurityCollector(): void
+    {
+        $this->authorize('update', $this->cluster);
+        try {
+            ServerSecurityPatchService::deployHostSecurityCollector($this->cluster);
+            $this->dispatch('success', 'Host security collector DaemonSet applied.');
+        } catch (KubernetesException $e) {
+            $this->dispatch('error', $e->getMessage());
+        }
+    }
+
+    public function saveFailoverSettings(): void
+    {
+        $this->authorize('update', $this->cluster);
+        ClusterFailoverService::saveClusterFailover($this->cluster, $this->failover);
+        $this->cluster->refresh();
+        $this->fillObservabilityAndFailover();
+        $this->dispatch('success', 'Cluster failover settings saved.');
+    }
+
+    public function reconcileLayers(): void
+    {
+        $this->authorize('update', $this->cluster);
+        try {
+            $count = count(ClusterLayerService::reconcileAll($this->cluster));
+            $this->dispatch('success', "Reconciled {$count} cluster layer(s).");
+        } catch (KubernetesException $e) {
+            $this->dispatch('error', $e->getMessage());
+        }
     }
 
     private function fillBuilds(): void
@@ -164,7 +276,11 @@ class Show extends Component
         if (! verifyPasswordConfirmation($password, $this)) {
             return 'The provided password is incorrect.';
         }
-        if ($this->cluster->workloads()->exists()) {
+        if (
+            $this->cluster->workloads()->exists()
+            || KubernetesStack::query()->where('kubernetes_cluster_id', $this->cluster->id)->exists()
+            || KubernetesDatabase::query()->where('kubernetes_cluster_id', $this->cluster->id)->exists()
+        ) {
             return 'Applications of Coolify run in this cluster. Release or delete them first.';
         }
         $this->cluster->delete();
@@ -189,6 +305,8 @@ class Show extends Component
             'badPods' => $pods->only([ObjectHealth::Failed->value, ObjectHealth::Degraded->value])->sum(),
             'runningPods' => (int) $pods->get(ObjectHealth::Healthy->value, 0),
             'blind' => $this->cluster->resources()->whereNot('state', SyncState::Live)->orderBy('api_version')->orderBy('plural')->get(),
+            'clusterServersCount' => KubernetesServer::query()->where('kubernetes_cluster_id', $this->cluster->id)->count(),
+            'clusterLayersCount' => KubernetesClusterLayer::query()->where('kubernetes_cluster_id', $this->cluster->id)->count(),
         ]);
     }
 }

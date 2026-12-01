@@ -84,6 +84,8 @@ class Environment extends BaseModel
         return $this->applications()->count() == 0 &&
             $this->hasMany(NodeWorkload::class)->count() == 0 &&
             $this->kubernetesWorkloads()->count() == 0 &&
+            $this->kubernetesStacks()->count() == 0 &&
+            $this->kubernetesDatabases()->count() == 0 &&
             $this->redis()->count() == 0 &&
             $this->postgresqls()->count() == 0 &&
             $this->mysqls()->count() == 0 &&

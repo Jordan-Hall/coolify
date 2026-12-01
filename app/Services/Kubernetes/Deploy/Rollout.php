@@ -22,7 +22,10 @@ use App\Services\Kubernetes\Data\Outcome;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
+use App\Services\Kubernetes\Observability\ClusterNotificationService;
+use App\Services\Kubernetes\Observability\SecurityScanService;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
@@ -143,11 +146,15 @@ final class Rollout
 
     private function check(): bool
     {
-        $problems = $this->deployment->workloadSpec()->problems();
+        $spec = $this->deployment->workloadSpec();
+        $problems = $spec->problems();
         if ($problems !== []) {
             return $this->stop(Status::Failed, implode(' ', $problems));
         }
-        $taken = TakenDomains::of($this->workload, TakenDomains::inSpec($this->deployment->workloadSpec()));
+        if (str_contains($spec->image, '@sha256:')) {
+            SecurityScanService::enforceDeployGate($this->workload, Str::after($spec->image, '@'));
+        }
+        $taken = TakenDomains::of($this->workload, TakenDomains::inSpec($spec));
         if ($taken !== []) {
             return $this->stop(Status::Failed, 'Another application of this cluster has the domain '.implode(', ', $taken).'.');
         }
@@ -668,6 +675,17 @@ final class Rollout
             'resource' => 'kubernetes_workload', 'team_id' => $this->workload->team_id, 'workload_uuid' => $this->workload->uuid, 'deployment_uuid' => $this->deployment->uuid,
             'audit_description' => "Deployment of {$this->workload->name}: {$status->value}",
         ], $status === Status::Failed ? 'warning' : 'info');
+
+        if ($status === Status::Finished || $status === Status::Failed) {
+            ClusterNotificationService::emit(
+                $this->cluster,
+                $status === Status::Finished ? 'deploy_succeeded' : 'deploy_failed',
+                $status === Status::Finished ? 'info' : 'warning',
+                "Deployment {$status->value}: {$this->workload->name}",
+                (string) ($message ?? "Deployment {$this->deployment->uuid} {$status->value}."),
+                ['workload_uuid' => $this->workload->uuid, 'deployment_uuid' => $this->deployment->uuid],
+            );
+        }
 
         return false;
     }

@@ -147,6 +147,25 @@
                                     </div>
                                 </div>
                             </button>
+                            @if (kubernetesEnabled())
+                            <button
+                                class="group relative cursor-pointer min-h-36 rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                                wire:target="setServerType('kubernetes')" wire:click="setServerType('kubernetes')">
+                                <div class="flex flex-col gap-4 text-left">
+                                    <svg class="size-10" xmlns="http://www.w3.org/2000/svg" fill="none"
+                                        viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                            d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+                                    </svg>
+                                    <div>
+                                        <h3 class="mb-1 text-[14px] font-semibold">Kubernetes cluster</h3>
+                                        <p class="text-sm dark:text-neutral-400">
+                                            Attach an existing Kubernetes / K3s cluster or provision a new one.
+                                        </p>
+                                    </div>
+                                </div>
+                            </button>
+                            @endif
                                 </div>
                             </section>
 

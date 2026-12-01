@@ -81,7 +81,7 @@ it('has no targets on a cluster of another team', function () {
 });
 
 it('says what does not run on Kubernetes', function () {
-    ($this->select)()->set('type', 'mysql')->call('setKubernetes', $this->world->cluster->uuid, 'shop')->assertDispatched('error', 'Not available on Kubernetes yet.')->assertNoRedirect();
+    ($this->select)()->set('type', 'sqlite')->call('setKubernetes', $this->world->cluster->uuid, 'shop')->assertDispatched('error', 'Not available on Kubernetes yet.')->assertNoRedirect();
 });
 
 it('opens the Docker image page for a namespace', function () {

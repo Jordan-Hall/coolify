@@ -10,6 +10,7 @@ use App\Models\NodeCluster;
 use App\Models\Project;
 use App\Models\Server;
 use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\Database\DatabaseEngine;
 use App\Services\NodeStack\NodeStackCompose;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -629,7 +630,8 @@ class Select extends Component
         $type = (string) ($this->type ?? '');
 
         return in_array($type, ['docker-image', 'public', 'private-gh-app', 'private-deploy-key', 'dockerfile', 'docker-compose-empty'], true)
-            || str_starts_with($type, 'one-click-service-');
+            || str_starts_with($type, 'one-click-service-')
+            || DatabaseEngine::tryFrom($type) !== null;
     }
 
     /** A namespace of a Kubernetes cluster. */

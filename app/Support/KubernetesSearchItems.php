@@ -4,7 +4,9 @@ namespace App\Support;
 
 use App\Livewire\Project\KubernetesApplication\Show;
 use App\Models\KubernetesCluster;
+use App\Models\KubernetesDatabase;
 use App\Models\KubernetesObject;
+use App\Models\KubernetesStack;
 use App\Models\KubernetesWorkload;
 use App\Services\Kubernetes\Access\KubernetesAccess;
 use Illuminate\Support\Str;
@@ -36,16 +38,37 @@ final class KubernetesSearchItems
         return $items->concat($workloads)->values()->all();
     }
 
-    /** @return list<array<string, mixed>> The applications of the team that the access grants of the user show, and the address of each. */
+    /** @return list<array<string, mixed>> The applications, stacks, and databases of the team that the access grants of the user show. */
     public static function applications(int $teamId): array
     {
-        return ! kubernetesEnabled() ? [] : KubernetesWorkload::query()->where('team_id', $teamId)->whereNull('preview_of_id')->with(['cluster', 'environment.project'])
+        if (! kubernetesEnabled()) {
+            return [];
+        }
+        $apps = KubernetesWorkload::query()->where('team_id', $teamId)->whereNull('preview_of_id')->whereNull('kubernetes_stack_id')->with(['cluster', 'environment.project'])
             ->orderBy('name')->limit(self::LIMIT)->get()
             ->filter(fn (KubernetesWorkload $workload): bool => $workload->link() !== null)
             ->map(fn (KubernetesWorkload $workload): array => self::item(
                 $workload->name, "Kubernetes application in {$workload->environment->project->name} / {$workload->environment->name}",
                 $workload->link(), implode(' ', [$workload->uuid, $workload->description, $workload->image, $workload->namespace, $workload->cluster->name, ...$workload->urls()]),
-            ) + ['uuid' => $workload->uuid, 'pages' => self::pages($workload)])->values()->all();
+            ) + ['uuid' => $workload->uuid, 'pages' => self::pages($workload)]);
+
+        $stacks = KubernetesStack::query()->where('team_id', $teamId)->whereNull('deleting_at')->with(['cluster', 'environment.project'])
+            ->orderBy('name')->limit(self::LIMIT)->get()
+            ->filter(fn (KubernetesStack $stack): bool => $stack->link() !== null)
+            ->map(fn (KubernetesStack $stack): array => self::item(
+                $stack->name, "Kubernetes stack in {$stack->environment->project->name} / {$stack->environment->name}",
+                $stack->link(), implode(' ', [$stack->uuid, $stack->description, $stack->namespace, $stack->cluster?->name, ...$stack->urls()]),
+            ) + ['uuid' => $stack->uuid]);
+
+        $databases = KubernetesDatabase::query()->where('team_id', $teamId)->whereNull('deleting_at')->with(['cluster', 'environment.project'])
+            ->orderBy('name')->limit(self::LIMIT)->get()
+            ->filter(fn (KubernetesDatabase $db): bool => $db->link() !== null)
+            ->map(fn (KubernetesDatabase $db): array => self::item(
+                $db->name, "Kubernetes {$db->engine} database in {$db->environment->project->name} / {$db->environment->name}",
+                $db->link(), implode(' ', [$db->uuid, $db->engine, $db->image, $db->namespace, $db->cluster?->name]),
+            ) + ['uuid' => $db->uuid]);
+
+        return $apps->concat($stacks)->concat($databases)->values()->all();
     }
 
     /** @return array<string, array<string, array{label: string, keywords: string, path: string}>> The pages of an application for the palette, such as "nginx > Domains". */

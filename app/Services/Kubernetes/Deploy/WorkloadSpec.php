@@ -68,6 +68,9 @@ final readonly class WorkloadSpec
         public array $nodeSelector = [],
         public string $gpuResource = 'nvidia.com/gpu',
         public ?string $maintenance = null,
+        public ?string $runtimeClassName = null,
+        public ?string $externalSecretName = null,
+        public ?string $topologySpreadKey = null,
     ) {}
 
     public function toArray(): array

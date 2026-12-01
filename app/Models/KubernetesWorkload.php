@@ -348,6 +348,9 @@ class KubernetesWorkload extends BaseModel
             mounts: $this->files()->get()->map(fn (KubernetesFile $file): File => $file->toSpec())->all(),
             nodeSelector: $this->node_selector ?? [], gpuResource: $this->gpu_resource, maintenance: $this->maintenance(),
             fileOwners: $entries->filter(fn (string|array $entry): bool => isset($entry['uid']) || isset($entry['gid']))->keys()->sort()->values()->all(),
+            runtimeClassName: filled($this->runtime_class_name) ? $this->runtime_class_name : null,
+            externalSecretName: $this->external_secrets()->where('provider', KubernetesExternalSecret::PROVIDER_ESO)->where('enabled', true)->exists() ? $this->object_name.'-external-secrets' : null,
+            topologySpreadKey: is_array($this->failover_config) && filled($this->failover_config['topology_spread_key'] ?? null) ? (string) $this->failover_config['topology_spread_key'] : null,
         );
     }
 

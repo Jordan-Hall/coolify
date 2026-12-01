@@ -1432,11 +1432,16 @@
     "Screen KubernetesCluster/ReleaseEdit::reviewUndo": "owner-aware-edit-of-any-object",
     "Screen KubernetesCluster/Show": "attach-a-cluster-that-runs",
     "Screen KubernetesCluster/Show::changeCredential": "attach-a-cluster-that-runs",
+    "Screen KubernetesCluster/Show::deployHostMetrics": "kubelink-health-version-and-logs-host-metrics-co",
+    "Screen KubernetesCluster/Show::deploySecurityCollector": "server-security-host-collector-patch-one-drained",
     "Screen KubernetesCluster/Show::disconnect": "attach-a-cluster-that-runs",
     "Screen KubernetesCluster/Show::discover": "attach-a-cluster-that-runs",
+    "Screen KubernetesCluster/Show::reconcileLayers": "ingress-network-and-policy-layers",
     "Screen KubernetesCluster/Show::refreshStatus": "attach-a-cluster-that-runs",
     "Screen KubernetesCluster/Show::save": "attach-a-cluster-that-runs",
     "Screen KubernetesCluster/Show::saveBuildSettings": "buildkit-job-with-the-same-build-options-and-sec",
+    "Screen KubernetesCluster/Show::saveFailoverSettings": "failover-settings-of-a-cluster",
+    "Screen KubernetesCluster/Show::saveObservabilitySettings": "metrics-api-prometheus-and-traefik-traffic",
     "Screen KubernetesCluster/Show::saveSettings": "kubernetesworkload-with-the-same-form-and-action",
     "Screen KubernetesCluster/Show::sync": "pods-owners-and-stacks-become-first-class-resour",
     "Screen LayoutPopups": "shared-instance-function-unchanged",
@@ -7459,11 +7464,20 @@
     "Screen KubernetesCluster/Show::changeCredential": [
       "Tests.Feature.Kubernetes.KubernetesClusterPagesTest::it changes the login only to one that works"
     ],
+    "Screen KubernetesCluster/Show::deployHostMetrics": [
+      "Tests.Feature.Kubernetes.EndToEndIntegrationTest::it exposes Phase 7/8 controls in KubernetesCluster Show Livewire UI and Kubernetes option in Boarding Index"
+    ],
+    "Screen KubernetesCluster/Show::deploySecurityCollector": [
+      "Tests.Feature.Kubernetes.EndToEndIntegrationTest::it exposes Phase 7/8 controls in KubernetesCluster Show Livewire UI and Kubernetes option in Boarding Index"
+    ],
     "Screen KubernetesCluster/Show::disconnect": [
       "Tests.Feature.Kubernetes.KubernetesClusterPagesTest::it disconnects only with the password"
     ],
     "Screen KubernetesCluster/Show::discover": [
       "Tests.Feature.Kubernetes.KubernetesClusterPagesTest::it changes the login only to one that works"
+    ],
+    "Screen KubernetesCluster/Show::reconcileLayers": [
+      "Tests.Feature.Kubernetes.EndToEndIntegrationTest::it exposes Phase 7/8 controls in KubernetesCluster Show Livewire UI and Kubernetes option in Boarding Index"
     ],
     "Screen KubernetesCluster/Show::refreshStatus": [
       "Tests.Feature.Kubernetes.KubernetesClusterPagesTest::it checks the cluster now, and keeps what it knows when it does not answer"
@@ -7474,6 +7488,12 @@
     "Screen KubernetesCluster/Show::saveBuildSettings": [
       "Tests.Feature.Kubernetes.BuildSettingsTest::it saves cluster build settings and pins the namespace UID",
       "Tests.Feature.Kubernetes.ImageBuildTest::it builds on the cluster that was chosen for it, and only when the same team has it"
+    ],
+    "Screen KubernetesCluster/Show::saveFailoverSettings": [
+      "Tests.Feature.Kubernetes.EndToEndIntegrationTest::it exposes Phase 7/8 controls in KubernetesCluster Show Livewire UI and Kubernetes option in Boarding Index"
+    ],
+    "Screen KubernetesCluster/Show::saveObservabilitySettings": [
+      "Tests.Feature.Kubernetes.EndToEndIntegrationTest::it exposes Phase 7/8 controls in KubernetesCluster Show Livewire UI and Kubernetes option in Boarding Index"
     ],
     "Screen KubernetesCluster/Show::saveSettings": [
       "Tests.Feature.Kubernetes.ClusterSettingsTest::it saves how applications are served and where they keep data",

@@ -35,7 +35,8 @@ final class SecurityScanService
             self::scanJob($syftJob, $ns, 'anchore/syft:latest', [$pinnedRef, '-o', 'spdx-json'], $workload->uuid, 'syft'),
         ], true);
 
-        $cfg = is_array($workload->cluster->observability_config) ? $workload->cluster->observability_config : [];
+        $cluster = $workload->cluster()->firstOrFail();
+        $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
         $policy = is_array($cfg['image_scanning'] ?? null) ? $cfg['image_scanning'] : [];
         $ignored = array_values(array_unique(array_map('strval', $policy['ignored_cves'] ?? [])));
 
@@ -106,7 +107,8 @@ final class SecurityScanService
     /** Enforces the cluster's deploy gate before rollout if enabled. */
     public static function enforceDeployGate(KubernetesWorkload $workload, string $imageDigest): void
     {
-        $cfg = is_array($workload->cluster->observability_config) ? $workload->cluster->observability_config : [];
+        $cluster = $workload->cluster()->firstOrFail();
+        $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
         $policy = is_array($cfg['image_scanning'] ?? null) ? $cfg['image_scanning'] : [];
         if (! ($policy['block_deploy'] ?? false)) {
             return;

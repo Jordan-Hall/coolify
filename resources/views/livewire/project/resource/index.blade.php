@@ -351,6 +351,8 @@
                 ...@js($applicationsJs),
                 ...@js($nodeWorkloadsJs),
                 ...@js($kubernetesWorkloadsJs),
+                ...@js($kubernetesStacksJs),
+                ...@js($kubernetesDatabasesJs),
                 ...@js($postgresqlsJs),
                 ...@js($redisJs),
                 ...@js($mongodbsJs),

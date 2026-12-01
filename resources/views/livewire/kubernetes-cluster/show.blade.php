@@ -156,6 +156,42 @@
                     </div>
                 </x-application.settings-section>
             </form>
+            <form wire:submit="saveObservabilitySettings">
+                <x-application.settings-section id="kubernetes-cluster-observability" title="Observability & Image Security" collapsible
+                    helper="Prometheus metrics, Grype/Syft deploy gate policy, kubelet GC thresholds, and host collectors.">
+                    <x-slot:actions>
+                        <x-forms.button type="button" wire:click="deployHostMetrics">Deploy Host Metrics</x-forms.button>
+                        <x-forms.button type="button" wire:click="deploySecurityCollector">Deploy Security Collector</x-forms.button>
+                        <x-forms.button type="submit">Save</x-forms.button>
+                    </x-slot:actions>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <x-forms.input id="observability.prometheus_url" label="Prometheus URL" helper="Optional Prometheus server endpoint for cluster metrics." />
+                        <div class="flex items-center pt-6">
+                            <x-forms.checkbox id="observability.block_deploy" label="Block deploys when image scan exceeds policy thresholds" />
+                        </div>
+                        <x-forms.input id="observability.max_critical" type="number" label="Max allowed Critical CVEs" />
+                        <x-forms.input id="observability.max_high" type="number" label="Max allowed High CVEs" />
+                        <x-forms.input id="observability.image_gc_high_threshold_percent" type="number" label="Kubelet Image GC High Threshold (%)" />
+                        <x-forms.input id="observability.image_gc_low_threshold_percent" type="number" label="Kubelet Image GC Low Threshold (%)" />
+                    </div>
+                </x-application.settings-section>
+            </form>
+            <form wire:submit="saveFailoverSettings">
+                <x-application.settings-section id="kubernetes-cluster-failover" title="Failover, Layers & Cluster Servers" collapsible
+                    helper="Pod disruption budgets, node eviction timeouts, cluster layers ({{ $clusterLayersCount }}), and attached SSH servers ({{ $clusterServersCount }}).">
+                    <x-slot:actions>
+                        <x-forms.button type="button" wire:click="reconcileLayers">Reconcile Layers</x-forms.button>
+                        <x-forms.button type="submit">Save</x-forms.button>
+                    </x-slot:actions>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <x-forms.checkbox id="failover.enabled" label="Enable cluster failover policy" />
+                        <x-forms.checkbox id="failover.ha_control_plane" label="High-availability control plane" />
+                        <x-forms.input id="failover.node_unhealthy_timeout_seconds" type="number" label="Node unhealthy timeout (seconds)" />
+                        <x-forms.input id="failover.pod_eviction_timeout_seconds" type="number" label="Pod eviction timeout (seconds)" />
+                        <x-forms.input id="failover.min_available_percent" type="number" label="Minimum available pods (%)" />
+                    </div>
+                </x-application.settings-section>
+            </form>
             <form wire:submit="changeCredential">
                 <x-application.settings-section title="Access" collapsible
                     helper="Another address or login for this cluster. The current one stays until the new one works.">

@@ -214,6 +214,7 @@ final readonly class WorkloadRenderer
         return self::known([
             'automountServiceAccountToken' => false,
             'enableServiceLinks' => false,
+            'runtimeClassName' => $spec->runtimeClassName,
             'terminationGracePeriodSeconds' => $spec->drainSeconds + $spec->stopSeconds,
             'imagePullSecrets' => $spec->pullConfig === null ? null : [['name' => $this->secretName('pull', ['.dockerconfigjson' => $spec->pullConfig])]],
             'securityContext' => self::known([
@@ -225,7 +226,7 @@ final readonly class WorkloadRenderer
                 'seccompProfile' => ['type' => 'RuntimeDefault'],
             ]),
             'topologySpreadConstraints' => $spec->canOverlap() ? [[
-                'maxSkew' => 1, 'topologyKey' => 'kubernetes.io/hostname', 'whenUnsatisfiable' => 'ScheduleAnyway',
+                'maxSkew' => 1, 'topologyKey' => $spec->topologySpreadKey ?: 'kubernetes.io/hostname', 'whenUnsatisfiable' => 'ScheduleAnyway',
                 'labelSelector' => ['matchLabels' => $this->selector()],
             ]] : null,
             'nodeSelector' => $spec->nodeSelector ?: null,
@@ -243,6 +244,14 @@ final readonly class WorkloadRenderer
         $check = $spec->healthCheck;
         $isRestricted = $spec->profile === PodProfile::Restricted;
 
+        $envFrom = [];
+        if ($spec->environment !== []) {
+            $envFrom[] = ['secretRef' => ['name' => $this->secretName('env', $spec->environment)]];
+        }
+        if ($spec->externalSecretName !== null) {
+            $envFrom[] = ['secretRef' => ['name' => $spec->externalSecretName, 'optional' => true]];
+        }
+
         return self::known([
             'name' => 'app',
             'image' => $spec->image,
@@ -250,7 +259,7 @@ final readonly class WorkloadRenderer
             'command' => $spec->command ?: null,
             'args' => $spec->arguments ?: null,
             'ports' => array_map(fn (int $port): array => ['name' => "p$port", 'containerPort' => $port, 'protocol' => 'TCP'], $ports) ?: null,
-            'envFrom' => $spec->environment === [] ? null : [['secretRef' => ['name' => $this->secretName('env', $spec->environment)]]],
+            'envFrom' => $envFrom ?: null,
             'resources' => $this->resources(),
             'startupProbe' => $check === null ? null : [...$check->probe(), 'periodSeconds' => 2, 'timeoutSeconds' => $check->timeout,
                 'failureThreshold' => max(1, (int) ceil(($check->startPeriod + $check->interval * $check->retries) / 2))],
