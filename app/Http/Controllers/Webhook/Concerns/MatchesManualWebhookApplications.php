@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Webhook\Concerns;
 
 use App\Models\Application;
+use App\Models\KubernetesWorkload;
 use App\Models\NodeWorkload;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
@@ -43,7 +44,7 @@ trait MatchesManualWebhookApplications
 
         return $query->whereRaw("LOWER(git_repository) LIKE ? ESCAPE '\\'", [$pattern])
             ->get()
-            ->filter(fn (Application|NodeWorkload $application): bool => $this->manualWebhookRepositoryMatches($application->git_repository, $fullName))
+            ->filter(fn (Application|NodeWorkload|KubernetesWorkload $application): bool => $this->manualWebhookRepositoryMatches($application->git_repository, $fullName))
             ->values();
     }
 

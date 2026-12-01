@@ -39,7 +39,7 @@ final class KubernetesSearchItems
     /** @return list<array<string, mixed>> The applications of the team that the access grants of the user show, and the address of each. */
     public static function applications(int $teamId): array
     {
-        return ! kubernetesEnabled() ? [] : KubernetesWorkload::query()->where('team_id', $teamId)->with(['cluster', 'environment.project'])
+        return ! kubernetesEnabled() ? [] : KubernetesWorkload::query()->where('team_id', $teamId)->whereNull('preview_of_id')->with(['cluster', 'environment.project'])
             ->orderBy('name')->limit(self::LIMIT)->get()
             ->filter(fn (KubernetesWorkload $workload): bool => $workload->link() !== null)
             ->map(fn (KubernetesWorkload $workload): array => self::item(

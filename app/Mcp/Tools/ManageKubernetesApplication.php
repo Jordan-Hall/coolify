@@ -63,6 +63,12 @@ class ManageKubernetesApplication extends RestActionTool
             'delete_task' => ['method' => 'DELETE', 'path' => 'kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}', 'ability' => 'delete', 'confirm' => true, 'description' => 'delete a task and its runs'],
             'task_runs' => ['method' => 'GET', 'path' => 'kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}/executions', 'ability' => 'read', 'description' => 'the runs of a task'],
             'run_task' => ['method' => 'POST', 'path' => 'kubernetes/applications/{uuid}/scheduled-tasks/{task_uuid}/execute', 'ability' => 'deploy', 'description' => 'run a task now'],
+            'previews' => ['method' => 'GET', 'path' => 'kubernetes/applications/{uuid}/previews', 'ability' => 'read', 'description' => 'the pull request previews of the application'],
+            'preview' => ['method' => 'GET', 'path' => 'kubernetes/applications/{uuid}/previews/{pull_request_id}', 'ability' => 'read', 'description' => 'one pull request preview'],
+            'deploy_preview' => ['method' => 'POST', 'path' => 'kubernetes/applications/{uuid}/previews', 'ability' => 'deploy', 'description' => 'deploy a pull request preview. data: pull_request_id, and optionally commit, ref, pull_request_html_url'],
+            'update_preview' => ['method' => 'PATCH', 'path' => 'kubernetes/applications/{uuid}/previews/{pull_request_id}', 'ability' => 'write', 'description' => 'change domains of a preview. data: domains'],
+            'delete_preview' => ['method' => 'DELETE', 'path' => 'kubernetes/applications/{uuid}/previews/{pull_request_id}', 'ability' => 'delete', 'confirm' => true, 'description' => 'delete a pull request preview and its namespace'],
+            'preview_logs' => ['method' => 'GET', 'path' => 'kubernetes/applications/{uuid}/previews/{pull_request_id}/logs', 'ability' => 'read:sensitive', 'description' => 'read logs of a pull request preview'],
         ];
     }
 
@@ -76,6 +82,7 @@ class ManageKubernetesApplication extends RestActionTool
             'env_uuid' => 'The uuid of a variable (delete_env).',
             'tag_uuid' => 'The uuid of a tag (remove_tag).',
             'task_uuid' => 'The uuid of a scheduled task.',
+            'pull_request_id' => 'The pull request number of a preview.',
         ];
     }
 

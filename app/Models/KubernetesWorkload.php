@@ -31,6 +31,8 @@ class KubernetesWorkload extends BaseModel
 {
     use ClearsGlobalSearchCache, HasFactory, HasStars, ScopedByAccessGrants;
 
+    public const string DEFAULT_PREVIEW_URL_TEMPLATE = '{{pr_id}}.{{domain}}';
+
     protected $guarded = [];
 
     protected $hidden = ['manual_webhook_secret_github', 'manual_webhook_secret_gitlab', 'manual_webhook_secret_bitbucket', 'manual_webhook_secret_gitea', 'secret_key', 'http_basic_auth_password', 'http_basic_auth_password_hash'];
@@ -47,6 +49,7 @@ class KubernetesWorkload extends BaseModel
         'is_gzip_enabled' => true, 'is_stripprefix_enabled' => true,
         'is_spa' => false, 'is_git_submodules_enabled' => true, 'is_git_lfs_enabled' => true, 'is_git_shallow_clone_enabled' => true,
         'use_build_secrets' => false, 'inject_build_args_to_dockerfile' => true, 'include_source_commit_in_build' => false, 'disable_build_cache' => false, 'is_pull_request_from_fork' => false,
+        'is_preview_deployments_enabled' => false, 'is_pr_deployments_public_enabled' => false, 'use_production_values_in_previews' => true, 'preview_url_template' => self::DEFAULT_PREVIEW_URL_TEMPLATE, 'preview_ttl_hours' => 168,
         'is_env_sorting_enabled' => false, 'include_coolify_default_variables' => true, 'redact_all_env_values_in_logs' => false,
     ];
 
@@ -55,11 +58,12 @@ class KubernetesWorkload extends BaseModel
         return [
             ...array_fill_keys(['adopted', 'ports', 'published_ports', 'domain_routes', 'capabilities', 'command', 'arguments', 'custom_labels', 'node_selector', 'ingress_allowed_ips', 'ingress_request_headers', 'ingress_response_headers'], 'array'),
             ...array_fill_keys(['manual_webhook_secret_github', 'manual_webhook_secret_gitlab', 'manual_webhook_secret_bitbucket', 'manual_webhook_secret_gitea', 'secret_key', 'http_basic_auth_password', 'http_basic_auth_password_hash'], 'encrypted'),
-            ...array_fill_keys(['is_spa', 'is_git_submodules_enabled', 'is_git_lfs_enabled', 'is_git_shallow_clone_enabled', 'use_build_secrets', 'inject_build_args_to_dockerfile', 'include_source_commit_in_build', 'disable_build_cache', 'is_pull_request_from_fork', 'is_deleting_volumes', 'is_maintenance_enabled', 'is_auto_cancel_enabled', 'is_auto_deploy_enabled', 'read_only_root', 'health_check_enabled', 'force_https', 'permanent_redirect', 'is_http_basic_auth_enabled', 'is_gzip_enabled', 'is_stripprefix_enabled', 'is_env_sorting_enabled', 'include_coolify_default_variables', 'redact_all_env_values_in_logs'], 'boolean'),
-            ...array_fill_keys(['replicas', 'max_replicas', 'cpu_target', 'gpus', 'run_as_user', 'fs_group', 'drain_seconds', 'stop_seconds', 'restarts', 'health_check_port', 'health_check_interval', 'health_check_timeout', 'health_check_retries', 'health_check_start_period', 'deployment_command_timeout'], 'integer'),
+            ...array_fill_keys(['is_spa', 'is_git_submodules_enabled', 'is_git_lfs_enabled', 'is_git_shallow_clone_enabled', 'use_build_secrets', 'inject_build_args_to_dockerfile', 'include_source_commit_in_build', 'disable_build_cache', 'is_pull_request_from_fork', 'is_preview_deployments_enabled', 'is_pr_deployments_public_enabled', 'use_production_values_in_previews', 'is_deleting_volumes', 'is_maintenance_enabled', 'is_auto_cancel_enabled', 'is_auto_deploy_enabled', 'read_only_root', 'health_check_enabled', 'force_https', 'permanent_redirect', 'is_http_basic_auth_enabled', 'is_gzip_enabled', 'is_stripprefix_enabled', 'is_env_sorting_enabled', 'include_coolify_default_variables', 'redact_all_env_values_in_logs'], 'boolean'),
+            ...array_fill_keys(['replicas', 'max_replicas', 'cpu_target', 'gpus', 'run_as_user', 'fs_group', 'drain_seconds', 'stop_seconds', 'restarts', 'health_check_port', 'health_check_interval', 'health_check_timeout', 'health_check_retries', 'health_check_start_period', 'deployment_command_timeout', 'pull_request_id', 'preview_ttl_hours'], 'integer'),
             'build_pack' => BuildPack::class,
             'pod_profile' => PodProfile::class,
             'deleting_at' => 'datetime',
+            'preview_expires_at' => 'immutable_datetime',
         ];
     }
 
@@ -152,6 +156,22 @@ class KubernetesWorkload extends BaseModel
     public function canHavePreviews(): bool
     {
         return ! $this->isPreview() && ! $this->isAdopted() && $this->buildsFromGit();
+    }
+
+    /**
+     * Variables a preview gets when deployed. Pull requests from forks never receive production
+     * values, only variables explicitly scoped to previews.
+     *
+     * @return Collection<string, EnvironmentVariable>
+     */
+    public function resolvedPreviewVariables(bool $fromFork): Collection
+    {
+        $preview = $this->preview_environment_variables()->get()->toBase()->keyBy('key');
+        if ($fromFork || ! $this->use_production_values_in_previews) {
+            return $preview;
+        }
+
+        return $this->environment_variables()->get()->toBase()->keyBy('key')->merge($preview);
     }
 
     public function volumes(): HasMany
@@ -401,7 +421,7 @@ class KubernetesWorkload extends BaseModel
 
         return new BuildSpec(
             pack: $pack, image: $image,
-            repository: $pack->hasRepository() ? $this->git_repository : null, ref: $pack->hasRepository() ? $this->git_branch : null,
+            repository: $pack->hasRepository() ? $this->git_repository : null, ref: $pack->hasRepository() ? ($this->isPreview() && filled($this->pull_request_ref) ? $this->pull_request_ref : $this->git_branch) : null,
             commit: $pack->hasRepository() && $this->git_commit_sha !== 'HEAD' ? $this->git_commit_sha : null,
             baseDirectory: (string) $this->base_directory, dockerfileLocation: $this->dockerfile_location,
             dockerfile: $pack === BuildPack::Inline ? $this->dockerfile : null,

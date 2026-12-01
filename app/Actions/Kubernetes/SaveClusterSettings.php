@@ -22,6 +22,7 @@ final class SaveClusterSettings
         'build_cluster_uuid', 'build_node_selector', 'build_tolerations',
         'build_cpu_limit', 'build_memory_limit', 'build_disk_limit',
         'build_timeout', 'concurrent_builds', 'is_build_network_private', 'build_networks',
+        'preview_cpu_quota', 'preview_memory_quota', 'preview_pod_quota',
     ];
 
     public const array ALL_FIELDS = [...self::FIELDS, ...self::BUILD_FIELDS];
@@ -59,6 +60,9 @@ final class SaveClusterSettings
             'is_build_network_private' => ['sometimes', 'boolean'],
             'build_networks' => ['sometimes', 'nullable', 'array', 'max:50'],
             'build_networks.*' => ['string', 'max:43', self::cidrRule()],
+            'preview_cpu_quota' => ['sometimes', 'nullable', 'string', 'regex:'.self::CPU],
+            'preview_memory_quota' => ['sometimes', 'nullable', 'string', 'regex:'.self::MEMORY],
+            'preview_pod_quota' => ['sometimes', 'integer', 'between:1,100'],
         ];
         $values = Validator::make($data, $rules, [
             'regex' => 'This is not a name that Kubernetes takes.',
@@ -147,6 +151,9 @@ final class SaveClusterSettings
             'concurrent_builds' => (int) ($cluster->concurrent_builds ?? 2),
             'is_build_network_private' => (bool) ($cluster->is_build_network_private ?? true),
             'build_networks' => $cluster->build_networks ?? [],
+            'preview_cpu_quota' => $cluster->preview_cpu_quota,
+            'preview_memory_quota' => $cluster->preview_memory_quota,
+            'preview_pod_quota' => (int) ($cluster->preview_pod_quota ?? 10),
         ];
     }
 

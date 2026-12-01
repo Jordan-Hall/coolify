@@ -27,7 +27,7 @@ class Show extends Component
     public const array SECTIONS = [
         'general' => 'General', 'domains' => 'Domains', 'ports' => 'Published Ports', 'environment-variables' => 'Environment Variables',
         'storage' => 'Persistent Storage', 'advanced' => 'Advanced', 'healthcheck' => 'Healthcheck', 'expert' => 'Expert',
-        'logs' => 'Runtime Logs', 'deployments' => 'Deployment Logs', 'terminal' => 'Terminal', 'files' => 'Files',
+        'logs' => 'Runtime Logs', 'deployments' => 'Deployment Logs', 'previews' => 'Previews', 'terminal' => 'Terminal', 'files' => 'Files',
         'scaling' => 'Scaling', 'servers' => 'Servers', 'scheduled-tasks' => 'Scheduled Tasks', 'webhooks' => 'Webhooks',
         'maintenance' => 'Maintenance Mode', 'resource-limits' => 'Resource Limits', 'resource-operations' => 'Resource Operations', 'tags' => 'Tags', 'danger' => 'Danger Zone',
     ];
@@ -86,6 +86,10 @@ class Show extends Component
 
     public static function sectionOf(KubernetesWorkload $workload, string $section): bool
     {
+        if ($section === 'previews') {
+            return $workload->canHavePreviews();
+        }
+
         return ! ($workload->isAdopted() && in_array($section, self::NOT_ADOPTED, true));
     }
 

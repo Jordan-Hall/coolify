@@ -483,6 +483,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/expert', KubernetesApplicationShow::class)->name('expert');
             Route::get('/logs', KubernetesApplicationShow::class)->name('logs');
             Route::get('/deployments', KubernetesApplicationShow::class)->name('deployments');
+            Route::get('/previews', KubernetesApplicationShow::class)->name('previews');
             Route::get('/scaling', KubernetesApplicationShow::class)->name('scaling');
             Route::get('/servers', KubernetesApplicationShow::class)->name('servers');
             Route::get('/scheduled-tasks', KubernetesApplicationShow::class)->name('scheduled-tasks');

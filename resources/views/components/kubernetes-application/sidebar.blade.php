@@ -23,6 +23,7 @@
         'Deploy' => [
             ['key' => 'scaling', 'label' => 'Scaling', 'icon' => 'graph'],
             ['key' => 'servers', 'label' => 'Servers', 'icon' => 'servers'],
+            ['key' => 'previews', 'label' => 'Previews', 'icon' => 'git-pull-request', 'visible' => $workload->canHavePreviews()],
         ],
         'Automation' => [
             ['key' => 'scheduled-tasks', 'label' => 'Scheduled Tasks', 'icon' => 'calendar'],

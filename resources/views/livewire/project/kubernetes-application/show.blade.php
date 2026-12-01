@@ -119,6 +119,9 @@
                     @case('deployments')
                         @include($deployment === null ? 'livewire.project.kubernetes-application.partials.deployments' : 'livewire.project.kubernetes-application.partials.deployment')
                         @break
+                    @case('previews')
+                        <livewire:project.kubernetes-application.previews :workload="$workload" wire:key="kubernetes-application-previews-{{ $workload->uuid }}" />
+                        @break
                     @case('servers')
                     @case('scaling')
                         @include('livewire.project.kubernetes-application.partials.pods')

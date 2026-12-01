@@ -2,6 +2,7 @@
 
 namespace App\Services\Kubernetes\Deploy;
 
+use App\Models\KubernetesNamespace;
 use App\Models\KubernetesObject;
 use App\Models\KubernetesWorkload;
 use App\Services\Kubernetes\Access\KubernetesAccess;
@@ -37,6 +38,29 @@ final readonly class Removal
                 $ref->kind === $kind && $this->remove($ref);
             }
         }
+        $this->removePreviewNamespace();
+    }
+
+    /** Removes the dedicated preview namespace when it carries this preview's label. */
+    private function removePreviewNamespace(): void
+    {
+        if (! $this->workload->isPreview() || blank($this->workload->preview_namespace)) {
+            return;
+        }
+        $ref = new ObjectRef('v1', 'Namespace', $this->workload->preview_namespace);
+        try {
+            $live = $this->gateway->read($this->workload->cluster, $ref);
+            if (($live['metadata']['labels']['coolify.io/preview'] ?? null) === $this->workload->uuid) {
+                $this->gateway->act($this->workload->cluster, $ref, $live['metadata']['uid'], Action::delete());
+            }
+        } catch (KubernetesException $exception) {
+            if ($exception->reason !== ErrorCode::NotFound) {
+                throw $exception;
+            }
+        }
+        KubernetesNamespace::query()
+            ->where(['kubernetes_cluster_id' => $this->workload->kubernetes_cluster_id, 'name' => $this->workload->preview_namespace])
+            ->delete();
     }
 
     /** A namespace that is gone took everything with it. Another one of the same name has nothing of this. */

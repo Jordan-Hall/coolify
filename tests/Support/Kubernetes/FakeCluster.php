@@ -63,6 +63,8 @@ class FakeCluster
             $resource('', 'v1', 'services', 'Service', ['status']),
             $resource('', 'v1', 'events', 'Event'),
             $resource('', 'v1', 'persistentvolumeclaims', 'PersistentVolumeClaim', ['status']),
+            $resource('', 'v1', 'resourcequotas', 'ResourceQuota', ['status']),
+            $resource('', 'v1', 'limitranges', 'LimitRange'),
             $resource('apps', 'v1', 'deployments', 'Deployment', ['status', 'scale']),
             $resource('apps', 'v1', 'statefulsets', 'StatefulSet', ['status', 'scale']),
             $resource('apps', 'v1', 'daemonsets', 'DaemonSet', ['status']),

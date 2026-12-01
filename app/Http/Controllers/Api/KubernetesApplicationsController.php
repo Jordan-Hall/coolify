@@ -59,7 +59,7 @@ class KubernetesApplicationsController extends Controller
     )]
     public function index(): JsonResponse
     {
-        $workloads = KubernetesWorkload::query()->where('team_id', (int) getTeamIdFromToken())->with(['cluster', 'project', 'environment', 'registryCredential'])->orderBy('id')->get();
+        $workloads = KubernetesWorkload::query()->where('team_id', (int) getTeamIdFromToken())->whereNull('preview_of_id')->with(['cluster', 'project', 'environment', 'registryCredential', 'githubApp', 'privateKey'])->orderBy('id')->get();
 
         return response()->json($workloads->filter(fn (KubernetesWorkload $workload): bool => Gate::allows('view', $workload))->map(fn (KubernetesWorkload $workload): array => $this->report($workload))->values());
     }

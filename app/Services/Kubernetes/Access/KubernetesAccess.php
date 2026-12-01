@@ -140,8 +140,19 @@ final class KubernetesAccess
     /** @return Collection<int, KubernetesNamespace> */
     private function everyDestination(int $teamId): Collection
     {
-        return ! kubernetesEnabled() ? collect() : $this->clusters($teamId)->orderBy('name')->get()->flatMap(
+        if (! kubernetesEnabled()) {
+            return collect();
+        }
+        $previewNamespaces = KubernetesWorkload::withoutGlobalScopes()
+            ->whereNotNull('preview_of_id')
+            ->whereNotNull('preview_namespace')
+            ->get(['kubernetes_cluster_id', 'preview_namespace'])
+            ->map(fn (KubernetesWorkload $w): string => "{$w->kubernetes_cluster_id}/{$w->preview_namespace}")
+            ->flip();
+
+        return $this->clusters($teamId)->orderBy('name')->get()->flatMap(
             fn (KubernetesCluster $cluster): Collection => $cluster->namespaces()->current()->orderBy('name')->pluck('name')
+                ->reject(fn (string $name): bool => $previewNamespaces->has("{$cluster->id}/{$name}"))
                 ->map(fn (string $name): ?KubernetesNamespace => $this->deployable($teamId, $cluster, $name)?->setRelation('cluster', $cluster))->filter()->values()
         )->values();
     }

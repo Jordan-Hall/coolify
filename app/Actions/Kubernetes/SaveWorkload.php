@@ -181,8 +181,11 @@ final class SaveWorkload
             'custom_nginx_configuration' => ['nullable', 'string', 'max:100000', $name],
             'watch_paths' => ['nullable', 'string', 'max:10000', $name],
             'build_repository' => ['nullable', 'string', 'max:255', 'regex:'.ValidationPatterns::DOCKER_IMAGE_NAME_PATTERN, 'not_regex:/@/', 'not_regex:/^localhost\//'],
+            'preview_url_template' => ['string', 'max:255', 'regex:/\A[a-z0-9.{}_-]+\z/i', 'regex:/\{\{domain\}\}/', 'regex:/\{\{(pr_id|random)\}\}/'],
+            'preview_ttl_hours' => ['nullable', 'integer', 'between:1,8760'],
             ...array_fill_keys(['is_auto_cancel_enabled', 'is_auto_deploy_enabled', 'is_env_sorting_enabled', 'include_coolify_default_variables', 'redact_all_env_values_in_logs',
-                'is_spa', 'is_git_submodules_enabled', 'is_git_lfs_enabled', 'is_git_shallow_clone_enabled', 'use_build_secrets', 'inject_build_args_to_dockerfile', 'include_source_commit_in_build', 'disable_build_cache'], ['boolean']),
+                'is_spa', 'is_git_submodules_enabled', 'is_git_lfs_enabled', 'is_git_shallow_clone_enabled', 'use_build_secrets', 'inject_build_args_to_dockerfile', 'include_source_commit_in_build', 'disable_build_cache',
+                'is_preview_deployments_enabled', 'is_pr_deployments_public_enabled', 'use_production_values_in_previews'], ['boolean']),
         ];
     }
 
