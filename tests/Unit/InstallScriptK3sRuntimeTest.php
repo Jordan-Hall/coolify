@@ -7,7 +7,7 @@
  * @param  array<string, string>  $env
  * @return array{exit: int, output: string, requests: string, called: string}
  */
-function runInstallRuntime(array $args, array $env = [], ?string $state = null, bool $damaged = false, string $machine = 'x86_64', string $arch = 'amd64'): array
+function runInstallRuntime(array $args, array $env = [], ?string $state = null, bool $damaged = false, string $machine = 'x86_64', string $arch = 'amd64', int $owner = 0): array
 {
     $script = file_get_contents(dirname(__DIR__, 2).'/scripts/install.sh');
     preg_match('/^RUNTIME=.*?^set -- [^\n]+$/ms', $script, $select);
@@ -25,6 +25,12 @@ function runInstallRuntime(array $args, array $env = [], ?string $state = null, 
     file_put_contents("$dir/sums", "$sum  coolifyctl-linux-$arch\n");
     file_put_contents("$dir/bin/uname", "#!/bin/bash\necho $machine\n");
     file_put_contents("$dir/bin/curl", "#!/bin/bash\necho \"\${@: -1}\" >> $dir/requests\n[ -n \"\${CURL_FAILS:-}\" ] && exit 22\ncase \"\$*\" in *SHA256SUMS) f=sums ;; *) f=program ;; esac\nwhile [ \"\$1\" != -o ]; do shift; done\ncp $dir/\$f \"\$2\"\n");
+    file_put_contents("$dir/.env", 'COOLIFY_CDN=https://env.test/rel
+');
+    file_put_contents("$dir/bin/stat", "#!/bin/bash
+echo $owner
+");
+    chmod("$dir/bin/stat", 0755);
     chmod("$dir/bin/uname", 0755);
     chmod("$dir/bin/curl", 0755);
     if ($state !== null) {
@@ -101,6 +107,15 @@ it('uses the saved CDN of an installation on K3s', function () {
     $result = runInstallRuntime(['--runtime', 'k3s'], state: "{\n  \"cdn\": \"https://mirror.test/coolify\",\n  \"complete\": true\n}\n");
 
     expect($result['requests'])->toStartWith('https://mirror.test/coolify/coolifyctl-linux-amd64');
+});
+
+it('takes the saved CDN only from a file of root', function () {
+    $result = runInstallRuntime(['--runtime', 'k3s'], state: '{
+  "cdn": "https://mirror.test/coolify"
+}
+', owner: 9999);
+
+    expect($result['requests'])->not->toContain('mirror.test')->not->toContain('env.test')->not->toBeEmpty();
 });
 
 it('never runs an installer that it cannot verify', function (array $options, array $env, string $message) {

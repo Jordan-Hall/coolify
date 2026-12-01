@@ -75,8 +75,9 @@ pub fn run(system: &dyn System, args: &InstallArgs, downloads: Option<Downloads>
     let ca = read_ca(system, &options)?;
     let kit = options.recovery_kit.as_deref().map(|path| read_kit(system, path)).transpose()?;
     if system.exists(KUBECONFIG) && system.exists(crate::cluster::HELM) {
-        cluster.prepare_release().context("Nothing was changed")?;
+        // First, because preparing removes the record of a stopped upgrade.
         cluster.refuse_downgrade()?;
+        cluster.prepare_release().context("Nothing was changed")?;
         if kit.is_some() {
             ensure!(
                 cluster.history()?.is_empty(),
@@ -140,8 +141,8 @@ pub fn run(system: &dyn System, args: &InstallArgs, downloads: Option<Downloads>
         values["existingSecret"] = RECOVERED_SECRET.into();
     }
     // Again, because K3s may have been stopped at the first check.
-    cluster.prepare_release()?;
     cluster.refuse_downgrade()?;
+    cluster.prepare_release()?;
     let first = cluster.history()?.is_empty();
     helm_upgrade(&cluster, &values)?;
     redirect(&cluster, &options)?;
@@ -714,6 +715,14 @@ pub mod tests {
         for (history, values) in [
             (r#"[{"revision":1,"status":"deployed","app_version":"9.0.0"}]"#, r#"{"owner":"coolifyctl"}"#),
             (
+                r#"[{"revision":1,"status":"deployed","app_version":"0.0.0"},{"revision":2,"status":"failed","app_version":"9.0.0"}]"#,
+                r#"{"owner":"coolifyctl"}"#,
+            ),
+            (
+                r#"[{"revision":1,"status":"deployed","app_version":"0.0.0"},{"revision":2,"status":"pending-upgrade","app_version":"9.0.0"}]"#,
+                r#"{"owner":"coolifyctl"}"#,
+            ),
+            (
                 r#"[{"revision":1,"status":"deployed","app_version":"0.0.0"}]"#,
                 r#"{"owner":"coolifyctl","image":{"tag":"9.0.0"}}"#,
             ),
@@ -728,8 +737,10 @@ pub mod tests {
                 server.prints("helm history", history);
                 server.prints("get values", values);
                 server.prints("get jobs", r#"{"items":[]}"#);
+                server.prints("get secret sh.helm", r#"{"metadata":{"creationTimestamp":"2020-01-01T00:00:00Z"}}"#);
                 assert!(install(&server, &InstallArgs::default()).unwrap_err().to_string().contains("9.0.0 is installed"));
                 assert!(!server.ran("helm upgrade"));
+                assert!(!server.ran("delete secret"));
                 assert_eq!(server.ran("curl"), !running);
             }
         }

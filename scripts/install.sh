@@ -67,14 +67,19 @@ K3S_STATE="/etc/coolify/install.json"
 
 # Use COOLIFY_CDN and COOLIFY_IMAGE from the environment, else from the saved $ENV_FILE
 resolve_install_source() {
+    local saved="$ENV_FILE"
+    if [ "${RUNTIME:-docker}" = k3s ]; then
+        # The .env file belongs to the container user. Only a file of root may say where a program of root comes from.
+        saved=/dev/null
+        if [ -z "${COOLIFY_CDN:-}" ] && [ "$(stat -c %u "${K3S_STATE:-}" 2>/dev/null)" = 0 ]; then
+            COOLIFY_CDN=$(sed -n 's/^ *"cdn": *"\([^"]*\)".*/\1/p' "$K3S_STATE" 2>/dev/null | head -n 1 || true)
+        fi
+    fi
     if [ -z "${COOLIFY_CDN:-}" ]; then
-        COOLIFY_CDN=$(grep -m1 '^COOLIFY_CDN=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" || true)
+        COOLIFY_CDN=$(grep -m1 '^COOLIFY_CDN=' "$saved" 2>/dev/null | cut -d= -f2- | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" || true)
     fi
     if [ -z "${COOLIFY_IMAGE:-}" ]; then
-        COOLIFY_IMAGE=$(grep -m1 '^COOLIFY_IMAGE=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" || true)
-    fi
-    if [ -z "$COOLIFY_CDN" ] && [ "${RUNTIME:-docker}" = k3s ]; then
-        COOLIFY_CDN=$(sed -n 's/^ *"cdn": *"\([^"]*\)".*/\1/p' "${K3S_STATE:-}" 2>/dev/null | head -n 1 || true)
+        COOLIFY_IMAGE=$(grep -m1 '^COOLIFY_IMAGE=' "$saved" 2>/dev/null | cut -d= -f2- | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" || true)
     fi
     if [ -n "$COOLIFY_CDN" ]; then
         if [[ ! "$COOLIFY_CDN" =~ ^https://[A-Za-z0-9._~:/-]+$ ]]; then

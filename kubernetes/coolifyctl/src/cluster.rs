@@ -128,12 +128,10 @@ impl Cluster<'_> {
             return Ok(());
         }
         let values: Value = serde_json::from_str(&self.helm(&["get", "values", RELEASE, "--output", "json"])?).context("The values of the release cannot be read")?;
-        let running = history
-            .iter()
-            .rev()
-            .find(|revision| revision["status"] == "deployed")
-            .map(|revision| &revision["app_version"]);
-        for version in running.into_iter().chain([&values["image"]["tag"]]).filter_map(Value::as_str) {
+        // A revision that failed or was stopped after the running one can have changed the database already.
+        let running = history.iter().rposition(|revision| revision["status"] == "deployed").unwrap_or(0);
+        let versions = history[running..].iter().map(|revision| &revision["app_version"]);
+        for version in versions.chain([&values["image"]["tag"]]).filter_map(Value::as_str) {
             ensure!(
                 release::compare(version, release::VERSION).is_le(),
                 "Coolify {version} is installed and cannot go back to {}. Restore a backup of that version instead",
