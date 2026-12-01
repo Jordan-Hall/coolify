@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the gateway contract suite with a real cluster: contract.sh KUBECONFIG [KUBELINK_BINARY]
-# The kubeconfig needs the rights of an administrator. Only namespaces named coolify-contract-* are written,
+# The kubeconfig needs the rights of an administrator. Only namespaces named coolify-contract-* are written;
+# the read-only login (coolify-access, coolify-observer) is applied and removed,
 # and one node is cordoned for a moment.
 set -euo pipefail
 cd "$(dirname "$0")/../.."

@@ -9,6 +9,8 @@ use App\Services\Kubernetes\Data\Outcome;
 use App\Services\Kubernetes\Data\SyncState;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
+use App\Services\Kubernetes\ObserverManifest;
+use Illuminate\Support\Facades\Process;
 use Tests\Support\Kubernetes\ContractWorld;
 
 /*
@@ -63,6 +65,33 @@ function outcomes(array $results): array
 }
 
 beforeEach(fn () => $this->target = $this);
+
+it('watches a cluster with the read-only login that people apply', function () {
+    $world = world('real');
+    $read = fn (string $command): string => Process::env(['KUBECONFIG' => getenv('KUBERNETES_CONTRACT_KUBECONFIG')])->run($command)->throw()->output();
+    $manifest = ObserverManifest::yaml();
+    $world->kubectl(['apply', '-f', '-'], $manifest);
+    try {
+        $token = $world->eventually(fn () => $read(ObserverManifest::READ_TOKEN));
+        $world->cluster->setCredential(new Credential($world->credential->server, $read(ObserverManifest::READ_CERTIFICATE), token: $token));
+        $world->gateway->connect($world->cluster);
+        $snapshot = $world->eventually(function () use ($world) {
+            $snapshot = $world->gateway->snapshot($world->cluster);
+
+            return $snapshot->resources === [] || collect($snapshot->resources)->contains(fn ($resource) => $resource->state === SyncState::Syncing) ? null : $snapshot;
+        });
+        $denied = collect($snapshot->resources)->where('state', SyncState::Denied)
+            // The kinds of Kubernetes itself. Those of extensions are for the cluster admin.
+            ->filter(fn ($resource) => preg_match('~^([a-z0-9]+|[a-z.]+\.k8s\.io/.+|[a-z]+/.+)$~', $resource->apiVersion))->map(fn ($resource) => $resource->kind)->values()->all();
+
+        expect($world->gateway->discover($world->cluster)->uid)->not->toBeNull()
+            ->and($denied)->toBe(['Secret'])
+            ->and(refusal(fn () => $world->gateway->read($world->cluster, new ObjectRef('v1', 'Secret', ObserverManifest::NAME, ObserverManifest::NAMESPACE)))?->reason)->toBe(ErrorCode::Forbidden)
+            ->and($world->gateway->apply($world->cluster, [configMap($world, ['key' => 'value'])])[0]->outcome)->toBe(Outcome::Failed);
+    } finally {
+        $world->kubectl(['delete', '--ignore-not-found', '--wait=false', '-f', '-'], $manifest);
+    }
+});
 
 afterEach(fn () => isset($this->world) && $this->world->close());
 

@@ -46,6 +46,8 @@ use App\Livewire\ImageScan\FleetVulnerabilities;
 use App\Livewire\ImageScan\InstanceImageScanning;
 use App\Livewire\ImageScan\ServerImageScanning;
 use App\Livewire\ImageScan\TeamImageScanning;
+use App\Livewire\KubernetesCluster\Attach as KubernetesClusterAttach;
+use App\Livewire\KubernetesCluster\Show as KubernetesClusterShow;
 use App\Livewire\Node\Activity as NodeActivity;
 use App\Livewire\Node\InternalDns as NodeInternalDns;
 use App\Livewire\Node\Logs as NodeLogs;
@@ -593,6 +595,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::middleware('access.team-wide')->group(function () {
+        Route::get('/servers/attach', KubernetesClusterAttach::class)->name('kubernetes-cluster.attach');
+        Route::get('/kubernetes/{cluster_uuid}', KubernetesClusterShow::class)->name('kubernetes-cluster.show');
         Route::get('/servers/new/cluster-server', NodeOnboarding::class)->name('node.onboarding');
         Route::prefix('cluster/{cluster_uuid}')->group(function () {
             Route::get('/', NodeClusterShow::class)->name('node-cluster.show');

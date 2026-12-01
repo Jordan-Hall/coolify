@@ -57,6 +57,16 @@ class KubernetesCluster extends BaseModel
         return $this->belongsTo(Team::class);
     }
 
+    /** @return array{0: string, 1: string} The label and the type of the status badge. */
+    public function statusBadge(): array
+    {
+        return match ($this->is_connected) {
+            true => ['Connected', 'success'],
+            false => ['Not reachable', 'error'],
+            null => ['Waiting', 'neutral'],
+        };
+    }
+
     public function credential(): Credential
     {
         return Credential::fromArray(['server' => $this->endpoint] + $this->credentials);

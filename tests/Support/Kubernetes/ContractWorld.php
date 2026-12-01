@@ -89,8 +89,8 @@ class ContractWorld
         return $result;
     }
 
-    private function kubectl(array $command, string $input = ''): void
+    public function kubectl(array $command, string $input = ''): string
     {
-        Process::timeout(240)->input($input)->env(['KUBECONFIG' => getenv('KUBERNETES_CONTRACT_KUBECONFIG')])->run(['kubectl', ...$command])->throw();
+        return Process::timeout(240)->input($input)->env(['KUBECONFIG' => getenv('KUBERNETES_CONTRACT_KUBECONFIG')])->run(['kubectl', ...$command])->throw()->output();
     }
 }

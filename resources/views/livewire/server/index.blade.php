@@ -1,13 +1,13 @@
 <div class="application-settings-form w-full">
     <x-slot:title>
-        {{ $clusterServersEnabled ? 'Servers & Clusters' : 'Servers' }} | Coolify
+        {{ $clusterServersEnabled || $kubernetesEnabled ? 'Servers & Clusters' : 'Servers' }} | Coolify
     </x-slot>
 
     <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="min-w-0">
             <h1 class="flex min-w-0 items-center gap-1.5 text-[24px]! leading-7! font-semibold! tracking-tight!">
-                {{ $clusterServersEnabled ? 'Servers & Clusters' : 'Servers' }}
-                @if ($clusterServersEnabled)
+                {{ $clusterServersEnabled || $kubernetesEnabled ? 'Servers & Clusters' : 'Servers' }}
+                @if ($clusterServersEnabled || $kubernetesEnabled)
                     <x-beta-badge />
                 @endif
             </h1>
@@ -19,8 +19,9 @@
             @php
                 $canAddDockerServer = auth()->user()->can('createAnyResource');
                 $canAddClusterServer = $clusterServersEnabled && auth()->user()->can('create', App\Models\Node::class);
+                $canAttachCluster = $kubernetesEnabled && auth()->user()->can('create', App\Models\KubernetesCluster::class);
             @endphp
-            @if ($canAddClusterServer)
+            @if ($canAddClusterServer || $canAttachCluster)
                 {{-- One dropdown button with the server kinds and New cluster.
                      The New cluster form lives in node-cluster.index. --}}
                 <x-table.dropdown panel-class="w-72!" role="menu">
@@ -32,6 +33,7 @@
                             <x-reicon name="chevron-down" class="size-3 transition-transform" ::class="open && 'rotate-180'" />
                         </button>
                     </x-slot:trigger>
+                    @if ($canAddClusterServer)
                     <a href="{{ route('node.onboarding') }}" {{ wireNavigate() }} class="listbox-option items-start! justify-start! gap-2.5! py-2!" role="menuitem">
                         <x-reicon name="cluster" class="mt-0.5 size-3.5 shrink-0 opacity-70" />
                         <span class="flex min-w-0 flex-col text-left">
@@ -39,6 +41,7 @@
                             <span class="whitespace-normal text-[11px] leading-4 text-neutral-500 dark:text-fg-faint">Podman host that joins a cluster and runs cluster applications.</span>
                         </span>
                     </a>
+                    @endif
                     @if ($canAddDockerServer)
                         <a href="{{ route('server.create') }}" {{ wireNavigate() }} class="listbox-option items-start! justify-start! gap-2.5! py-2!" role="menuitem">
                             <x-reicon name="servers" class="mt-0.5 size-3.5 shrink-0 opacity-70" />
@@ -48,7 +51,17 @@
                             </span>
                         </a>
                     @endif
+                    @if ($canAttachCluster)
+                        <a href="{{ route('kubernetes-cluster.attach') }}" {{ wireNavigate() }} class="listbox-option items-start! justify-start! gap-2.5! py-2!" role="menuitem">
+                            <x-reicon name="cluster" class="mt-0.5 size-3.5 shrink-0 opacity-70" />
+                            <span class="flex min-w-0 flex-col text-left">
+                                <span>Attach existing</span>
+                                <span class="whitespace-normal text-[11px] leading-4 text-neutral-500 dark:text-fg-faint">A K3s or Kubernetes cluster that already runs. Nothing in it changes.</span>
+                            </span>
+                        </a>
+                    @endif
                     @can('create', App\Models\NodeCluster::class)
+                        @if ($canAddClusterServer)
                         <div class="my-1 border-t border-neutral-200 dark:border-white/[0.08]" role="separator"></div>
                         <button type="button" class="listbox-option items-start! justify-start! gap-2.5! py-2!" role="menuitem"
                             x-on:click="close(); document.getElementById('new-cluster-trigger')?.click()">
@@ -58,6 +71,7 @@
                                 <span class="whitespace-normal text-[11px] leading-4 text-neutral-500 dark:text-fg-faint">A private network for cluster servers.</span>
                             </span>
                         </button>
+                        @endif
                     @endcan
                 </x-table.dropdown>
             @elseif ($canAddDockerServer)
@@ -70,9 +84,13 @@
         </div>
     </div>
 
+    @if ($kubernetesEnabled)
+        <livewire:kubernetes-cluster.index key="server-index-kubernetes-clusters" />
+    @endif
     @if ($clusterServersEnabled)
         <livewire:node-cluster.index key="server-index-cluster-groups" />
-
+    @endif
+    @if ($clusterServersEnabled || $kubernetesEnabled)
         <x-section-heading title="Docker servers" subtitle="Docker hosts managed over SSH." class="mt-8" />
     @endif
 
