@@ -36,7 +36,7 @@ test('every setting reaches the spec', function () {
         'gpus' => 1, 'pod_profile' => 'baseline', 'run_as_user' => 0, 'fs_group' => 7, 'capabilities' => ['CHOWN'], 'read_only_root' => true,
         'command' => ['run'], 'arguments' => ['-v'], 'custom_labels' => ['team' => 'a'], 'drain_seconds' => 1, 'stop_seconds' => 2, 'restarts' => 3,
         'health_check_enabled' => true, 'health_check_path' => '/up', 'www_redirect' => 'www', 'force_https' => false, 'permanent_redirect' => false,
-        'is_http_basic_auth_enabled' => true, 'http_basic_auth_username' => 'u', 'http_basic_auth_password_hash' => 'h', 'ingress_allowed_ips' => ['10.0.0.0/8'],
+        'is_http_basic_auth_enabled' => true, 'http_basic_auth_username' => 'u', 'http_basic_auth_password' => 'h', 'ingress_allowed_ips' => ['10.0.0.0/8'],
         'ingress_request_headers' => [['name' => 'X-A', 'value' => '1']], 'ingress_response_headers' => [['name' => 'X-B', 'value' => '2']], 'is_gzip_enabled' => false, 'is_stripprefix_enabled' => false,
     ]);
     $this->workload->volumes()->create(['name' => 'data', 'mount_path' => '/data', 'size' => '5Gi', 'storage_class' => 'fast', 'is_shared' => true]);
@@ -57,7 +57,7 @@ test('every setting reaches the spec', function () {
         ->and($spec->volumes)->toHaveCount(1)
         ->and([$spec->healthCheck->port, $spec->healthCheck->target])->toBe([3000, '/up'])
         ->and(get_object_vars($spec->ingress))->toBe([
-            'class' => 'traefik', 'controllerNamespace' => 'kube-system', 'clusterIssuer' => 'letsencrypt', 'forceHttps' => false, 'permanentRedirect' => false, 'www' => 'www', 'basicAuth' => 'u:h',
+            'class' => 'traefik', 'controllerNamespace' => 'kube-system', 'clusterIssuer' => 'letsencrypt', 'forceHttps' => false, 'permanentRedirect' => false, 'www' => 'www', 'basicAuth' => 'u:'.$this->workload->fresh()->http_basic_auth_password_hash,
             'allowedIps' => ['10.0.0.0/8'], 'requestHeaders' => ['X-A' => '1'], 'responseHeaders' => ['X-B' => '2'], 'gzip' => false, 'stripPrefix' => false,
         ]);
 });

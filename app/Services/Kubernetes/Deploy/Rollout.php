@@ -254,8 +254,7 @@ final class Rollout
         }
         $this->deployment->stage->isBefore($stage) && $this->next($stage);
         if ($updated >= $wanted && $all === $updated && $available >= $wanted) {
-            $this->apply($this->renderer->traffic());
-
+            // Known before the domains change, as a stop from then on keeps their guards.
             return $this->next(Stage::Done);
         }
         if ($live['spec']['paused'] ?? false) {
@@ -380,10 +379,10 @@ final class Rollout
         }
         // Nothing has changed before this.
         if ($before !== null && ! $this->deployment->stage->isBefore($this->workload->isAdopted() ? Stage::Start : Stage::Migrate)) {
-            // Its domains ask for what the later version asked for already.
-            $this->deployment->stage === Stage::Done && $this->keepGuards($before);
-            $renderer = new WorkloadRenderer($before->workloadSpec());
             try {
+                // Its domains ask for what the later version asked for already.
+                $this->deployment->stage === Stage::Done && $this->keepGuards($before);
+                $renderer = new WorkloadRenderer($before->workloadSpec());
                 $this->removeJob('pre');
                 $isMixed = ! $this->workload->isAdopted() && ! $this->deployment->stage->isBefore(Stage::Start);
                 $this->apply([...$isMixed ? self::overlap($renderer->surroundings(), $renderer, $this->renderer) : $renderer->surroundings(), $renderer->deployment(), ...$renderer->traffic()], $before->workloadSpec());
@@ -400,10 +399,10 @@ final class Rollout
                 }
                 $message .= ' The version before it could not be put back: '.$exception->getMessage();
                 $failed = $this->workload->isAdopted() ? [] : $this->closeDoors($before);
+                $failed = [...$failed, ...$this->attempt([fn () => $this->keepGuards($before)])];
                 if (array_any($failed, $this->isTemporary(...)) && ! $this->isLate()) {
                     return true;
                 }
-                $this->keepGuards($before);
                 $failed === [] || $message .= ' Who reaches its pods could not be put back: '.$failed[0]->getMessage();
             }
         }
@@ -458,8 +457,7 @@ final class Rollout
         $failed = [...$failed, ...$refused];
         if ($isOpen) {
             // Better no domain than one without its password.
-            $entries = array_filter([...$this->renderer->entry(), ...$old->entry()], fn (array $manifest): bool => in_array($manifest['kind'], self::ENTRIES, true));
-            $failed = [...$failed, ...$this->removeEach($entries)];
+            $failed = [...$failed, ...$this->removeEach([...self::entries($this->renderer), ...self::entries($old)])];
         }
 
         return [...$failed, ...$this->attempt([fn () => $this->prune($before, $guarded)])];
@@ -468,9 +466,14 @@ final class Rollout
     /** Whatever renders the version from now on has the guards of the later one, and no domain where they cannot be. */
     private function keepGuards(KubernetesDeployment $before): void
     {
-        if (! $this->workload->isAdopted() && ($before->spec['ingress'] ?? null) !== null) {
-            $before->update(['spec' => ['ingress' => $this->guarded($before->workloadSpec())?->toArray()['ingress']] + $before->spec]);
+        if ($this->workload->isAdopted() || ($before->spec['ingress'] ?? null) === null) {
+            return;
         }
+        $stricter = $this->guarded($before->workloadSpec());
+        // What the version says is how its objects are found, so they go first.
+        $failed = $stricter === null ? $this->removeEach(self::entries(new WorkloadRenderer($before->workloadSpec()))) : [];
+        $failed === [] || throw (array_find($failed, $this->isTemporary(...)) ?? $failed[0]);
+        $before->update(['spec' => ['ingress' => $stricter?->toArray()['ingress']] + $before->spec]);
     }
 
     /** The domains of one version with what the later one guards too, or null where the ingress cannot guard that. */
@@ -540,6 +543,12 @@ final class Rollout
     private function removeEach(array $manifests): array
     {
         return $this->attempt(array_map(fn (array $manifest): \Closure => fn () => $this->remove(ObjectRef::of($manifest)), array_values($manifests)));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function entries(WorkloadRenderer $renderer): array
+    {
+        return array_values(array_filter($renderer->entry(), fn (array $manifest): bool => in_array($manifest['kind'], self::ENTRIES, true)));
     }
 
     /** @param array<string, mixed> $manifest */

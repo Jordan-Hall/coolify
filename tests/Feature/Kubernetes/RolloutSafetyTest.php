@@ -312,6 +312,7 @@ it('keeps the guards that the domains had already, and the maintenance page does
         $world->pods();
         $world->step($deployment);
     }
+    $world->step($deployment);
     $new = $world->get('Secret', 'web-auth')['data']['users'];
     $isRefused && $world->fake->merge(['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'metadata' => ['name' => 'web', 'namespace' => 'shop'],
         'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
@@ -327,6 +328,28 @@ it('keeps the guards that the domains had already, and the maintenance page does
     SwitchMaintenance::run($world->workload->refresh(), false);
     expect($guards())->toBe([$new, ['10.1.0.0/16']]);
 })->with(['the version before is back' => false, 'it could not be put back' => true]);
+
+it('serves no domain when the two versions let in nobody in common, however often it must try to take it away', function () {
+    $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)], 'ingress_allowed_ips' => ['10.1.0.0/16']]);
+    $world->finish(($this->deploy)());
+    $before = $world->workload->deployed();
+    $world->workload->update(['ingress_allowed_ips' => ['192.168.0.0/16'], 'post_deployment_command' => 'true']);
+    $deployment = ($this->deploy)();
+    for ($i = 0; $i < 20 && $deployment->refresh()->stage->value !== 'done'; $i++) {
+        $world->pods();
+        $world->step($deployment);
+    }
+    DeployWorkload::cancel($deployment->refresh());
+    $world->gateway->refuseAct = fn (ObjectRef $ref): ?KubernetesException => $ref->kind === 'Ingress' ? new KubernetesException(ErrorCode::Unreachable, 'No answer.') : null;
+    $world->step($deployment);
+    expect($deployment->refresh()->status->isActive())->toBeTrue()->and($before->refresh()->workloadSpec()->ingress)->not->toBeNull();
+    $world->gateway->refuseAct = null;
+    for ($i = 0; $i < 5 && $deployment->refresh()->status->isActive(); $i++) {
+        $world->step($deployment);
+        $world->pods();
+    }
+    expect($deployment->status)->toBe(Status::Cancelled)->and($world->names('Ingress'))->toBe([]);
+});
 
 it('serves no domain when its ingress cannot ask for the password that the later version has', function () {
     $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)]]);
@@ -442,6 +465,7 @@ it('leaves no command at work and no domain when a first deployment is cancelled
         $world->endJobs();
         $world->step($deployment);
     }
+    $world->step($deployment);
     expect($world->names('Ingress'))->not->toBe([]);
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
