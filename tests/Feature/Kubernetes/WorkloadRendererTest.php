@@ -213,7 +213,7 @@ it('knows what cannot be deployed', function (array $more, string $problem) {
     [['environment' => ['A=B' => 'x']], 'The name of a variable or secret file has only letters, digits, dots, dashes and underscores.'],
     [['files' => ['..' => 'x']], 'The name of a variable or secret file has only letters, digits, dots, dashes and underscores.'],
     [['files' => ['a/b' => 'x']], 'The name of a variable or secret file has only letters, digits, dots, dashes and underscores.'],
-    [['environment' => ['A' => "\xff"]], 'A variable or secret file is not text.'],
+    'not UTF-8 1' => [['environment' => ['A' => "\xff"]], 'A variable or secret file is not text.'],
     [['files' => ['a' => str_repeat('a', 700_001)]], 'The variables, and the secret files, can each be 700 kB together.'],
     [['volumes' => [new Volume('a', '/')]], 'A volume needs an absolute path that is not the root.'],
     [['volumes' => [new Volume('a', '/a/../etc')]], 'A volume needs an absolute path that is not the root.'],
