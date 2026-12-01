@@ -16,21 +16,7 @@ spec:
       restartPolicy: OnFailure
       {{- include "coolify.podSettings" $arg | nindent 6 }}
       initContainers:
-        {{- include "coolify.prepareCa" . | nindent 8 }}
-        # The volume hides the directories of the image, so copy what is missing.
-        - name: prepare-storage
-          {{- include "coolify.container" (dict "root" . "role" "init") | nindent 10 }}
-            - {name: storage, mountPath: /volume}
-          command: [sh, -c]
-          args:
-            - |
-              set -e
-              for directory in ssh/keys ssh/mux applications databases services backups images deployments upload public; do
-                mkdir -p "/volume/app/$directory"
-              done
-              mkdir -p /volume/flux
-              chmod 700 /volume/app/ssh /volume/app/ssh/keys /volume/flux
-          resources: {{- toYaml .Values.migration.resources | nindent 12 }}
+        {{- include "coolify.prepare" . | nindent 8 }}
         - name: await-database
           {{- include "coolify.container" (dict "root" . "role" "init") | nindent 10 }}
           command: [sh, -c]

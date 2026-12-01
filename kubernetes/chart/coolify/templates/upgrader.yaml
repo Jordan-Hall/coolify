@@ -18,7 +18,7 @@ spec:
       restartPolicy: Never
       {{- include "coolify.podSettings" $arg | nindent 6 }}
       initContainers:
-        {{- include "coolify.prepareCa" . | nindent 8 }}
+        {{- include "coolify.prepare" . | nindent 8 }}
       containers:
         - name: upgrade
           {{- include "coolify.container" (dict "root" . "role" "upgrade") | nindent 10 }}

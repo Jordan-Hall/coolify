@@ -74,6 +74,25 @@ it('starts pods only on a database that their version can use', function () {
     }
 });
 
+it('creates the directories of the volume before anything is mounted inside them', function () {
+    $objects = renderChart(['owner' => 'coolifyctl']);
+    $pods = array_filter(chartPods($objects));
+    $pods['upgrade'] = json_decode($objects['ConfigMap/coolify-upgrade-job']['data']['job.json'], true)['spec']['template'];
+    $seen = 0;
+
+    foreach ($pods as $name => $pod) {
+        if (! in_array('storage', array_column($pod['spec']['volumes'] ?? [], 'name'))) {
+            continue;
+        }
+        $seen++;
+        $first = $pod['spec']['initContainers'][0];
+        expect($first['name'])->toBe('prepare-storage', $name)
+            ->and($first['volumeMounts'])->toEqual([['name' => 'storage', 'mountPath' => '/volume']])
+            ->and($first['args'][0])->toContain('ssh/mux');
+    }
+    expect($seen)->toBe(7);
+});
+
 it('migrates in a new Job for every release', function () {
     $first = migrationJob(renderChart());
 
@@ -206,8 +225,8 @@ it('trusts a company certificate in every Coolify container', function () {
         if (str_starts_with($name, 'StatefulSet/')) {
             continue;
         }
-        expect($pod['spec']['initContainers'][0]['name'])->toBe('prepare-ca');
-        foreach ([...array_slice($pod['spec']['initContainers'], 1), ...$pod['spec']['containers']] as $container) {
+        expect($pod['spec']['initContainers'][1]['name'])->toBe('prepare-ca');
+        foreach ([...array_slice($pod['spec']['initContainers'], 2), ...$pod['spec']['containers']] as $container) {
             expect(array_column($container['volumeMounts'], 'mountPath'))->toContain('/etc/ssl/certs/ca-certificates.crt');
         }
     }

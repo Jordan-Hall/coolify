@@ -107,6 +107,32 @@ volumeMounts:
 {{- end }}
 {{- end }}
 
+{{/*
+Every pod starts with this. The volume hides the directories of the image, so create what is missing. It must be
+before any mount inside a directory of the volume, because the kubelet creates a missing directory for root.
+*/}}
+{{- define "coolify.prepare" -}}
+- name: prepare-storage
+  image: {{ include "coolify.image" . | quote }}
+  imagePullPolicy: {{ .Values.image.pullPolicy }}
+  securityContext: {{- include "coolify.containerSecurity" . | nindent 4 }}
+  command: [sh, -c]
+  args:
+    - |
+      set -e
+      for directory in ssh/keys ssh/mux applications databases services backups images deployments upload public; do
+        mkdir -p "/volume/app/$directory"
+      done
+      mkdir -p /volume/flux
+      chmod 700 /volume/app/ssh /volume/app/ssh/keys /volume/flux
+  resources:
+    requests: {cpu: 10m, memory: 16Mi}
+    limits: {memory: 64Mi}
+  volumeMounts:
+    - {name: storage, mountPath: /volume}
+{{ include "coolify.prepareCa" . }}
+{{- end }}
+
 {{/* Adds the certificates of extraCa to the public ones, for every program in the image. */}}
 {{- define "coolify.prepareCa" -}}
 {{- if .Values.extraCa.configMap }}
@@ -127,7 +153,7 @@ volumeMounts:
 
 {{/* No pod starts on a database that its version cannot use. */}}
 {{- define "coolify.awaitSchema" -}}
-{{- include "coolify.prepareCa" .root }}
+{{- include "coolify.prepare" .root }}
 - name: await-schema
   {{- include "coolify.container" (dict "root" .root "role" "init") | nindent 2 }}
   command: [php, artisan, "kubernetes:await-schema"]
