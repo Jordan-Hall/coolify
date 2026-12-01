@@ -6,15 +6,17 @@ use std::time::Duration;
 
 use axum::body::Bytes;
 use axum::extract::ws::{CloseFrame, Message, WebSocket};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use futures::{SinkExt, Stream, StreamExt};
 use k8s_openapi::api::core::v1::Pod;
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::Status;
 use k8s_openapi::jiff::Timestamp;
 use kube::Api;
 use kube::api::{AttachParams, AttachedProcess, TerminalSize};
 use serde::{Deserialize, Serialize};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
-use tokio::time::{Instant, interval, timeout};
+use tokio::time::{Instant, interval, timeout, timeout_at};
 
 use crate::error::{Code, Error};
 use crate::object::Target;
@@ -28,6 +30,13 @@ const MAX_TAIL: u32 = 10_000;
 /// A container that writes more than this during one read does not keep kubelink busy.
 const MAX_READ: usize = 64 * 1024 * 1024;
 const BUFFER: usize = 64 * 1024;
+/// What a command that runs without a person may get as input and give back.
+const MAX_INPUT: usize = 1024 * 1024;
+const MAX_OUTPUT: usize = 4 * 1024 * 1024;
+const MAX_ERROR: usize = 64 * 1024;
+const RUN_TIME: Duration = Duration::from_secs(60);
+/// The time that the exit status may take after the output ended.
+const STATUS_TIME: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
@@ -295,6 +304,13 @@ pub struct Exec {
     pub command: Vec<String>,
 }
 
+fn check_command(command: &[String]) -> Result<(), Error> {
+    if command.is_empty() || command.iter().map(String::len).sum::<usize>() > BUFFER {
+        return Err(Error::invalid("The command is empty or too long."));
+    }
+    Ok(())
+}
+
 struct Ticket {
     cluster: String,
     exec: Exec,
@@ -321,9 +337,7 @@ impl Tickets {
         session: &Session,
         exec: Exec,
     ) -> Result<String, Error> {
-        if exec.command.is_empty() || exec.command.iter().map(String::len).sum::<usize>() > BUFFER {
-            return Err(Error::invalid("The command is empty or too long."));
-        }
+        check_command(&exec.command)?;
         exec.container.verify(session).await?;
         let name = random()?;
         let now = Instant::now();
@@ -351,28 +365,21 @@ impl Tickets {
     }
 }
 
-/// Starts the command of a ticket.
-pub async fn exec(session: &Session, exec: &Exec) -> Result<AttachedProcess, Error> {
-    exec.container.verify(session).await?;
-    let Container {
-        namespace,
-        pod,
-        container,
-        ..
-    } = &exec.container;
+/// Starts a command in a container of the pod that the person saw.
+async fn attach(
+    session: &Session,
+    container: &Container,
+    command: &[String],
+    how: AttachParams,
+) -> Result<AttachedProcess, Error> {
+    container.verify(session).await?;
     let client = session.cluster().client().clone();
-    let api: Api<Pod> = Api::namespaced(client, namespace);
+    let api: Api<Pod> = Api::namespaced(client, &container.namespace);
     let how = AttachParams {
-        container: Some(container.clone()),
-        stdin: true,
-        stdout: true,
-        stderr: false,
-        tty: true,
-        max_stdin_buf_size: Some(BUFFER),
-        max_stdout_buf_size: Some(BUFFER),
-        max_stderr_buf_size: None,
+        container: Some(container.container.clone()),
+        ..how
     };
-    let start = api.exec(pod, exec.command.clone(), &how);
+    let start = api.exec(&container.pod, command.to_vec(), &how);
     match timeout(Duration::from_secs(30), start).await {
         Err(_) => Err(Error::new(
             Code::Unreachable,
@@ -382,6 +389,173 @@ pub async fn exec(session: &Session, exec: &Exec) -> Result<AttachedProcess, Err
             kube::client::UpgradeConnectionError::ProtocolSwitch(status),
         ))) => Err(crate::cluster::failure(status.as_u16(), b"")),
         Ok(started) => Ok(started?),
+    }
+}
+
+/// Starts the command of a ticket.
+pub async fn exec(session: &Session, exec: &Exec) -> Result<AttachedProcess, Error> {
+    let how = AttachParams {
+        container: None,
+        stdin: true,
+        stdout: true,
+        stderr: false,
+        tty: true,
+        max_stdin_buf_size: Some(BUFFER),
+        max_stdout_buf_size: Some(BUFFER),
+        max_stderr_buf_size: None,
+    };
+    attach(session, &exec.container, &exec.command, how).await
+}
+
+/// A command without a terminal: its input in one piece, its output in one answer.
+#[derive(Debug, Deserialize)]
+pub struct Run {
+    #[serde(flatten)]
+    pub container: Container,
+    pub command: Vec<String>,
+    /// Standard base64.
+    #[serde(default)]
+    pub input: String,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Ran {
+    pub exit_code: i32,
+    /// Standard base64 of what the command wrote to its output.
+    pub output: String,
+    pub error: String,
+    /// True when the command wrote more than kubelink keeps. Then it was stopped.
+    pub truncated: bool,
+}
+
+impl Run {
+    /// The input as bytes. The text of a refusal never repeats the command or the input.
+    fn decoded(&self) -> Result<Vec<u8>, Error> {
+        check_command(&self.command)?;
+        let too_large = || Error::new(Code::TooLarge, "The input is too large.");
+        if self.input.len() > MAX_INPUT.div_ceil(3) * 4 {
+            return Err(too_large());
+        }
+        let bytes = STANDARD
+            .decode(&self.input)
+            .map_err(|_| Error::invalid("The input is not valid base64."))?;
+        if bytes.len() > MAX_INPUT {
+            return Err(too_large());
+        }
+        Ok(bytes)
+    }
+}
+
+pub async fn run(session: &Session, request: Run) -> Result<Ran, Error> {
+    let input = request.decoded()?;
+    let end = Instant::now() + RUN_TIME;
+    let how = AttachParams {
+        container: None,
+        stdin: !input.is_empty(),
+        stdout: true,
+        stderr: true,
+        tty: false,
+        max_stdin_buf_size: Some(BUFFER),
+        max_stdout_buf_size: Some(BUFFER),
+        max_stderr_buf_size: Some(BUFFER),
+    };
+    let mut process = attach(session, &request.container, &request.command, how).await?;
+    let ended = within(end, async {
+        let (Some(stdout), Some(stderr)) = (process.stdout(), process.stderr()) else {
+            return Err(Error::new(Code::Refused, "The command gave no output."));
+        };
+        let stdin = process.stdin().map(|writer| (writer, input));
+        Ok(gather(stdout, stderr, stdin, process.take_status()).await)
+    })
+    .await;
+    process.abort();
+    ended
+}
+
+/// Ends the work at the time, so a command that never ends does not keep its place.
+async fn within<T>(end: Instant, work: impl Future<Output = Result<T, Error>>) -> Result<T, Error> {
+    timeout_at(end, work).await.unwrap_or_else(|_| {
+        Err(Error::new(
+            Code::Unreachable,
+            "The command did not end in time.",
+        ))
+    })
+}
+
+struct Collected {
+    output: Vec<u8>,
+    error: Vec<u8>,
+    truncated: bool,
+}
+
+/// Adds what fits. False when something did not.
+fn keep(into: &mut Vec<u8>, data: &[u8], limit: usize) -> bool {
+    let room = limit.saturating_sub(into.len());
+    into.extend_from_slice(&data[..data.len().min(room)]);
+    data.len() <= room
+}
+
+/// Reads both outputs together, so that neither one blocks the command. Stops at a limit.
+async fn collect(
+    mut stdout: impl AsyncRead + Unpin,
+    mut stderr: impl AsyncRead + Unpin,
+) -> Collected {
+    let mut all = Collected {
+        output: Vec::new(),
+        error: Vec::new(),
+        truncated: false,
+    };
+    let (mut first, mut second) = (vec![0; BUFFER], vec![0; BUFFER]);
+    let (mut output_open, mut error_open) = (true, true);
+    while output_open || error_open {
+        let fits = tokio::select! {
+            read = stdout.read(&mut first), if output_open => match read {
+                Ok(0) | Err(_) => { output_open = false; true }
+                Ok(length) => keep(&mut all.output, &first[..length], MAX_OUTPUT),
+            },
+            read = stderr.read(&mut second), if error_open => match read {
+                Ok(0) | Err(_) => { error_open = false; true }
+                Ok(length) => keep(&mut all.error, &second[..length], MAX_ERROR),
+            },
+        };
+        if !fits {
+            all.truncated = true;
+            break;
+        }
+    }
+    all
+}
+
+/// Writes the input and reads the output at the same time. The input ends when it is all sent.
+async fn gather(
+    stdout: impl AsyncRead + Unpin,
+    stderr: impl AsyncRead + Unpin,
+    stdin: Option<(impl AsyncWrite + Unpin, Vec<u8>)>,
+    status: Option<impl Future<Output = Option<Status>>>,
+) -> Ran {
+    let feed = async move {
+        if let Some((mut writer, input)) = stdin {
+            // A command can end before it reads all of its input.
+            let _ = writer.write_all(&input).await;
+            let _ = writer.shutdown().await;
+        }
+        std::future::pending::<Collected>().await
+    };
+    let all = tokio::select! {
+        all = collect(stdout, stderr) => all,
+        all = feed => all,
+    };
+    // A command that was stopped has no exit code of its own.
+    let exit_code = if all.truncated {
+        -1
+    } else {
+        exit_of(status).await
+    };
+    Ran {
+        exit_code,
+        output: STANDARD.encode(&all.output),
+        error: String::from_utf8_lossy(&all.error).into_owned(),
+        truncated: all.truncated,
     }
 }
 
@@ -445,15 +619,7 @@ pub async fn bridge(socket: WebSocket, mut process: AttachedProcess, limits: Lim
         }
     };
     if reason.is_none() {
-        let ended = async {
-            match status {
-                Some(status) => status.await,
-                None => None,
-            }
-        };
-        let status = timeout(Duration::from_secs(5), ended).await.ok().flatten();
-        let code = status.map_or(-1, exit_code);
-        let text = serde_json::json!({"exit": code}).to_string();
+        let text = exit_text(exit_of(status).await);
         let _ = to_person.send(Message::Text(text.into())).await;
     }
     let close = CloseFrame {
@@ -468,7 +634,24 @@ pub async fn bridge(socket: WebSocket, mut process: AttachedProcess, limits: Lim
     process.abort();
 }
 
-fn exit_code(status: k8s_openapi::apimachinery::pkg::apis::meta::v1::Status) -> i32 {
+/// The last message to the terminal server, which reads `exit_code`.
+fn exit_text(code: i32) -> String {
+    serde_json::json!({"exit_code": code}).to_string()
+}
+
+/// The exit code of a command that ended, or -1 when the cluster does not tell.
+async fn exit_of(status: Option<impl Future<Output = Option<Status>>>) -> i32 {
+    let ended = async {
+        match status {
+            Some(status) => status.await,
+            None => None,
+        }
+    };
+    let status = timeout(STATUS_TIME, ended).await.ok().flatten();
+    status.map_or(-1, exit_code)
+}
+
+fn exit_code(status: Status) -> i32 {
     if status.status.as_deref() == Some("Success") {
         return 0;
     }
@@ -487,6 +670,7 @@ mod tests {
     use crate::watch::tests::fast;
     use axum::{Json, Router, extract::Request, response::IntoResponse};
     use serde_json::json;
+    use tokio::io::DuplexStream;
 
     fn session(log: impl Fn(&str) -> String + Clone + Send + Sync + 'static) -> Session {
         let handle = move |request: Request| {
@@ -739,6 +923,214 @@ mod tests {
         ] {
             assert!(parse(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn tells_the_terminal_server_the_exit_code_it_reads() {
+        let sent: serde_json::Value = serde_json::from_str(&exit_text(130)).unwrap();
+        assert_eq!(sent, json!({"exit_code": 130}));
+    }
+
+    fn done(value: serde_json::Value) -> Option<std::future::Ready<Option<Status>>> {
+        Some(std::future::ready(Some(
+            serde_json::from_value(value).unwrap(),
+        )))
+    }
+
+    fn ok() -> Option<std::future::Ready<Option<Status>>> {
+        done(json!({"status": "Success"}))
+    }
+
+    /// A command that is no more than a pair of pipes for its output.
+    fn pipes() -> (DuplexStream, DuplexStream, DuplexStream, DuplexStream) {
+        let (out_read, out_write) = tokio::io::duplex(1024);
+        let (err_read, err_write) = tokio::io::duplex(1024);
+        (out_read, out_write, err_read, err_write)
+    }
+
+    fn no_input() -> Option<(DuplexStream, Vec<u8>)> {
+        None
+    }
+
+    #[tokio::test]
+    async fn gathers_both_outputs_and_the_exit_code() {
+        let (stdout, mut out, stderr, mut err) = pipes();
+        tokio::spawn(async move {
+            out.write_all(b"hello \xff").await.unwrap();
+            err.write_all(b"oops").await.unwrap();
+        });
+        let failed = json!({"status": "Failure", "details": {"causes": [{"reason": "ExitCode", "message": "7"}]}});
+        let ran = gather(stdout, stderr, no_input(), done(failed)).await;
+        assert_eq!(
+            ran,
+            Ran {
+                exit_code: 7,
+                output: STANDARD.encode(b"hello \xff"),
+                error: "oops".into(),
+                truncated: false,
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn keeps_exactly_the_limit_and_marks_what_was_more() {
+        let write = |size: usize| async move {
+            let (stdout, mut out, stderr, err) = pipes();
+            tokio::spawn(async move {
+                let chunk = vec![b'x'; 4096];
+                let mut left = size;
+                while left > 0 {
+                    let part = left.min(chunk.len());
+                    if out.write_all(&chunk[..part]).await.is_err() {
+                        break;
+                    }
+                    left -= part;
+                }
+                // A command that writes too much goes on, and is not waited for.
+                if size > MAX_OUTPUT {
+                    let _keep = (out, err);
+                    std::future::pending::<()>().await;
+                }
+            });
+            let drained = gather(stdout, stderr, no_input(), ok());
+            tokio::time::timeout(Duration::from_secs(10), drained)
+                .await
+                .unwrap()
+        };
+        let full = write(MAX_OUTPUT).await;
+        assert!(!full.truncated);
+        assert_eq!(STANDARD.decode(&full.output).unwrap().len(), MAX_OUTPUT);
+        assert_eq!(full.exit_code, 0);
+        let over = write(MAX_OUTPUT + 1).await;
+        assert!(over.truncated);
+        assert_eq!(STANDARD.decode(&over.output).unwrap().len(), MAX_OUTPUT);
+        assert_eq!(over.exit_code, -1);
+    }
+
+    #[tokio::test]
+    async fn stops_at_the_limit_of_the_error_text() {
+        let (stdout, out, stderr, mut err) = pipes();
+        tokio::spawn(async move {
+            let _keep = out;
+            let _ = err.write_all(&vec![b'e'; MAX_ERROR + 1]).await;
+            std::future::pending::<()>().await;
+        });
+        let ran = tokio::time::timeout(
+            Duration::from_secs(10),
+            gather(stdout, stderr, no_input(), ok()),
+        )
+        .await
+        .unwrap();
+        assert!(ran.truncated);
+        assert_eq!((ran.error.len(), ran.exit_code), (MAX_ERROR, -1));
+    }
+
+    #[tokio::test]
+    async fn sends_a_large_input_while_the_command_answers_with_it() {
+        let input: Vec<u8> = (0..MAX_INPUT).map(|i| (i % 251) as u8).collect();
+        let (stdout, mut out, stderr, err) = pipes();
+        let (mut command_in, stdin) = tokio::io::duplex(1024);
+        // Like `cat`: it writes while it reads, so neither side may wait for the other.
+        tokio::spawn(async move {
+            let mut chunk = [0; 700];
+            loop {
+                let length = command_in.read(&mut chunk).await.unwrap();
+                if length == 0 {
+                    break;
+                }
+                out.write_all(&chunk[..length]).await.unwrap();
+            }
+            drop(err);
+        });
+        let all = gather(stdout, stderr, Some((stdin, input.clone())), ok());
+        let ran = tokio::time::timeout(Duration::from_secs(10), all)
+            .await
+            .unwrap();
+        assert!(!ran.truncated);
+        assert_eq!(STANDARD.decode(&ran.output).unwrap(), input);
+    }
+
+    #[tokio::test]
+    async fn a_command_that_ends_without_its_input_is_not_waited_for() {
+        let (stdout, mut out, stderr, err) = pipes();
+        let (command_in, stdin) = tokio::io::duplex(16);
+        tokio::spawn(async move {
+            drop(command_in);
+            out.write_all(b"done").await.unwrap();
+            drop(err);
+        });
+        let input = vec![1; 1000];
+        let all = gather(stdout, stderr, Some((stdin, input)), ok());
+        let ran = tokio::time::timeout(Duration::from_secs(10), all)
+            .await
+            .unwrap();
+        assert_eq!(STANDARD.decode(&ran.output).unwrap(), b"done");
+    }
+
+    #[tokio::test]
+    async fn a_command_that_never_ends_is_a_failure_at_the_time() {
+        let (stdout, out, stderr, err) = pipes();
+        let end = Instant::now() + Duration::from_millis(30);
+        let error = within(end, async {
+            Ok(gather(stdout, stderr, no_input(), ok()).await)
+        })
+        .await
+        .unwrap_err();
+        assert_eq!(error.code, Code::Unreachable);
+        assert_eq!(error.message, "The command did not end in time.");
+        drop((out, err));
+    }
+
+    fn run_of(change: serde_json::Value) -> Run {
+        let mut value = json!({"namespace": "n", "pod": "p", "uid": "u1", "container": "c", "command": ["cat"]});
+        for (key, new) in change.as_object().unwrap() {
+            value[key] = new.clone();
+        }
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn takes_input_in_base64_within_its_limit() {
+        let decoded = |change| run_of(change).decoded();
+        assert_eq!(decoded(json!({})).unwrap(), b"");
+        assert_eq!(decoded(json!({"input": "aGk="})).unwrap(), b"hi");
+        let most = STANDARD.encode(vec![0; MAX_INPUT]);
+        assert_eq!(decoded(json!({"input": most})).unwrap().len(), MAX_INPUT);
+        let more = STANDARD.encode(vec![0; MAX_INPUT + 1]);
+        assert_eq!(
+            decoded(json!({"input": more})).unwrap_err().code,
+            Code::TooLarge
+        );
+        let huge = "A".repeat(MAX_INPUT * 2);
+        assert_eq!(
+            decoded(json!({"input": huge})).unwrap_err().code,
+            Code::TooLarge
+        );
+        for bad in ["not base64!", "aGk", "aGk=="] {
+            let error = decoded(json!({"input": bad})).unwrap_err();
+            assert_eq!(error.code, Code::Invalid, "{bad}");
+            assert!(!error.message.contains(bad));
+        }
+    }
+
+    #[test]
+    fn a_run_needs_a_short_command_that_it_never_repeats() {
+        for command_line in [json!([]), json!(["x".repeat(BUFFER + 1)])] {
+            let error = run_of(json!({"command": command_line})).decoded();
+            assert_eq!(error.unwrap_err().code, Code::Invalid);
+        }
+        let secret = run_of(json!({"command": ["secret-command"], "input": "!secret-input"}));
+        let message = secret.decoded().unwrap_err().message;
+        assert!(!message.contains("secret"), "{message}");
+    }
+
+    #[tokio::test]
+    async fn a_run_in_a_pod_that_took_the_name_is_refused() {
+        let session = session(|_| TWO.into());
+        let error = run(&session, run_of(json!({"uid": "u0"})))
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, Code::Conflict);
     }
 
     #[test]

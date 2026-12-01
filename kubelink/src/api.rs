@@ -21,7 +21,7 @@ use crate::error::{Code, Error};
 use crate::object::{self, Act, Apply, Check, Read};
 use crate::session::{Health, Registry, Session};
 use crate::store::{Page, ResourceSync};
-use crate::stream::{self, Exec, Limits, LogQuery, Places, Tickets};
+use crate::stream::{self, Exec, Limits, LogQuery, Places, Ran, Run, Tickets};
 
 const MAX_BODY: usize = 8 * 1024 * 1024;
 const MAX_OBJECTS: usize = 5000;
@@ -68,6 +68,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/v1/clusters/{id}/log", post(log))
         .route("/v1/clusters/{id}/log/follow", post(follow))
         .route("/v1/clusters/{id}/exec", post(ticket))
+        .route("/v1/clusters/{id}/run", post(run))
         .fallback(async || Error::new(Code::NotFound, "There is no such function."))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .layer(from_fn_with_state(app.clone(), authorize));
@@ -272,6 +273,13 @@ async fn ticket(
     ))
 }
 
+/// A command that ends: its whole answer comes in one response.
+async fn run(State(app): Shared, Path(id): Path<String>, Body(request): Body<Run>) -> Answer<Ran> {
+    let session = session(&app, &id)?;
+    let _place = app.places.take(&id)?;
+    Ok(Json(stream::run(&session, request).await?))
+}
+
 async fn terminal(
     State(app): Shared,
     Path(name): Path<String>,
@@ -329,7 +337,7 @@ mod tests {
         send(app, method, path, body, Some(&format!("Bearer {TOKEN}"))).await
     }
 
-    const ROUTES: [(Method, &str); 15] = [
+    const ROUTES: [(Method, &str); 16] = [
         (Method::POST, "/v1/probe"),
         (Method::PUT, "/v1/clusters/1"),
         (Method::GET, "/v1/clusters/1"),
@@ -345,6 +353,7 @@ mod tests {
         (Method::POST, "/v1/clusters/1/log"),
         (Method::POST, "/v1/clusters/1/log/follow"),
         (Method::POST, "/v1/clusters/1/exec"),
+        (Method::POST, "/v1/clusters/1/run"),
     ];
 
     #[tokio::test]
@@ -469,6 +478,48 @@ mod tests {
         })
         .await;
         app
+    }
+
+    #[tokio::test]
+    async fn refuses_a_bad_run_and_never_repeats_it() {
+        let app = connected().await;
+        let body = |change: Value| {
+            let mut value = json!({"namespace": "n", "pod": "p", "uid": "u1", "container": "c", "command": ["secret-command"]});
+            for (key, new) in change.as_object().unwrap() {
+                value[key] = new.clone();
+            }
+            value.to_string()
+        };
+        let too_large = json!({"input": "A".repeat(2 * 1024 * 1024)});
+        for (change, status, code) in [
+            (
+                json!({"command": []}),
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "invalid",
+            ),
+            (
+                json!({"input": "secret-input!"}),
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "invalid",
+            ),
+            (too_large, StatusCode::PAYLOAD_TOO_LARGE, "too_large"),
+        ] {
+            let (got, answer) = ask(&app, Method::POST, "/v1/clusters/1/run", &body(change)).await;
+            assert_eq!((got, &answer["error"]["code"]), (status, &json!(code)));
+            assert!(!answer.to_string().contains("secret"), "{answer}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_run_in_another_pod_is_a_conflict_and_frees_its_place() {
+        let app = connected().await;
+        let request = r#"{"namespace": "n", "pod": "p", "uid": "u1", "container": "c", "command": ["cat"], "input": "aGk="}"#;
+        for _ in 0..2 {
+            let (status, answer) = ask(&app, Method::POST, "/v1/clusters/1/run", request).await;
+            assert_eq!(status, StatusCode::CONFLICT);
+            assert_eq!(answer["error"]["code"], "conflict");
+        }
+        assert!(app.places.take("1").is_ok());
     }
 
     #[tokio::test]

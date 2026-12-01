@@ -1,5 +1,6 @@
 //! Reads, changes and actions on single objects, and the question what a credential may do.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
@@ -19,8 +20,12 @@ use crate::watch::encode;
 const MANAGER: &str = "coolify";
 const APPLY: &str = "application/apply-patch+yaml";
 const MERGE: &str = "application/merge-patch+json";
+/// Lists with a name key, such as the containers of a pod, are merged by name.
+const STRATEGIC: &str = "application/strategic-merge-patch+json";
 const MAX_MANIFESTS: usize = 500;
 const MAX_CHECKS: usize = 100;
+const MAX_LABELS: usize = 50;
+const MAX_IMAGE: usize = 512;
 /// How long a new kind may take until the API server offers it.
 const NEW_KIND: Duration = Duration::from_secs(10);
 
@@ -421,6 +426,16 @@ pub enum Action {
         #[serde(default)]
         orphan: bool,
     },
+    /// Sets labels, and removes those with a null value.
+    Label {
+        labels: BTreeMap<String, Option<String>>,
+    },
+    /// Adds a container with a shell to a running pod. It shares the processes of `target`.
+    Debug {
+        name: String,
+        image: String,
+        target: String,
+    },
 }
 
 #[derive(Debug, Serialize)]
@@ -440,6 +455,68 @@ fn changed(left: &str, right: Option<&str>) -> Result<(), Error> {
     ))
 }
 
+/// A name that is a DNS label: lower case letters, digits and dashes, at most 63.
+fn dns_label(text: &str) -> bool {
+    let edge = |c: Option<char>| c.is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
+    text.len() <= 63
+        && edge(text.chars().next())
+        && edge(text.chars().next_back())
+        && text.chars().all(|c| edge(Some(c)) || c == '-')
+}
+
+/// The name part of a label key, and a label value when it is not empty.
+fn label_text(text: &str) -> bool {
+    let edge = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric());
+    text.len() <= 63
+        && edge(text.chars().next())
+        && edge(text.chars().next_back())
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+}
+
+fn label_key(key: &str) -> bool {
+    match key.split_once('/') {
+        Some((prefix, name)) => {
+            prefix.len() <= 253 && prefix.split('.').all(dns_label) && label_text(name)
+        }
+        None => label_text(key),
+    }
+}
+
+/// What the cluster would refuse anyway, but here with a message that says why, and without a trip.
+fn check(action: &Action) -> Result<(), Error> {
+    match action {
+        Action::Label { labels } => {
+            if labels.is_empty() || labels.len() > MAX_LABELS {
+                return Err(Error::invalid(format!(
+                    "Give from 1 to {MAX_LABELS} labels."
+                )));
+            }
+            let value =
+                |v: &Option<String>| v.as_deref().is_none_or(|v| v.is_empty() || label_text(v));
+            if !labels.iter().all(|(k, v)| label_key(k) && value(v)) {
+                return Err(Error::invalid("A label is not valid."));
+            }
+        }
+        Action::Debug {
+            name,
+            image,
+            target,
+        } => {
+            if !dns_label(name) || !dns_label(target) {
+                return Err(Error::invalid("The name of a container is not valid."));
+            }
+            if image.is_empty() || image.len() > MAX_IMAGE || image.chars().any(char::is_whitespace)
+            {
+                return Err(Error::invalid("The image is not valid."));
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
 pub async fn act(session: &Session, request: Act) -> Result<Receipt, Error> {
     let Act {
         target,
@@ -450,6 +527,7 @@ pub async fn act(session: &Session, request: Act) -> Result<Receipt, Error> {
     if uid.is_empty() {
         return Err(Error::invalid("The uid is missing."));
     }
+    check(&action)?;
     let offer = target.resolve(session).await?;
     let path = target.path(&offer.resource)?;
     let kind = match offer.resource.group.as_str() {
@@ -512,6 +590,26 @@ pub async fn act(session: &Session, request: Act) -> Result<Receipt, Error> {
                 resource_version: None,
             });
         }
+        (Action::Label { labels }, _) => json!({"metadata": {"labels": labels}}),
+        (
+            Action::Debug {
+                name,
+                image,
+                target,
+            },
+            "Pod",
+        ) => {
+            // Without a terminal and without input: the person attaches afterwards.
+            let container = json!({
+                "name": name, "image": image, "targetContainerName": target,
+                "command": ["sh", "-c", "sleep 28800"],
+                "securityContext": {
+                    "allowPrivilegeEscalation": false,
+                    "capabilities": {"drop": ["ALL"]},
+                },
+            });
+            json!({"spec": {"ephemeralContainers": [container]}})
+        }
         _ => {
             let text = format!("A {} cannot do this.", offer.resource.kind);
             return Err(Error::invalid(text));
@@ -519,13 +617,22 @@ pub async fn act(session: &Session, request: Act) -> Result<Receipt, Error> {
     };
     // The API server refuses the change when the uid or the version is another one.
     let mut patch = change;
-    patch["metadata"] = json!({"uid": uid});
+    patch["metadata"]["uid"] = uid.as_str().into();
     if let Some(version) = &resource_version {
         patch["metadata"]["resourceVersion"] = version.as_str().into();
     }
+    let (path, content) = match action {
+        Action::Debug { .. } => (format!("{path}/ephemeralcontainers"), STRATEGIC),
+        _ => (path, MERGE),
+    };
     let query = format!("{path}?fieldManager={MANAGER}");
     let after = cluster
-        .send(Method::PATCH, &query, MERGE, patch.to_string().into_bytes())
+        .send(
+            Method::PATCH,
+            &query,
+            content,
+            patch.to_string().into_bytes(),
+        )
         .await;
     let after = after.map_err(|e| immutable_uid(e, &uid))?;
     Ok(Receipt {
@@ -1093,12 +1200,178 @@ mod tests {
             json!({"type": "scale"}),
             json!({"type": "scale", "replicas": -1}),
             json!({"type": "delete", "x": 1}),
+            json!({"type": "label"}),
+            json!({"type": "label", "labels": {"a": 1}}),
+            json!({"type": "label", "labels": {"a": "b"}, "x": 1}),
+            json!({"type": "debug", "name": "a", "image": "b"}),
+            json!({"type": "debug", "name": "a", "image": "b", "target": "c", "tty": true}),
             json!("restart"),
         ] {
             assert!(
                 serde_json::from_value::<Action>(action.clone()).is_err(),
                 "{action}"
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn labels_any_kind_only_as_the_object_that_was_shown() {
+        let api = api(json!({}), none);
+        let labels = json!({"app": "web", "example.com/tier": "", "old": null});
+        for (version, kind) in [("v1", "Pod"), ("apps/v1", "Deployment"), ("v1", "Node")] {
+            let action = json!({"type": "label", "labels": labels});
+            let receipt = api.act(version, kind, action).await.unwrap();
+            assert_eq!(
+                (receipt.uid.as_str(), receipt.resource_version.as_deref()),
+                ("u1", Some("9"))
+            );
+            let sent = api.sent().pop().unwrap();
+            assert_eq!(
+                (
+                    sent.method.as_str(),
+                    sent.content_type.as_str(),
+                    sent.query.as_str()
+                ),
+                ("PATCH", MERGE, "fieldManager=coolify")
+            );
+            assert_eq!(sent.body["metadata"]["labels"], labels, "{kind}");
+            assert_eq!(sent.body["metadata"]["uid"], "u1");
+            assert!(sent.body["metadata"].get("resourceVersion").is_none());
+        }
+        let versioned = json!({"uid": "u1", "resource_version": "7", "action": {"type": "label", "labels": {"a": "b"}}});
+        api.act_on("v1", "Pod", versioned).await.unwrap();
+        let sent = api.sent().pop().unwrap();
+        assert_eq!(sent.body["metadata"]["resourceVersion"], "7");
+        assert_eq!(sent.body.as_object().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn refuses_labels_that_kubernetes_would_refuse() {
+        let api = api(json!({}), none);
+        let many = |n: usize| {
+            let all = (0..n).map(|i| (format!("k{i}"), json!("v")));
+            Value::Object(all.collect())
+        };
+        let long = "x".repeat(64);
+        let long_prefix = format!("{}.com/a", vec!["a".repeat(60); 5].join("."));
+        let mut bad = vec![json!({}), many(MAX_LABELS + 1)];
+        let keys = [
+            "",
+            " a",
+            "a b",
+            "-a",
+            "a-",
+            "a/b/c",
+            "/a",
+            "Up.com/a",
+            "a_b.com/a",
+            "a..b/c",
+            "ü",
+        ];
+        for key in keys
+            .into_iter()
+            .chain([long.as_str(), long_prefix.as_str()])
+        {
+            bad.push(json!({key: "v"}));
+        }
+        for value in ["-v", "v-", "a b", "ü", long.as_str()] {
+            bad.push(json!({"k": value}));
+        }
+        for labels in bad {
+            let action = json!({"type": "label", "labels": labels});
+            let error = api.act("v1", "Pod", action).await.unwrap_err();
+            assert_eq!(error.code, Code::Invalid, "{labels}");
+        }
+        assert!(api.sent().is_empty());
+        let edge = json!({"a.b-c/Z_9.x": "0", "k": "x".repeat(63)});
+        for labels in [many(MAX_LABELS), edge] {
+            let action = json!({"type": "label", "labels": labels});
+            api.act("v1", "Pod", action).await.unwrap();
+        }
+    }
+
+    fn debug(change: Value) -> Value {
+        let mut action =
+            json!({"type": "debug", "name": "debug-1", "image": "busybox:1.37", "target": "web"});
+        for (key, new) in change.as_object().unwrap() {
+            action[key] = new.clone();
+        }
+        action
+    }
+
+    #[tokio::test]
+    async fn adds_a_debug_container_to_the_pod_that_was_shown() {
+        let api = api(json!({}), none);
+        let request = json!({"uid": "u1", "resource_version": "7", "action": debug(json!({}))});
+        let receipt = api.act_on("v1", "Pod", request).await.unwrap();
+        assert_eq!(receipt.resource_version.as_deref(), Some("9"));
+        let sent = api.sent().remove(0);
+        assert_eq!(sent.path, "/api/v1/namespaces/n/pods/a/ephemeralcontainers");
+        assert_eq!(
+            (
+                sent.method.as_str(),
+                sent.content_type.as_str(),
+                sent.query.as_str()
+            ),
+            ("PATCH", STRATEGIC, "fieldManager=coolify")
+        );
+        let expected = json!({
+            "metadata": {"uid": "u1", "resourceVersion": "7"},
+            "spec": {"ephemeralContainers": [{
+                "name": "debug-1", "image": "busybox:1.37", "targetContainerName": "web",
+                "command": ["sh", "-c", "sleep 28800"],
+                "securityContext": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}},
+            }]},
+        });
+        assert_eq!(sent.body, expected);
+    }
+
+    #[tokio::test]
+    async fn refuses_a_debug_container_that_is_not_valid_or_has_no_pod() {
+        let api = api(json!({}), none);
+        let bad = [
+            json!({"name": ""}),
+            json!({"name": "Debug"}),
+            json!({"name": "a_b"}),
+            json!({"name": "a.b"}),
+            json!({"name": "-a"}),
+            json!({"name": "a-"}),
+            json!({"name": "n".repeat(64)}),
+            json!({"target": ""}),
+            json!({"target": "Web"}),
+            json!({"image": ""}),
+            json!({"image": "a b"}),
+            json!({"image": "a\tb"}),
+            json!({"image": "i".repeat(MAX_IMAGE + 1)}),
+        ];
+        for change in bad {
+            let action = debug(change.clone());
+            let error = api.act("v1", "Pod", action).await.unwrap_err();
+            assert_eq!(error.code, Code::Invalid, "{change}");
+        }
+        for (version, kind) in [("apps/v1", "Deployment"), ("v1", "Node"), ("v1", "Secret")] {
+            let error = api.act(version, kind, debug(json!({}))).await.unwrap_err();
+            assert_eq!(error.code, Code::Invalid, "{kind}");
+        }
+        assert!(api.sent().is_empty());
+        let edge = json!({"image": "i".repeat(MAX_IMAGE), "name": "n".repeat(63)});
+        api.act("v1", "Pod", debug(edge)).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn another_uid_stops_a_label_and_a_debug_container() {
+        let api = api(json!({}), |s| {
+            (s.method == "PATCH").then(|| {
+                (
+                    422,
+                    json!({"message": "metadata.uid: Invalid value: \"u1\": field is immutable"}),
+                )
+            })
+        });
+        let label = json!({"type": "label", "labels": {"a": "b"}});
+        for action in [label, debug(json!({}))] {
+            let error = api.act("v1", "Pod", action).await.unwrap_err();
+            assert_eq!(error.code, Code::Conflict);
         }
     }
 
