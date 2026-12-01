@@ -192,7 +192,8 @@ final class StaticPod
                 continue;
             }
             if (hash_equals($machine, hash('sha256', $id))) {
-                return $server;
+                return $server->isTerminalEnabled() ? $server
+                    : throw new KubernetesException(ErrorCode::Refused, "The terminal of the server {$server->name} is off. A file of this pod could do as much as a terminal, so turn it on first.");
             }
         }
         throw $isReached

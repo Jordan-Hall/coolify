@@ -8,6 +8,7 @@ use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
 use App\Services\Kubernetes\OwnerResolver;
+use Illuminate\Database\Eloquent\Builder;
 
 /** What Argo CD or Flux does with an object. It is read from the cluster each time, because a pause can end at any moment. */
 final readonly class GitOps
@@ -31,7 +32,7 @@ final readonly class GitOps
 
         return match (true) {
             $argo !== null => self::argo($object, (string) $argo),
-            isset($labels['helm.toolkit.fluxcd.io/name']) => self::helmRelease($object, $labels),
+            isset($labels['helm.toolkit.fluxcd.io/name']) => self::helmRelease($object, $live['metadata']),
             default => self::kustomization($object, $object->ref(), $labels) ?? throw new KubernetesException(ErrorCode::Refused, 'Neither Argo CD nor Flux deploys this.'),
         };
     }
@@ -48,8 +49,10 @@ final readonly class GitOps
     {
         // namespace_name when the application is not in the namespace of Argo CD itself.
         $name = explode(':', $tracking)[0];
-        $names = [$name, ...(str_contains($name, '_') ? [substr($name, strpos($name, '_') + 1)] : [])];
-        $known = $object->cluster->objects()->where('kind', 'Application')->where('api_version', 'like', 'argoproj.io/%')->whereIn('name', $names)->limit(10)->get();
+        [$namespace, $name] = str_contains($name, '_') ? explode('_', $name, 2) : [null, $name];
+        $known = $object->cluster->objects()->where('kind', 'Application')->where('api_version', 'like', 'argoproj.io/%')->where('name', $name)
+            ->when($namespace !== null, fn (Builder $objects) => $objects->where('namespace', $namespace))->limit(50)->get();
+        $found = [];
         $group = OwnerResolver::group($object->api_version);
         foreach ($known as $one) {
             $application = self::read($object, $one->ref());
@@ -63,22 +66,38 @@ final readonly class GitOps
             $automated = $spec['syncPolicy']['automated'] ?? null;
             $sources = isset($spec['sources']) ? $spec['sources'] : [$spec['source'] ?? []];
 
-            return new self('Argo CD', "Application {$one->name}",
+            $found[] = new self('Argo CD', "Application {$one->name}",
                 ($automated === null || ($automated['enabled'] ?? true) === false) && ($application['status']['operationState']['phase'] ?? null) !== 'Running',
                 array_values(array_map(fn (array $source): GitLocation => GitLocation::of($source['repoURL'], ($source['targetRevision'] ?? '') ?: 'HEAD', $source['path'] ?? ''),
                     array_filter($sources, fn (array $source): bool => isset($source['repoURL']) && ! isset($source['chart'])))),
                 $object->ref());
         }
+        // Anyone who may write an Application could say that it deploys this.
+        if (count($found) > 1) {
+            throw new KubernetesException(ErrorCode::Refused, 'More than one Application of Argo CD says that it deploys this.');
+        }
 
-        throw new KubernetesException(ErrorCode::Refused, 'Coolify cannot read the Application of Argo CD that deploys this, so it does not know if it is paused.');
+        return $found[0] ?? throw new KubernetesException(ErrorCode::Refused, 'Coolify cannot read the Application of Argo CD that deploys this, so it does not know if it is paused.');
     }
 
-    private static function helmRelease(KubernetesObject $object, array $labels): self
+    private static function helmRelease(KubernetesObject $object, array $metadata): self
     {
+        $labels = $metadata['labels'];
         $release = self::flux($object, 'helm.toolkit.fluxcd.io', 'HelmRelease', $labels);
+        $spec = $release['spec'] ?? [];
+        $at = $spec['targetNamespace'] ?? $release['metadata']['namespace'];
+        $name = $spec['releaseName'] ?? (isset($spec['targetNamespace']) ? "$at-" : '').$release['metadata']['name'];
+        $entries = $release['status']['inventory']['entries'] ?? null;
+        $isIts = [$metadata['annotations']['meta.helm.sh/release-name'] ?? null, $metadata['annotations']['meta.helm.sh/release-namespace'] ?? null] === [$name, $at]
+            && ($entries === null || in_array(self::entry($object->ref()), array_column($entries, 'id'), true));
+        if (! $isIts) {
+            throw new KubernetesException(ErrorCode::Refused, "The HelmRelease {$release['metadata']['name']} of Flux does not deploy this.");
+        }
+        // It can have the labels of both, and then both would take a change back.
+        $own = self::kustomization($object, $object->ref(), $labels);
         $source = self::kustomization($object, ObjectRef::of($release), $release['metadata']['labels'] ?? []);
 
-        return new self('Flux', "HelmRelease {$release['metadata']['name']}", ($release['spec']['suspend'] ?? false) === true, $source->locations ?? [], ObjectRef::of($release));
+        return new self('Flux', "HelmRelease {$release['metadata']['name']}", ($spec['suspend'] ?? false) === true && ($own->isPaused ?? true), $source->locations ?? [], ObjectRef::of($release));
     }
 
     private static function kustomization(KubernetesObject $object, ObjectRef $written, array $labels): ?self
@@ -87,8 +106,7 @@ final readonly class GitOps
             return null;
         }
         $found = self::flux($object, 'kustomize.toolkit.fluxcd.io', 'Kustomization', $labels);
-        $id = implode('_', [$written->namespace ?? '', str_replace(':', '__', $written->name), OwnerResolver::group($written->apiVersion), $written->kind]);
-        if (! in_array($id, array_column($found['status']['inventory']['entries'] ?? [], 'id'), true)) {
+        if (! in_array(self::entry($written), array_column($found['status']['inventory']['entries'] ?? [], 'id'), true)) {
             throw new KubernetesException(ErrorCode::Refused, "The Kustomization {$found['metadata']['name']} of Flux does not deploy this.");
         }
         $ref = $found['spec']['sourceRef'] ?? [];
@@ -102,6 +120,12 @@ final readonly class GitOps
         }
 
         return new self('Flux', "Kustomization {$found['metadata']['name']}", ($found['spec']['suspend'] ?? false) === true, $locations, $written);
+    }
+
+    /** How the inventory of Flux writes an object. */
+    private static function entry(ObjectRef $ref): string
+    {
+        return implode('_', [$ref->namespace ?? '', str_replace(':', '__', $ref->name), OwnerResolver::group($ref->apiVersion), $ref->kind]);
     }
 
     /** One of the objects of Flux that the labels name. */

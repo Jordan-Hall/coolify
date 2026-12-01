@@ -143,7 +143,7 @@ class ObjectEdit extends Component
     {
         $object = $this->visibleObjects()->withTrashed()->where('uid', $this->uid)->first();
         // A new file gives a static pod a new uid, and a wrong one no pod at all. It stays open for the undo.
-        abort_if($object === null || ($object->trashed() && ! EditTarget::isStaticPod($object)), 404);
+        abort_if($object === null, 404);
 
         return $object;
     }

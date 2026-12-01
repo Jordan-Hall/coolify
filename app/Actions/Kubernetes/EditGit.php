@@ -29,6 +29,9 @@ final class EditGit
 {
     private const string FILES = '~\.(ya?ml|json|tpl)$~i';
 
+    /** Files that run something when they change, instead of describing what runs. */
+    private const string PIPELINES = '~(^|/)\.[^/]+/|(^|/)(\.[^/]+|azure-pipelines|bitbucket-pipelines|buildspec|cloudbuild|codefresh|appveyor|circle)\.(ya?ml|json)$~i';
+
     private const int MOST_LISTED = 500;
 
     private const int MOST_READ = 25;
@@ -53,6 +56,11 @@ final class EditGit
         }
         if ($target->object->cluster->team_id !== $teamId) {
             throw new KubernetesException(ErrorCode::Forbidden, 'Only the team of the cluster changes its repositories.');
+        }
+
+        // What the cluster says of its repositories decides where this reads and writes.
+        if (! $user->isAdminOfTeam($teamId)) {
+            throw new KubernetesException(ErrorCode::Forbidden, 'Only an admin of the team changes its repositories.');
         }
 
         return new self($user, $teamId, $target->object, GitOps::of($target->object), $location, $app);
@@ -100,8 +108,7 @@ final class EditGit
     public function files(): array
     {
         $blobs = $this->blobs();
-        $path = $this->location()->path;
-        $files = array_slice(array_keys(array_filter($blobs, fn (string $sha, string $file): bool => $path === '' || $file === $path || str_starts_with($file, "$path/"), ARRAY_FILTER_USE_BOTH)), 0, self::MOST_LISTED);
+        $files = array_slice(array_keys($blobs), 0, self::MOST_LISTED);
         $name = $this->source->written->name;
         usort($files, fn (string $a, string $b): int => [! str_contains($a, $name), $a] <=> [! str_contains($b, $name), $b]);
         foreach (array_slice($files, 0, self::MOST_READ) as $at => $file) {
@@ -282,9 +289,11 @@ final class EditGit
     /** @return array<string, string> */
     private function blobs(): array
     {
-        $files = $this->repository()->files($this->repository()->head($this->branch()), $this->location()->path);
+        $path = $this->location()->path;
+        $files = $this->repository()->files($this->repository()->head($this->branch()), $path);
 
-        return array_filter($files, fn (string $file): bool => preg_match(self::FILES, $file) === 1 && ! str_starts_with($file, '.github/'), ARRAY_FILTER_USE_KEY);
+        return array_filter($files, fn (string $file): bool => preg_match(self::FILES, $file) === 1 && preg_match(self::PIPELINES, $file) !== 1
+            && ($path === '' || $file === $path || str_starts_with($file, "$path/")), ARRAY_FILTER_USE_KEY);
     }
 
     private function describes(string $text): bool

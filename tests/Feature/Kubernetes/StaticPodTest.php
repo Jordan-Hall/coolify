@@ -359,3 +359,19 @@ it('sends the script as root, in a pipe', function (string $user, string $shell)
     expect((new NodeShell)->run($server->refresh(), "echo 'a b'\n"))->toBe('out');
     Process::assertRan(fn ($process) => str_contains((string) $process->input.(is_array($process->command) ? implode(' ', $process->command) : $process->command), "printf %s '".base64_encode("echo 'a b'\n")."' | base64 -d | $shell"));
 })->with(['root' => ['root', 'sh'], 'another' => ['admin', 'sudo sh']]);
+
+it('needs all that a terminal needs', function () {
+    $pod = ($this->pod)();
+    $this->cluster->team->update(['is_two_factor_required' => true]);
+    expect(($this->error)(fn () => EditObject::for($this->user, $this->cluster->team_id, $pod))->reason)->toBe(ErrorCode::Forbidden);
+    $this->user->forceFill(['two_factor_confirmed_at' => now()])->save();
+    expect(EditObject::for($this->user, $this->cluster->team_id, $pod)->open()->object->kind)->toBe('Pod');
+    Server::query()->sole()->settings->update(['is_terminal_enabled' => false]);
+    $error = ($this->error)(fn () => EditObject::for($this->user, $this->cluster->team_id, $pod)->open());
+    expect([$error->reason, $error->getMessage()])->toBe([ErrorCode::Refused, 'The terminal of the server '.Server::query()->sole()->name.' is off. A file of this pod could do as much as a terminal, so turn it on first.']);
+});
+
+it('does not take the pod of another namespace for it', function () {
+    File::put($this->folder.'/a-first.yaml', str_replace('namespace: infra', 'namespace: other', $this->text));
+    expect(($this->editor)()->open()->version())->toBe(hash('sha256', $this->text));
+});

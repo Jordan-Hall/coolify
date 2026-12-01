@@ -10,6 +10,9 @@ final readonly class GitLocation
 
     public static function of(string $url, string $revision, string $path): self
     {
+        // A password can stand in the address, and this is shown.
+        $url = preg_replace(['~^(ssh://[^/:@]*):[^/]*@~i', '~^(https?://)[^/]*@~i'], ['$1@', '$1'], $url);
+
         return new self($url, $revision, implode('/', array_filter(explode('/', $path), fn (string $part): bool => ! in_array($part, ['', '.'], true))));
     }
 

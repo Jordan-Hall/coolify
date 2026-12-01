@@ -3,6 +3,7 @@
 # The kubeconfig needs the rights of an administrator. Only namespaces named coolify-contract-* are written;
 # the read-only login (coolify-access, coolify-observer) is applied and removed,
 # and one node is cordoned for a moment.
+# The edit tests need helm, what controllers.sh installs, and in KUBERNETES_CONTRACT_NODE_SSH a command that logs in to the node as root.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 kubeconfig=$(realpath "$1")
@@ -19,4 +20,4 @@ pid=$!
 trap 'kill $pid 2>/dev/null || true' EXIT
 for _ in $(seq 50); do curl -fsS "http://$listen/health" >/dev/null 2>&1 && break; sleep 0.1; done
 KUBERNETES_CONTRACT_KUBECONFIG=$kubeconfig KUBERNETES_CONTRACT_KUBELINK=http://$listen KUBERNETES_CONTRACT_KEY=$key \
-    php -d memory_limit=-1 artisan test --compact tests/Feature/Kubernetes/GatewayContractTest.php tests/Feature/Kubernetes/InventoryContractTest.php tests/Feature/Kubernetes/DrainContractTest.php
+    php -d memory_limit=-1 artisan test --compact tests/Feature/Kubernetes/GatewayContractTest.php tests/Feature/Kubernetes/InventoryContractTest.php tests/Feature/Kubernetes/DrainContractTest.php tests/Feature/Kubernetes/EditContractTest.php

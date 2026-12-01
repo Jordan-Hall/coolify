@@ -46,6 +46,10 @@ final class FakeGithub
 
     private function answer(Request $request)
     {
+        // Anything else, such as kubelink, is real.
+        if (! str_starts_with($request->url(), 'https://api.github.com/')) {
+            return null;
+        }
         $path = rawurldecode((string) preg_replace('~^https://api\.github\.com~', '', $request->url()));
         if (preg_match('~^/app/installations/(\d+)/access_tokens$~', $path, $match) === 1) {
             return $match[1] === '404' ? Http::response(['message' => 'Not Found'], 404) : Http::response(['token' => 'secret'], 201);

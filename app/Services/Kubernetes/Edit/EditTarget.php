@@ -24,7 +24,8 @@ final readonly class EditTarget
         self::allow($access->refusal($user, $teamId, $asked, Ability::View));
         $cluster = $asked->cluster;
         if ($cluster->team_id === $teamId && self::isStaticPod($asked)) {
-            if (! $user->isAdminOfTeam($teamId)) {
+            // Such a file can make the kubelet run anything as root.
+            if (! $access->mayChangeServers($user, $teamId)) {
                 self::allow(Refusal::User);
             }
 

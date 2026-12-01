@@ -125,7 +125,18 @@ final class KubernetesAccess
 
         // Like the terminal of a server.
         return $ability !== Ability::Terminal
-            || ($user->isAdminOfTeam($teamId) && ! (Team::find($teamId)?->is_two_factor_required && blank($user->two_factor_confirmed_at)));
+            || self::hasTerminals($user, $teamId);
+    }
+
+    /** For what is as strong as a terminal of a server. */
+    public function mayChangeServers(User $user, int $teamId): bool
+    {
+        return $this->userMay($user, $teamId, Ability::Change) && self::hasTerminals($user, $teamId);
+    }
+
+    private static function hasTerminals(User $user, int $teamId): bool
+    {
+        return $user->isAdminOfTeam($teamId) && ! (Team::find($teamId)?->is_two_factor_required && blank($user->two_factor_confirmed_at));
     }
 
     private function granted(int $teamId, ?KubernetesNamespace $namespace, Ability $ability): bool

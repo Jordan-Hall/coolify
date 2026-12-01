@@ -299,3 +299,71 @@ it('shows which lines change', function () {
         ->and(TextDiff::between("a\nb", "a\nx\nb"))->toBe([[' ', 'a'], ['+', 'x'], [' ', 'b']])
         ->and(count(TextDiff::between($lines(...range(1, 1500)), $lines(...range(2001, 3500)))))->toBe(3000);
 });
+
+it('opens no file outside the directory of the source, and none of a pipeline', function (string $path) {
+    $this->github->put($path, "a: 1\n");
+    expect(($this->code)(fn () => ($this->git)()->open($path)))->toBe(ErrorCode::NotFound)
+        ->and(($this->code)(fn () => ($this->git)()->propose($path, sha1("blob 5\0a: 1\n"), "a: 2\n", '')))->toBe(ErrorCode::NotFound);
+})->with(['apps/api/api.yaml', 'apps/website.yaml', 'apps/web/.github/workflows/x.yml', 'apps/web/azure-pipelines.yml', 'apps/web/.gitlab-ci.yml']);
+
+it('opens no pipeline when the source is the whole repository', function (string $path, bool $isOpen) {
+    ($this->application)(['spec' => ['source' => ['path' => '.']]]);
+    $this->github->put($path, "a: 1\n");
+    expect(($this->code)(fn () => ($this->git)()->open($path)))->toBe($isOpen ? null : ErrorCode::NotFound);
+})->with([['.github/workflows/x.yml', false], ['.gitea/workflows/x.yaml', false], ['.gitlab-ci.yml', false], ['bitbucket-pipelines.yml', false], ['my-azure-pipelines.yml', true], ['web/a.yaml', true]]);
+
+it('lets only an admin change a repository', function () {
+    $member = AccessWorld::user($this->cluster->team, 'member', [['scope' => 'team', 'levels' => ['read', 'write', 'deploy']]]);
+    expect(($this->code)(fn () => EditGit::for($member, $this->cluster->team_id, ($this->object)())))->toBe(ErrorCode::Forbidden)
+        ->and(($this->code)(fn () => EditGit::for(AccessWorld::user($this->cluster->team, 'admin'), $this->cluster->team_id, ($this->object)())))->toBeNull();
+});
+
+it('trusts no application that only says that it deploys the object', function () {
+    GitWorld::argo($this->fake, namespace: 'team-a');
+    ($this->sync)();
+    expect(($this->code)(fn () => ($this->git)()))->toBe(ErrorCode::Refused);
+    $this->fake->change(new ObjectRef('apps/v1', 'Deployment', 'web', 'shop'), fn (array $live): array => array_replace_recursive($live, ['metadata' => ['annotations' => ['argocd.argoproj.io/tracking-id' => 'team-a_web:apps/Deployment:shop/web']]]));
+    ($this->application)(['spec' => ['source' => ['path' => 'real']]]);
+    ($this->sync)();
+    expect(($this->git)()->location()->path)->toBe('apps/web');
+});
+
+it('trusts no release that does not have the object', function (array $metadata, array $release, bool $isIts) {
+    $live = GitWorld::fluxHelm($this->fake);
+    $this->fake->change(new ObjectRef('helm.toolkit.fluxcd.io/v2', 'HelmRelease', 'api', 'shop'), fn (array $object): array => array_replace_recursive($object, ['spec' => ['suspend' => true]], $release));
+    $this->fake->change(new ObjectRef('apps/v1', 'Deployment', 'api', 'shop'), fn (array $object): array => array_replace_recursive($object, ['metadata' => $metadata]));
+    ($this->sync)();
+    expect(($this->code)(fn () => EditGit::for($this->user, $this->cluster->team_id, ($this->object)($live))))->toBe($isIts ? null : ErrorCode::Refused);
+})->with([
+    'its own' => [[], [], true],
+    'the release of another' => [['annotations' => ['meta.helm.sh/release-name' => 'db']], [], false],
+    'another namespace' => [['annotations' => ['meta.helm.sh/release-namespace' => 'other']], [], false],
+    'a name of its own' => [['annotations' => ['meta.helm.sh/release-name' => 'db']], ['spec' => ['releaseName' => 'db']], true],
+    'a target namespace' => [['annotations' => ['meta.helm.sh/release-name' => 'shop-api']], ['spec' => ['targetNamespace' => 'shop']], true],
+    'in the inventory' => [[], ['status' => ['inventory' => ['entries' => [['id' => 'shop_api_apps_Deployment', 'v' => 'v1']]]]], true],
+    'not in the inventory' => [[], ['status' => ['inventory' => ['entries' => [['id' => 'shop_db_apps_Deployment', 'v' => 'v1']]]]], false],
+    'a Kustomization that does not have it' => [['labels' => ['kustomize.toolkit.fluxcd.io/name' => 'apps', 'kustomize.toolkit.fluxcd.io/namespace' => 'flux-system']], [], false],
+]);
+
+it('is only paused when both that deploy it are', function () {
+    $live = GitWorld::fluxHelm($this->fake);
+    $this->fake->change(new ObjectRef('helm.toolkit.fluxcd.io/v2', 'HelmRelease', 'api', 'shop'), fn (array $object): array => array_replace_recursive($object, ['spec' => ['suspend' => true]]));
+    $this->fake->change(new ObjectRef('apps/v1', 'Deployment', 'api', 'shop'), fn (array $object): array => array_replace_recursive($object, ['metadata' => ['labels' => ['kustomize.toolkit.fluxcd.io/name' => 'apps', 'kustomize.toolkit.fluxcd.io/namespace' => 'flux-system']]]));
+    $kustomization = fn (array $more) => $this->fake->change(new ObjectRef('kustomize.toolkit.fluxcd.io/v1', 'Kustomization', 'apps', 'flux-system'), fn (array $object): array => array_replace_recursive($object, $more));
+    $kustomization(['status' => ['inventory' => ['entries' => [1 => ['id' => 'shop_api_apps_Deployment', 'v' => 'v1']]]]]);
+    ($this->sync)();
+    expect(EditGit::for($this->user, $this->cluster->team_id, ($this->object)($live))->source->isPaused)->toBeFalse();
+    $kustomization(['spec' => ['suspend' => true]]);
+    expect(EditGit::for($this->user, $this->cluster->team_id, ($this->object)($live))->source->isPaused)->toBeTrue();
+});
+
+it('shows no password of a repository', function (string $url, string $shown) {
+    expect(GitLocation::of($url, 'HEAD', '')->url)->toBe($shown)->and(GitLocation::of($url, 'HEAD', '')->repository()['name'])->toBe('acme/deploy');
+})->with([
+    ['https://me:secret@github.com/acme/deploy.git', 'https://github.com/acme/deploy.git'],
+    ['https://secret@github.com/acme/deploy', 'https://github.com/acme/deploy'],
+    ['https://a:b@c@github.com/acme/deploy', 'https://github.com/acme/deploy'],
+    ['ssh://git:secret@github.com:22/acme/deploy', 'ssh://git@github.com:22/acme/deploy'],
+    ['ssh://git@github.com:22/acme/deploy', 'ssh://git@github.com:22/acme/deploy'],
+    ['git@github.com:acme/deploy', 'git@github.com:acme/deploy'],
+]);

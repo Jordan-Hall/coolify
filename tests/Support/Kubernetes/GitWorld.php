@@ -46,7 +46,7 @@ final class GitWorld
         self::sources($cluster, 'shop_api_helm.toolkit.fluxcd.io_HelmRelease');
         $cluster->put(['apiVersion' => 'helm.toolkit.fluxcd.io/v2', 'kind' => 'HelmRelease', 'metadata' => ['name' => 'api', 'namespace' => 'shop', 'labels' => ['kustomize.toolkit.fluxcd.io/name' => 'apps', 'kustomize.toolkit.fluxcd.io/namespace' => 'flux-system']], 'spec' => ['interval' => '1m']]);
 
-        return $cluster->put(['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'metadata' => ['name' => 'api', 'namespace' => 'shop', 'labels' => ['helm.toolkit.fluxcd.io/name' => 'api', 'helm.toolkit.fluxcd.io/namespace' => 'shop']], 'spec' => ['replicas' => 1]]);
+        return $cluster->put(['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'metadata' => ['name' => 'api', 'namespace' => 'shop', 'annotations' => ['meta.helm.sh/release-name' => 'api', 'meta.helm.sh/release-namespace' => 'shop'], 'labels' => ['helm.toolkit.fluxcd.io/name' => 'api', 'helm.toolkit.fluxcd.io/namespace' => 'shop']], 'spec' => ['replicas' => 1]]);
     }
 
     public static function app(Team $team, string $name = 'deploy'): GithubApp

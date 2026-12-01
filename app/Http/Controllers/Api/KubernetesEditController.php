@@ -197,8 +197,6 @@ class KubernetesEditController extends Controller
     private function edit(Request $request, string $cluster, string $uid, Closure $do): JsonResponse
     {
         $object = $this->find($this->cluster($request, $cluster), $uid, gone: true);
-        // A wrong file takes a static pod out of the cluster, and has to be undone even so.
-        abort_if($object->trashed() && ! EditTarget::isStaticPod($object), 404, 'Object not found.');
         if (! $this->tokenCan($request, Ability::Change)) {
             return $this->missing(Ability::Change);
         }
