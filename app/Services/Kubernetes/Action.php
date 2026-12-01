@@ -62,6 +62,17 @@ final readonly class Action
         return new self('evict');
     }
 
+    /**
+     * Changes what a container of a running pod gets, without a restart.
+     *
+     * @param  array<string, ?string>  $requests  A null takes the amount away.
+     * @param  array<string, ?string>  $limits
+     */
+    public static function resize(string $container, array $requests, array $limits): self
+    {
+        return new self('resize', ['container' => $container, 'requests' => (object) $requests, 'limits' => (object) $limits]);
+    }
+
     /** With $orphan, the objects that it owns stay. */
     public static function delete(?int $graceSeconds = null, bool $orphan = false): self
     {

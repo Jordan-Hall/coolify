@@ -8,6 +8,7 @@ use App\Actions\Kubernetes\DeployWorkload;
 use App\Actions\Kubernetes\MoveWorkload;
 use App\Actions\Kubernetes\ReadWorkloadLogs;
 use App\Actions\Kubernetes\ReleaseWorkload;
+use App\Actions\Kubernetes\ResizeWorkload;
 use App\Actions\Kubernetes\SaveWorkload;
 use App\Actions\Kubernetes\SwitchMaintenance;
 use App\Actions\Node\UpdateNodeWorkloadDomains;
@@ -405,6 +406,37 @@ class KubernetesApplicationsController extends Controller
 
             return response()->json(['is_maintenance_enabled' => $workload->refresh()->is_maintenance_enabled]);
         });
+    }
+
+    #[OA\Post(
+        summary: 'Resize the running pods',
+        description: 'Gives the running pods the saved CPU and memory, at once and without a restart. New pods get them with the next deployment.',
+        path: '/kubernetes/applications/{uuid}/resize',
+        operationId: 'resize-kubernetes-application',
+        security: [['bearerAuth' => []]],
+        tags: ['Kubernetes'],
+        parameters: [
+            new OA\Parameter(name: 'uuid', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'What came of each pod.', content: new OA\JsonContent(type: 'array', items: new OA\Items(type: 'object', properties: [
+                new OA\Property(property: 'pod', type: 'string'),
+                new OA\Property(property: 'result', type: 'string', enum: ['resized', 'in_progress', 'deferred', 'infeasible', 'failed']),
+                new OA\Property(property: 'message', type: 'string', nullable: true),
+            ]))),
+            new OA\Response(response: 401, ref: '#/components/responses/401'),
+            new OA\Response(response: 403, description: 'Not allowed for the token, the user or the team, or in this namespace.'),
+            new OA\Response(response: 404, ref: '#/components/responses/404'),
+            new OA\Response(response: 409, description: 'It cannot be done as it is now.'),
+            new OA\Response(response: 422, ref: '#/components/responses/422'),
+        ]
+    )]
+    public function resize(string $uuid): JsonResponse
+    {
+        $workload = $this->workload($uuid, 'update');
+        $this->authorize('deploy', $workload);
+
+        return $this->answer(fn (): JsonResponse => response()->json(ResizeWorkload::run($workload)));
     }
 
     #[OA\Get(

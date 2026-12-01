@@ -44,6 +44,7 @@ final class OperatorManifest
             // The variables of an application are Secrets.
             'deploy' => [
                 $rule([''], ['secrets'], ['get', 'create', 'patch', 'delete']),
+                $rule([''], ['pods/resize'], ['patch']),
             ],
             'servers' => [
                 $rule([''], ['nodes'], ['patch', 'update']),

@@ -589,6 +589,14 @@ pub enum Action {
         image: String,
         target: String,
     },
+    /// Changes what a container of a running pod gets, without a restart. A null takes the amount away.
+    Resize {
+        container: String,
+        #[serde(default)]
+        requests: BTreeMap<String, Option<String>>,
+        #[serde(default)]
+        limits: BTreeMap<String, Option<String>>,
+    },
 }
 
 #[derive(Debug, Serialize)]
@@ -637,6 +645,13 @@ fn label_key(key: &str) -> bool {
     }
 }
 
+/// A positive amount, such as 250m or 1.5Gi.
+fn quantity(text: &str) -> bool {
+    text.len() <= 32
+        && text.starts_with(|c: char| c.is_ascii_digit())
+        && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '.')
+}
+
 /// What the cluster would refuse anyway, but here with a message that says why, and without a trip.
 fn check(action: &Action) -> Result<(), Error> {
     match action {
@@ -663,6 +678,25 @@ fn check(action: &Action) -> Result<(), Error> {
             if image.is_empty() || image.len() > MAX_IMAGE || image.chars().any(char::is_whitespace)
             {
                 return Err(Error::invalid("The image is not valid."));
+            }
+        }
+        Action::Resize {
+            container,
+            requests,
+            limits,
+        } => {
+            if !dns_label(container) {
+                return Err(Error::invalid("The name of a container is not valid."));
+            }
+            let mut amounts = requests.iter().chain(limits).peekable();
+            let ok = amounts.peek().is_some()
+                && amounts.all(|(kind, amount)| {
+                    // Only these two can change while a container runs.
+                    matches!(kind.as_str(), "cpu" | "memory")
+                        && amount.as_deref().is_none_or(quantity)
+                });
+            if !ok {
+                return Err(Error::invalid("Give amounts of cpu and memory."));
             }
         }
         _ => {}
@@ -762,6 +796,27 @@ pub async fn act(session: &Session, request: Act) -> Result<Receipt, Error> {
             });
             json!({"spec": {"ephemeralContainers": [container]}})
         }
+        (
+            Action::Resize {
+                container,
+                requests,
+                limits,
+            },
+            "Pod",
+        ) => {
+            if !offer.subresources.iter().any(|s| s == "resize") {
+                return Err(Error::invalid(
+                    "This cluster cannot resize a running pod. It needs Kubernetes 1.33 or later.",
+                ));
+            }
+            let mut resources = json!({});
+            for (kind, amounts) in [("requests", requests), ("limits", limits)] {
+                if !amounts.is_empty() {
+                    resources[kind] = json!(amounts);
+                }
+            }
+            json!({"spec": {"containers": [{"name": container, "resources": resources}]}})
+        }
         _ => {
             let text = format!("A {} cannot do this.", offer.resource.kind);
             return Err(Error::invalid(text));
@@ -775,6 +830,7 @@ pub async fn act(session: &Session, request: Act) -> Result<Receipt, Error> {
     }
     let (path, content) = match action {
         Action::Debug { .. } => (format!("{path}/ephemeralcontainers"), STRATEGIC),
+        Action::Resize { .. } => (format!("{path}/resize"), STRATEGIC),
         _ => (path, MERGE),
     };
     let query = format!("{path}?fieldManager={MANAGER}");
@@ -1007,6 +1063,7 @@ mod tests {
             ),
             "/api/v1" => list(json!([
                 entry("pods", "Pod", true),
+                entry("pods/resize", "Pod", true),
                 entry("nodes", "Node", false),
                 entry("secrets", "Secret", true),
                 entry("configmaps", "ConfigMap", true),
@@ -1738,6 +1795,44 @@ mod tests {
             let error = api.act("v1", "Pod", action).await.unwrap_err();
             assert_eq!(error.code, Code::Conflict);
         }
+    }
+
+    #[tokio::test]
+    async fn resizes_the_pod_that_was_shown() {
+        let api = api(json!({}), none);
+        let action = json!({"type": "resize", "container": "web",
+            "requests": {"cpu": "250m", "memory": "1.5Gi"}, "limits": {"cpu": null}});
+        api.act("v1", "Pod", action).await.unwrap();
+        let sent = api.sent().remove(0);
+        assert_eq!(sent.method, "PATCH");
+        assert_eq!(sent.path, "/api/v1/namespaces/n/pods/a/resize");
+        assert_eq!(sent.body["metadata"]["uid"], "u1");
+        let expected = json!({"containers": [{"name": "web", "resources": {
+            "requests": {"cpu": "250m", "memory": "1.5Gi"}, "limits": {"cpu": null},
+        }}]});
+        assert_eq!(sent.body["spec"], expected);
+    }
+
+    #[tokio::test]
+    async fn refuses_a_resize_that_is_not_valid_or_has_no_pod() {
+        let api = api(json!({}), none);
+        let bad = [
+            json!({"type": "resize", "container": "web"}),
+            json!({"type": "resize", "container": "We b", "limits": {"cpu": "1"}}),
+            json!({"type": "resize", "container": "web", "limits": {"nvidia.com/gpu": "1"}}),
+            json!({"type": "resize", "container": "web", "limits": {"cpu": ""}}),
+            json!({"type": "resize", "container": "web", "limits": {"cpu": "-1"}}),
+            json!({"type": "resize", "container": "web", "requests": {"cpu": "1"}, "limits": {"memory": "1 Gi"}}),
+            json!({"type": "resize", "container": "web", "limits": {"memory": "1".repeat(33)}}),
+        ];
+        for action in bad {
+            let error = api.act("v1", "Pod", action.clone()).await.unwrap_err();
+            assert_eq!(error.code, Code::Invalid, "{action}");
+        }
+        let good = json!({"type": "resize", "container": "web", "limits": {"cpu": "1"}});
+        let error = api.act("apps/v1", "Deployment", good).await.unwrap_err();
+        assert_eq!(error.code, Code::Invalid);
+        assert!(api.sent().is_empty());
     }
 
     fn scale_of(uid: &str, version: &str) -> Value {

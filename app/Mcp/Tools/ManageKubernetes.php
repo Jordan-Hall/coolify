@@ -47,6 +47,9 @@ class ManageKubernetes extends RestActionTool
             'manifest' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/manifest', 'ability' => 'write', 'description' => 'what an edit of the object changes, often its parent, with its version'],
             'review_edit' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/edit/review', 'ability' => 'write', 'description' => 'what an edit would do. data: manifest, version'],
             'edit' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/edit', 'ability' => 'write', 'confirm' => true, 'description' => 'data: manifest, version and the consent of the review. Show a person the warnings first'],
+            'adoption' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/adoption', 'ability' => 'write', 'description' => 'what Coolify could take over of a workload, and why not the rest. data: container'],
+            'review_adoption' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/adoption/review', 'ability' => 'write', 'description' => 'check that an adoption would change no pod. data: container, fields'],
+            'adopt' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/adoption', 'ability' => 'write', 'confirm' => true, 'description' => 'take over fields without a restart. Needs the deploy ability too. data: environment_uuid, name, container, fields (image, replicas, resources, env)'],
             'revisions' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/revisions', 'ability' => 'write', 'description' => 'what Coolify edited of the object'],
             'review_undo' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo/review', 'ability' => 'write', 'description' => 'what an undo would do'],
             'undo' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo', 'ability' => 'write', 'confirm' => true, 'description' => 'take back an edit. data: the consent of the review'],
@@ -80,6 +83,6 @@ class ManageKubernetes extends RestActionTool
 
     protected function dataDescription(): string
     {
-        return 'replicas (scale), key and value (label), orphan (delete), manifest and version (review_edit, edit), consent (edit, undo, upgrade_release, undo_release), values, revision and chart {url, username, password or package in base64} (review_release, upgrade_release), path, version, text, title, location and app (the git actions).';
+        return 'replicas (scale), key and value (label), orphan (delete), manifest and version (review_edit, edit), consent (edit, undo, upgrade_release, undo_release), values, revision and chart {url, username, password or package in base64} (review_release, upgrade_release), path, version, text, title, location and app (the git actions), container, fields, environment_uuid and name (the adoption actions).';
     }
 }

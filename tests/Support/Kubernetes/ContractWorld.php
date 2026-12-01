@@ -82,17 +82,17 @@ class ContractWorld
     }
 
     /** A running pod that writes the lines. */
-    public function pod(string $name, array $lines): void
+    public function pod(string $name, array $lines, ?array $resources = null): void
     {
         if ($this->fake) {
-            $this->fake->pod($this->namespace, $name, $lines);
+            $this->fake->pod($this->namespace, $name, $lines, spec: $resources === null ? [] : ['containers' => [['name' => 'main', 'image' => 'busybox', 'resources' => $resources]]]);
 
             return;
         }
         $script = implode('', array_map(fn (string $line): string => 'echo '.escapeshellarg($line).'; ', $lines)).'exec sleep 3600';
         $this->outside(['apiVersion' => 'v1', 'kind' => 'Pod', 'metadata' => ['name' => $name, 'namespace' => $this->namespace], 'spec' => [
             'terminationGracePeriodSeconds' => 0,
-            'containers' => [['name' => 'main', 'image' => 'busybox', 'command' => ['sh', '-c', $script]]],
+            'containers' => [['name' => 'main', 'image' => 'busybox', 'command' => ['sh', '-c', $script]] + array_filter(['resources' => $resources])],
         ]]);
         $this->kubectl(['wait', '--for=condition=Ready', "pod/$name", '-n', $this->namespace, '--timeout=180s']);
     }

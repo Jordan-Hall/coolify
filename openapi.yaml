@@ -15071,6 +15071,171 @@ paths:
       security:
         -
           bearerAuth: []
+  '/kubernetes/{cluster_uuid}/objects/{object_uid}/adoption':
+    get:
+      tags:
+        - Kubernetes
+      summary: 'Get what can be adopted'
+      description: 'What Coolify could take over of a Deployment, a StatefulSet or a DaemonSet, and why not the rest. Nothing changes.'
+      operationId: get-kubernetes-adoption
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: object_uid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: container
+          in: query
+          description: 'The container. The default is the first one.'
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'The fields.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          description: 'Not allowed for the token, the user or the team, or in this namespace.'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: 'It cannot be done as it is now.'
+        '422':
+          $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
+    post:
+      tags:
+        - Kubernetes
+      summary: Adopt
+      description: 'Takes over the fields, as an application of the environment. No pod restarts.'
+      operationId: adopt-kubernetes-object
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: object_uid
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              required:
+                - environment_uuid
+                - name
+                - container
+                - fields
+              properties:
+                environment_uuid:
+                  type: string
+                name:
+                  type: string
+                container:
+                  type: string
+                fields:
+                  type: array
+                  items: { type: string, enum: [image, replicas, resources, env] }
+              type: object
+      responses:
+        '201':
+          description: 'The application.'
+          content:
+            application/json:
+              schema:
+                properties:
+                  uuid: { type: string }
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          description: 'Not allowed for the token, the user or the team, or in this namespace.'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: 'It cannot be done as it is now.'
+        '422':
+          $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/{cluster_uuid}/objects/{object_uid}/adoption/review':
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Review an adoption'
+      description: 'Ask the cluster what an adoption would do. Nothing changes. It is refused when any pod would change.'
+      operationId: review-kubernetes-adoption
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: object_uid
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              required:
+                - container
+                - fields
+              properties:
+                container:
+                  type: string
+                fields:
+                  type: array
+                  items: { type: string, enum: [image, replicas, resources, env] }
+              type: object
+      responses:
+        '200':
+          description: 'No pod would change.'
+          content:
+            application/json:
+              schema:
+                properties:
+                  message: { type: string }
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          description: 'Not allowed for the token, the user or the team, or in this namespace.'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: 'It cannot be done as it is now.'
+        '422':
+          $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
   /kubernetes/applications:
     get:
       tags:
@@ -15518,6 +15683,43 @@ paths:
           $ref: '#/components/responses/401'
         '404':
           $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/applications/{uuid}/resize':
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Resize the running pods'
+      description: 'Gives the running pods the saved CPU and memory, at once and without a restart. New pods get them with the next deployment.'
+      operationId: resize-kubernetes-application
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'What came of each pod.'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  properties: { pod: { type: string }, result: { type: string, enum: [resized, in_progress, deferred, infeasible, failed] }, message: { type: [string, 'null'] } }
+                  type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          description: 'Not allowed for the token, the user or the team, or in this namespace.'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: 'It cannot be done as it is now.'
         '422':
           $ref: '#/components/responses/422'
       security:

@@ -365,7 +365,7 @@ it('runs a command and gives its exact bytes', function (string $kind) {
     // A command has the time that its caller gives, whether that is less or more than the usual minute.
     $timed = fn (int $seconds, string $sleep) => $world->gateway->run($world->cluster, $container, ['sleep', $sleep], seconds: $seconds);
     expect(refusal(fn () => $timed(2, '30')))->not->toBeNull()
-        ->and($timed(120, '70')->successful())->toBeTrue();
+        ->and($timed(120, $kind === 'fake' ? '1' : '70')->successful())->toBeTrue();
     $failed = $run(['sh', '-c', 'echo out; echo wrong >&2; exit 3']);
     expect([$failed->exitCode, $failed->output, trim($failed->error), $failed->successful()])->toBe([3, "out\n", 'wrong', false])
         ->and(refusal(fn () => $run([]))?->reason)->toBe(ErrorCode::Invalid)
@@ -418,6 +418,25 @@ it('adds a debug container to a running pod, and runs a command in it', function
 
     expect($world->eventually(fn () => array_key_exists('running', $state())))->toBeTrue()
         ->and($world->gateway->run($world->cluster, new Container($world->namespace, 'worker', $uid, 'debug-1'), ['echo', 'here'])->output)->toBe("here\n");
+})->with('worlds');
+
+it('resizes a running pod without a restart', function (string $kind) {
+    $world = world($kind);
+    $world->pod('worker', [], ['requests' => ['cpu' => '20m', 'memory' => '16Mi'], 'limits' => ['cpu' => '200m', 'memory' => '64Mi']]);
+    $ref = new ObjectRef('v1', 'Pod', 'worker', $world->namespace);
+    $before = $world->gateway->read($world->cluster, $ref);
+    $world->gateway->act($world->cluster, $ref, $before['metadata']['uid'], Action::resize('main', ['cpu' => '30m'], ['memory' => '96Mi']));
+    $live = fn () => $world->gateway->read($world->cluster, $ref);
+    expect($live()['spec']['containers'][0]['resources'])->toEqual(['requests' => ['cpu' => '30m', 'memory' => '16Mi'], 'limits' => ['cpu' => '200m', 'memory' => '96Mi']]);
+    if ($kind !== 'fake') {
+        // What the container has in fact, and that nothing waits.
+        expect($world->eventually(fn () => ($live()['status']['containerStatuses'][0]['resources']['limits']['memory'] ?? null) === '96Mi'
+            && ($live()['status']['observedGeneration'] ?? 0) >= $live()['metadata']['generation']))->toBeTrue();
+    }
+    expect([$live()['metadata']['uid'], $live()['status']['containerStatuses'][0]['restartCount']])->toBe([$before['metadata']['uid'], 0]);
+
+    $error = refusal(fn () => $world->gateway->act($world->cluster, $ref, 'another', Action::resize('main', ['cpu' => '40m'], [])));
+    expect($error?->reason)->toBeIn([ErrorCode::Conflict, ErrorCode::NotFound]);
 })->with('worlds');
 
 it('tells that an image has no shell, and reads its files through a debug container', function () {

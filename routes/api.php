@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\HetznerController;
 use App\Http\Controllers\Api\HostingerController;
 use App\Http\Controllers\Api\InstanceEmailSettingsController;
 use App\Http\Controllers\Api\IntegrationTokensController;
+use App\Http\Controllers\Api\KubernetesAdoptionController;
 use App\Http\Controllers\Api\KubernetesApplicationsController;
 use App\Http\Controllers\Api\KubernetesController;
 use App\Http\Controllers\Api\KubernetesDeploymentsController;
@@ -668,6 +669,7 @@ Route::group([
     Route::post('/applications/{uuid}/stop', [KubernetesApplicationsController::class, 'stop'])->middleware(['api.ability:deploy']);
     Route::post('/applications/{uuid}/restart', [KubernetesApplicationsController::class, 'restart'])->middleware(['api.ability:deploy']);
     Route::post('/applications/{uuid}/maintenance', [KubernetesApplicationsController::class, 'maintenance'])->middleware(['api.ability:write', 'api.ability:deploy']);
+    Route::post('/applications/{uuid}/resize', [KubernetesApplicationsController::class, 'resize'])->middleware(['api.ability:write', 'api.ability:deploy']);
     Route::get('/applications/{uuid}/logs', [KubernetesApplicationsController::class, 'logs'])->middleware(['api.ability:read:sensitive']);
     Route::post('/applications/{uuid}/move', [KubernetesApplicationsController::class, 'move'])->middleware(['api.ability:write']);
     Route::get('/applications/{uuid}/tags', [KubernetesApplicationsController::class, 'tags'])->middleware(['api.ability:read']);
@@ -714,6 +716,9 @@ Route::group([
     Route::get('/{cluster_uuid}/objects/{object_uid}/release/revisions', [KubernetesReleaseController::class, 'revisions'])->middleware(['api.ability:write']);
     Route::post('/{cluster_uuid}/objects/{object_uid}/release/revisions/{revision_uuid}/undo/review', [KubernetesReleaseController::class, 'reviewUndo'])->middleware(['api.ability:write']);
     Route::post('/{cluster_uuid}/objects/{object_uid}/release/revisions/{revision_uuid}/undo', [KubernetesReleaseController::class, 'undo'])->middleware(['api.ability:write']);
+    Route::get('/{cluster_uuid}/objects/{object_uid}/adoption', [KubernetesAdoptionController::class, 'show'])->middleware(['api.ability:write']);
+    Route::post('/{cluster_uuid}/objects/{object_uid}/adoption/review', [KubernetesAdoptionController::class, 'review'])->middleware(['api.ability:write']);
+    Route::post('/{cluster_uuid}/objects/{object_uid}/adoption', [KubernetesAdoptionController::class, 'store'])->middleware(['api.ability:write']);
     Route::get('/{cluster_uuid}/objects/{object_uid}/manifest', [KubernetesEditController::class, 'manifest'])->middleware(['api.ability:write']);
     Route::post('/{cluster_uuid}/objects/{object_uid}/edit/review', [KubernetesEditController::class, 'review'])->middleware(['api.ability:write']);
     Route::post('/{cluster_uuid}/objects/{object_uid}/edit', [KubernetesEditController::class, 'apply'])->middleware(['api.ability:write']);

@@ -31,6 +31,7 @@ use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Symfony\Component\Yaml\Yaml;
@@ -353,6 +354,15 @@ class FakeKubernetesGateway implements KubernetesGateway
 
                 return $live;
             },
+            $action->type === 'resize' && $object->kind === 'Pod' => function (array $live) use ($action): array {
+                foreach ($live['spec']['containers'] as &$container) {
+                    foreach ($container['name'] === $action->options['container'] ? ['requests', 'limits'] : [] as $kind) {
+                        $container['resources'][$kind] = array_filter([...$container['resources'][$kind] ?? [], ...(array) $action->options[$kind]], fn (?string $amount): bool => $amount !== null);
+                    }
+                }
+
+                return $live;
+            },
             $action->type === 'evict' && $object->kind === 'Pod', $action->type === 'delete' => null,
             default => throw new KubernetesException(ErrorCode::Invalid, "A {$object->kind} cannot do this."),
         };
@@ -419,7 +429,11 @@ class FakeKubernetesGateway implements KubernetesGateway
             return ($this->answer)($command, $input);
         }
         // The same programs as in a container, on this machine.
-        $result = Process::timeout(60)->input($input)->run($command);
+        try {
+            $result = Process::timeout($seconds ?? 60)->input($input)->run($command);
+        } catch (ProcessTimedOutException) {
+            throw new KubernetesException(ErrorCode::Unreachable, 'The command took too long.');
+        }
 
         return new CommandResult($result->exitCode(), $result->output(), $result->errorOutput(), false);
     }

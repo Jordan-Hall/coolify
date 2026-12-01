@@ -73,7 +73,10 @@ it('allows applications in a namespace apart from changes and terminals', functi
 
 it('gives applications their Secrets in the namespace, and cannot list those of others', function () {
     [$role, $binding] = OperatorManifest::objects('deploy', 'shop');
-    expect($role['rules'])->toBe([['apiGroups' => [''], 'resources' => ['secrets'], 'verbs' => ['get', 'create', 'patch', 'delete']]])
+    expect($role['rules'])->toBe([
+        ['apiGroups' => [''], 'resources' => ['secrets'], 'verbs' => ['get', 'create', 'patch', 'delete']],
+        ['apiGroups' => [''], 'resources' => ['pods/resize'], 'verbs' => ['patch']],
+    ])
         ->and($binding['kind'])->toBe('RoleBinding')->and($binding['metadata']['namespace'])->toBe('shop');
 });
 
