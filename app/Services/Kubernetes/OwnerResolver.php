@@ -8,12 +8,12 @@ final class OwnerResolver
     public const string WORKLOAD_LABEL = 'coolify.io/workload';
 
     /** Operators by the group of the kind that they own objects with. */
-    private const array OPERATORS = [
+    public const array OPERATORS = [
         'postgresql.cnpg.io' => 'CloudNativePG', 'pingcap.com' => 'TiDB Operator', 'core.pingcap.com' => 'TiDB Operator', 'longhorn.io' => 'Longhorn',
         'cert-manager.io' => 'cert-manager', 'acme.cert-manager.io' => 'cert-manager', 'monitoring.coreos.com' => 'Prometheus Operator',
         'redis.redis.opstreelabs.in' => 'Redis Operator', 'k8s.mariadb.com' => 'MariaDB Operator', 'mysql.oracle.com' => 'MySQL Operator',
         'psmdb.percona.com' => 'Percona Operator', 'pxc.percona.com' => 'Percona Operator', 'mongodbcommunity.mongodb.com' => 'MongoDB Operator',
-        'kafka.strimzi.io' => 'Strimzi', 'ceph.rook.io' => 'Rook', 'minio.min.io' => 'MinIO Operator', 'argoproj.io' => 'Argo',
+        'kafka.strimzi.io' => 'Strimzi', 'ceph.rook.io' => 'Rook', 'minio.min.io' => 'MinIO Operator', 'argoproj.io' => 'Argo', 'application.kubero.dev' => 'Kubero', 'k8s.keycloak.org' => 'Keycloak Operator',
         'helm.cattle.io' => 'Helm controller', 'upgrade.cattle.io' => 'System Upgrade Controller', 'k3s.cattle.io' => 'K3s',
         'kubevirt.io' => 'KubeVirt', 'keda.sh' => 'KEDA', 'serving.knative.dev' => 'Knative', 'surrealdb.com' => 'SurrealDB Operator',
         'acid.zalan.do' => 'Postgres Operator', 'elasticsearch.k8s.elastic.co' => 'ECK', 'rabbitmq.com' => 'RabbitMQ Operator',
@@ -117,12 +117,12 @@ final class OwnerResolver
         return ['root_uid' => $rootUid, 'ownership' => $ownership, 'controller' => $controller];
     }
 
-    private static function group(string $apiVersion): string
+    public static function group(string $apiVersion): string
     {
         return str_contains($apiVersion, '/') ? strstr($apiVersion, '/', true) : '';
     }
 
-    private static function isBuiltIn(string $group): bool
+    public static function isBuiltIn(string $group): bool
     {
         return ! str_contains($group, '.') || (str_ends_with($group, '.k8s.io') && ! isset(self::OPERATORS[$group]) && $group !== 'gateway.networking.k8s.io');
     }

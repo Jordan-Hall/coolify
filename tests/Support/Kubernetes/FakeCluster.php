@@ -77,6 +77,13 @@ class FakeCluster
         $this->change(new ObjectRef('v1', 'Node', 'node-1'), fn (array $node): array => $node + ['status' => ['conditions' => [['type' => 'Ready', 'status' => 'True']]]]);
     }
 
+    /** Adds a kind, as a CustomResourceDefinition does. */
+    public function kind(string $apiVersion, string $plural, string $kind): void
+    {
+        [$group, $version] = explode('/', $apiVersion);
+        $this->resources[] = new ApiResource($group, $version, $plural, $kind, true, ['create', 'delete', 'get', 'list', 'patch', 'update', 'watch'], ['status'], true);
+    }
+
     public function resource(string $apiVersion, string $kind): ApiResource
     {
         return array_find($this->resources, fn (ApiResource $r): bool => $r->apiVersion() === $apiVersion && $r->kind === $kind)

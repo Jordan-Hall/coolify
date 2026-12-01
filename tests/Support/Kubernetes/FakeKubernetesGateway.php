@@ -135,6 +135,9 @@ class FakeKubernetesGateway implements KubernetesGateway
         return $contents ? $live : $this->withoutContents($live);
     }
 
+    /** Why the cluster takes no edit, though its check said yes. */
+    public ?KubernetesException $refuseReplace = null;
+
     public function manifest(KubernetesCluster $cluster, ObjectRef $object, bool $contents = false): Manifest
     {
         $live = $this->cluster($cluster)->get($object);
@@ -151,6 +154,9 @@ class FakeKubernetesGateway implements KubernetesGateway
         $before = $fake->get($object);
         if ($before['metadata']['uid'] !== $uid || $before['metadata']['resourceVersion'] !== $resourceVersion) {
             throw new KubernetesException(ErrorCode::Conflict, 'The object changed since it was shown.');
+        }
+        if (! $dry && $this->refuseReplace !== null) {
+            throw $this->refuseReplace;
         }
         if (! $dry) {
             $this->sent[] = ['replace', $cluster->uuid, $object, $manifest];

@@ -52,18 +52,3 @@ it('changes a place, and only that place', function () {
         ->and($manifest->get(['spec', 'nothing', 'here']))->toBeNull()
         ->and(fn () => $manifest->with(['spec', 'template', 'spec', 'containers', 3, 'image'], 'x'))->toThrow(KubernetesException::class);
 });
-
-it('knows whether two objects are the same to a person', function () {
-    $json = json_decode(MANIFEST_JSON, true);
-    $same = $json;
-    $same['metadata']['resourceVersion'] = '99';
-    $same['metadata']['annotations']['deployment.kubernetes.io/revision'] = '4';
-    $same['status'] = ['replicas' => 9];
-    $other = $json;
-    $other['metadata']['annotations'] = ['a' => 'b'];
-    $essence = fn (array $one): string => Manifest::fromJson(json_encode($one))->essence();
-
-    expect($essence($same))->toBe($essence($json))
-        ->and($essence(array_reverse($json)))->toBe($essence($json))
-        ->and($essence($other))->not->toBe($essence($json));
-});

@@ -89,7 +89,12 @@ final readonly class Manifest
             unset($object->metadata->$field);
         }
 
-        return Yaml::dump($object, 20, 2, Yaml::DUMP_OBJECT_AS_MAP | Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK | Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE);
+        return self::dump($object);
+    }
+
+    public static function dump(array|stdClass $value): string
+    {
+        return Yaml::dump($value, 20, 2, Yaml::DUMP_OBJECT_AS_MAP | Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK | Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE);
     }
 
     public function ref(): ObjectRef
@@ -161,26 +166,6 @@ final readonly class Manifest
         };
 
         return self::of($set($object, $path));
-    }
-
-    /** The part that people decide about: two objects with the same one are the same to them. */
-    public function essence(): string
-    {
-        $object = $this->array();
-        unset($object['status'], $object['metadata']['resourceVersion'], $object['metadata']['generation'], $object['metadata']['managedFields'],
-            $object['metadata']['annotations']['deployment.kubernetes.io/revision'], $object['metadata']['annotations']['kubectl.kubernetes.io/last-applied-configuration']);
-        if (($object['metadata']['annotations'] ?? null) === []) {
-            unset($object['metadata']['annotations']);
-        }
-        $sort = function (array &$value) use (&$sort): void {
-            array_is_list($value) ?: ksort($value);
-            foreach ($value as &$one) {
-                is_array($one) && $sort($one);
-            }
-        };
-        $sort($object);
-
-        return hash('sha256', json_encode($object, JSON_THROW_ON_ERROR));
     }
 
     private static function invalid(string $message): never

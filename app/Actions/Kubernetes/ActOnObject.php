@@ -11,6 +11,7 @@ use App\Services\Kubernetes\Access\Ability;
 use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\Access\NamespaceIdentity;
 use App\Services\Kubernetes\Action;
+use App\Services\Kubernetes\Edit\EditRules;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
@@ -152,8 +153,7 @@ final class ActOnObject
             if ($value !== null && (! is_string($value) || ! preg_match('~^([A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?)?$~D', $value))) {
                 $invalid('A label has at most 63 letters, digits, dots, dashes and underscores.');
             }
-            // The cluster, Coolify or another tool decides with these what an object is, and may delete it.
-            if (preg_match('~^(kubernetes\.io/|coolify\.io/|pod-security\.kubernetes\.io/|app\.kubernetes\.io/(managed-by|instance)$|argocd\.argoproj\.io/|(kustomize|helm)\.toolkit\.fluxcd\.io/|olm\.)~', $key)) {
+            if (preg_match(EditRules::LABELS, $key)) {
                 $invalid('This label cannot be changed.');
             }
 
