@@ -58,7 +58,7 @@ class KubernetesUpgrader extends Command
             return;
         }
         $current = (string) config('constants.coolify.version');
-        if (preg_match('/\A\d+\.\d+/', $version) && version_compare($version, $current, '<')) {
+        if (preg_match('/\Av?\d+\.\d+/i', $version) && version_compare(ltrim($version, 'vV'), $current, '<')) {
             Upgrade::fail("Cannot downgrade from {$current} to {$version}.");
 
             return;

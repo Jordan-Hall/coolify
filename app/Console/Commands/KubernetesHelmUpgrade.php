@@ -21,20 +21,27 @@ use Throwable;
  */
 class KubernetesHelmUpgrade extends Command
 {
-    protected $signature = 'kubernetes:helm-upgrade {id : The requested upgrade}';
+    protected $signature = 'kubernetes:helm-upgrade {id : The requested upgrade} {version : The version that the upgrader checked}';
 
     protected $description = 'Upgrade Coolify on Kubernetes with the chart of this version';
 
     public function handle(): int
     {
         $upgrade = Upgrade::query()->find($this->argument('id'));
-        if (! $upgrade?->claim()) {
+        // Other pods can write the table, so the version comes from the Job.
+        $version = (string) $this->argument('version');
+        if (! Upgrade::isVersion($version) || $upgrade?->target_version !== $version) {
+            $this->error('The requested version changed after the check.');
+
+            return self::FAILURE;
+        }
+        if (! $upgrade->claim()) {
             $this->error('This upgrade already ran.');
 
             return self::FAILURE;
         }
         try {
-            $message = $this->upgrade($upgrade);
+            $message = $this->upgrade($upgrade, $version);
         } catch (Throwable $exception) {
             $message = $exception->getMessage();
         }
@@ -46,13 +53,13 @@ class KubernetesHelmUpgrade extends Command
     }
 
     /** The reason of a failure, or null. */
-    private function upgrade(Upgrade $upgrade): ?string
+    private function upgrade(Upgrade $upgrade, string $version): ?string
     {
         $deployed = $this->prepareRelease();
         $migrations = DB::table('migrations')->count();
         $result = $this->helm($upgrade, [
             'upgrade', $this->release(), config('constants.kubernetes.chart_path'), ...$this->namespace(), '--reset-then-reuse-values',
-            '--set-string', "image.tag={$upgrade->target_version},image.digest=", '--wait', '--wait-for-jobs', '--timeout', '30m', '--server-side=true', '--force-conflicts',
+            '--set-string', "image.tag={$version},image.digest=", '--wait', '--wait-for-jobs', '--timeout', '30m', '--server-side=true', '--force-conflicts',
         ]);
         if ($result->successful()) {
             return null;

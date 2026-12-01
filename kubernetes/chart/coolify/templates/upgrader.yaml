@@ -1,5 +1,5 @@
 {{- define "coolify.upgradeJob" }}
-{{- $arg := dict "root" . "component" "upgrade" "serviceAccount" (printf "%s-upgrader" (include "coolify.name" .)) }}
+{{- $arg := dict "root" . "component" "upgrade" "serviceAccount" (printf "%s-upgrade" (include "coolify.name" .)) }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -22,7 +22,7 @@ spec:
       containers:
         - name: upgrade
           {{- include "coolify.container" (dict "root" . "role" "upgrade") | nindent 10 }}
-          command: [php, artisan, "kubernetes:helm-upgrade", "__ID__"]
+          command: [php, artisan, "kubernetes:helm-upgrade", "__ID__", "__VERSION__"]
           resources: {{- toYaml .Values.upgrader.resources | nindent 12 }}
       volumes: {{- include "coolify.volumes" $arg | nindent 8 }}
 {{- end }}
@@ -39,11 +39,30 @@ metadata:
   labels: {{- include "coolify.labels" $arg | nindent 4 }}
 automountServiceAccountToken: false
 ---
-# What the chart contains, in this namespace only.
+# The pod that always runs only starts and watches the Job.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: {{ $account }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+rules:
+  - {apiGroups: [batch], resources: [jobs], verbs: [get, create, delete]}
+  - {apiGroups: [""], resources: [pods], verbs: [list]}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}-upgrade
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+automountServiceAccountToken: false
+---
+# What the chart contains, in this namespace only, while an upgrade runs.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}-upgrade
   namespace: {{ .Release.Namespace }}
   labels: {{- include "coolify.labels" $arg | nindent 4 }}
 rules:
@@ -68,6 +87,16 @@ metadata:
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $account }}}
 subjects:
   - {kind: ServiceAccount, name: {{ $account }}, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}-upgrade
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name }}-upgrade}
+subjects:
+  - {kind: ServiceAccount, name: {{ $name }}-upgrade, namespace: {{ .Release.Namespace }}}
 ---
 apiVersion: v1
 kind: ConfigMap

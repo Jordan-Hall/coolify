@@ -283,7 +283,11 @@ it('gives rights to the upgrader only, and only when coolifyctl owns the install
         ->and($tokens['Deployment/coolify-upgrader']['spec']['serviceAccountName'])->toBe('coolify-upgrader')
         ->and($objects['RoleBinding/coolify-upgrader']['subjects'])->toBe([['kind' => 'ServiceAccount', 'name' => 'coolify-upgrader', 'namespace' => 'coolify-system']])
         ->and(preg_grep('#^Cluster#', array_keys($objects)))->toBe([]);
-    foreach ($objects['Role/coolify-upgrader']['rules'] as $rule) {
+    expect($objects['Role/coolify-upgrader']['rules'])->toBe([
+        ['apiGroups' => ['batch'], 'resources' => ['jobs'], 'verbs' => ['get', 'create', 'delete']],
+        ['apiGroups' => [''], 'resources' => ['pods'], 'verbs' => ['list']],
+    ]);
+    foreach ($objects['Role/coolify-upgrade']['rules'] as $rule) {
         expect($rule['resources'])->not->toContain('*')->and($rule['verbs'])->not->toContain('*', 'escalate', 'bind', 'impersonate');
     }
     $database = $objects['NetworkPolicy/coolify-db']['spec']['ingress'][0]['from'][0]['podSelector']['matchExpressions'][0]['values'];
@@ -293,7 +297,7 @@ it('gives rights to the upgrader only, and only when coolifyctl owns the install
 
 it('may change every kind of object that the chart makes', function () {
     $objects = renderChart(['owner' => 'coolifyctl', 'ingress.enabled' => 'true', 'domain' => 'c.test']);
-    $resources = array_merge(...array_column($objects['Role/coolify-upgrader']['rules'], 'resources'));
+    $resources = array_merge(...array_column($objects['Role/coolify-upgrade']['rules'], 'resources'));
     foreach ($objects as $object) {
         $plural = strtolower($object['kind']).'s';
         expect($resources)->toContain(['ingresss' => 'ingresses', 'networkpolicys' => 'networkpolicies'][$plural] ?? $plural);
@@ -306,8 +310,8 @@ it('prepares an upgrade Job of which only the version and the number change', fu
     $pod = $job['spec']['template']['spec'];
 
     expect($job['metadata']['name'])->toBe('coolify-upgrade-__ID__')
-        ->and($pod['containers'][0]['command'])->toBe(['php', 'artisan', 'kubernetes:helm-upgrade', '__ID__'])
-        ->and($pod['serviceAccountName'])->toBe('coolify-upgrader')
+        ->and($pod['containers'][0]['command'])->toBe(['php', 'artisan', 'kubernetes:helm-upgrade', '__ID__', '__VERSION__'])
+        ->and($pod['serviceAccountName'])->toBe('coolify-upgrade')
         ->and($pod['securityContext']['runAsNonRoot'])->toBeTrue()
         ->and($job['spec']['backoffLimit'])->toBe(0);
     foreach ([...$pod['containers'], ...$pod['initContainers']] as $container) {

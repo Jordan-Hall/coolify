@@ -33,7 +33,7 @@ beforeEach(function () {
     file_put_contents("{$directory}/job.json", json_encode([
         'apiVersion' => 'batch/v1', 'kind' => 'Job',
         'metadata' => ['name' => 'coolify-upgrade-__ID__', 'namespace' => 'coolify-system'],
-        'spec' => ['template' => ['spec' => ['containers' => [['name' => 'upgrade', 'image' => 'registry.test/coolify:__VERSION__', 'command' => ['php', 'artisan', 'kubernetes:helm-upgrade', '__ID__']]]]]],
+        'spec' => ['template' => ['spec' => ['containers' => [['name' => 'upgrade', 'image' => 'registry.test/coolify:__VERSION__', 'command' => ['php', 'artisan', 'kubernetes:helm-upgrade', '__ID__', '__VERSION__']]]]]],
     ]));
     config([
         'constants.coolify.version' => '5.0.0',
@@ -268,7 +268,7 @@ it('upgrades the release with the chart of the new version', function () {
     $ran = fakeHelm();
     $upgrade = startedUpgrade();
 
-    $this->artisan('kubernetes:helm-upgrade', ['id' => $upgrade->id])->assertExitCode(0);
+    $this->artisan('kubernetes:helm-upgrade', ['id' => $upgrade->id, 'version' => $upgrade->target_version])->assertExitCode(0);
 
     expect($ran->getArrayCopy())->toBe([
         'helm history coolify --namespace coolify-system --output json',
@@ -278,11 +278,34 @@ it('upgrades the release with the chart of the new version', function () {
     expect(CoolifyUpgradeStatus::fromFile(Upgrade::statusLine(), '5.1.0', '5.1.0')['status'])->toBe('complete');
 });
 
+it('runs only the version that the upgrader checked', function (string $row, string $argument) {
+    $ran = fakeHelm();
+    $upgrade = startedUpgrade();
+    $upgrade->newQuery()->whereKey($upgrade->id)->update(['target_version' => $row]);
+
+    $this->artisan('kubernetes:helm-upgrade', ['id' => $upgrade->id, 'version' => $argument])->assertExitCode(1);
+
+    expect($ran)->toHaveCount(0);
+})->with([
+    'changed after the check' => ['5.1.1', '5.1.0'],
+    'more values' => ['5.1.0,image.repository=evil.test/x', '5.1.0,image.repository=evil.test/x'],
+]);
+
+it('refuses a downgrade with the letter v too', function () {
+    Upgrade::request('5.1.0');
+    Upgrade::query()->update(['target_version' => 'v4.9.0']);
+
+    $this->artisan('kubernetes:upgrader', ['--once' => true]);
+
+    expect(Upgrade::statusLine())->toContain('Cannot downgrade');
+    Http::assertNothingSent();
+});
+
 it('frees a release that a killed upgrade left locked', function () {
     Http::fake(['https://api.test/*' => Http::response([])]);
     $ran = fakeHelm([['revision' => 4, 'status' => 'deployed', 'updated' => '2026-01-01T00:00:00Z'], ['revision' => 5, 'status' => 'pending-upgrade', 'updated' => '2026-01-01T00:00:00Z']]);
 
-    $this->artisan('kubernetes:helm-upgrade', ['id' => startedUpgrade()->id])->assertExitCode(0);
+    $this->artisan('kubernetes:helm-upgrade', ['id' => startedUpgrade()->id, 'version' => '5.1.0'])->assertExitCode(0);
 
     Http::assertSentCount(1);
     Http::assertSent(fn ($request) => $request->method() === 'DELETE' && $request->url() === 'https://api.test/api/v1/namespaces/coolify-system/secrets/sh.helm.release.v1.coolify.v5');
@@ -292,7 +315,7 @@ it('frees a release that a killed upgrade left locked', function () {
 it('does not disturb another helm command', function () {
     $ran = fakeHelm([['revision' => 4, 'status' => 'deployed', 'updated' => '2026-01-01T00:00:00Z'], ['revision' => 5, 'status' => 'pending-upgrade', 'updated' => now()->subMinute()->toIso8601String()]]);
 
-    $this->artisan('kubernetes:helm-upgrade', ['id' => startedUpgrade()->id])->assertExitCode(1);
+    $this->artisan('kubernetes:helm-upgrade', ['id' => startedUpgrade()->id, 'version' => '5.1.0'])->assertExitCode(1);
 
     expect($ran)->toHaveCount(1)->and(Upgrade::statusLine())->toContain('Another Helm command');
     Http::assertNothingSent();
@@ -301,7 +324,7 @@ it('does not disturb another helm command', function () {
 it('goes back to the running version when the database did not change', function () {
     $ran = fakeHelm(accept: false);
 
-    $this->artisan('kubernetes:helm-upgrade', ['id' => startedUpgrade()->id])->assertExitCode(1);
+    $this->artisan('kubernetes:helm-upgrade', ['id' => startedUpgrade()->id, 'version' => '5.1.0'])->assertExitCode(1);
 
     expect($ran[2])->toBe('helm rollback coolify 4 --namespace coolify-system --wait --timeout 10m --server-side=true --force-conflicts')
         ->and(Upgrade::current()->status)->toBe('failed')
@@ -311,7 +334,7 @@ it('goes back to the running version when the database did not change', function
 it('does not put the old version on a database that already changed', function () {
     $ran = fakeHelm(accept: false, during: fn () => DB::table('migrations')->insert(['migration' => '2999_01_01_000000_new', 'batch' => 99]));
 
-    $this->artisan('kubernetes:helm-upgrade', ['id' => startedUpgrade()->id])->assertExitCode(1);
+    $this->artisan('kubernetes:helm-upgrade', ['id' => startedUpgrade()->id, 'version' => '5.1.0'])->assertExitCode(1);
 
     expect($ran)->toHaveCount(2)
         ->and(Upgrade::statusLine())->toContain('database')->toContain('before-upgrade');
@@ -320,9 +343,9 @@ it('does not put the old version on a database that already changed', function (
 it('runs an upgrade once', function () {
     $ran = fakeHelm();
     $upgrade = startedUpgrade();
-    $this->artisan('kubernetes:helm-upgrade', ['id' => $upgrade->id]);
+    $this->artisan('kubernetes:helm-upgrade', ['id' => $upgrade->id, 'version' => $upgrade->target_version]);
 
-    $this->artisan('kubernetes:helm-upgrade', ['id' => $upgrade->id])->assertExitCode(1);
+    $this->artisan('kubernetes:helm-upgrade', ['id' => $upgrade->id, 'version' => $upgrade->target_version])->assertExitCode(1);
 
     expect($ran)->toHaveCount(2);
 });
