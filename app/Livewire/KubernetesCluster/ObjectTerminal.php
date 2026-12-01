@@ -20,6 +20,11 @@ class ObjectTerminal extends ExecuteContainerCommand
     {
         $this->findCluster($cluster_uuid);
         $this->uid = $object_uid;
+        $this->prepare();
+    }
+
+    protected function prepare(): void
+    {
         $this->type = 'kubernetes';
         $this->parameters = get_route_parameters();
         $this->containers = collect();

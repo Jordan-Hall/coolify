@@ -44,6 +44,12 @@ trait OpensContainers
         return $this->access()->allows(auth()->user(), currentTeam()->id, $this->object(), Ability::Terminal);
     }
 
+    /** Is it a part of the page of something else? */
+    protected function isEmbedded(): bool
+    {
+        return false;
+    }
+
     protected function canDebug(): bool
     {
         return $this->access()->allows(auth()->user(), currentTeam()->id, $this->object(), Ability::Operate);

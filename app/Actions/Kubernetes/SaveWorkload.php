@@ -43,6 +43,12 @@ final class SaveWorkload
 
     private const string MEMORY = '/\A(?=.*[1-9])\d{1,12}(\.\d{1,3})?(Ki|Mi|Gi|Ti|k|M|G|T)?\z/';
 
+    /** @return list<string> The settings of an adopted application that Coolify took over. */
+    public static function adoptedSettings(KubernetesWorkload $workload): array
+    {
+        return [...self::LOCAL, ...array_merge(...array_map(fn (string $field): array => self::ADOPTED[$field], $workload->adoption()?->fields ?? []))];
+    }
+
     /** @return list<string> The settings that run() accepts. */
     public static function settings(): array
     {
@@ -222,7 +228,7 @@ final class SaveWorkload
         if ($adopted === null) {
             return;
         }
-        $mine = [...self::LOCAL, ...array_merge(...array_map(fn (string $field): array => self::ADOPTED[$field], $adopted->fields))];
+        $mine = self::adoptedSettings($workload);
         // A form sends everything. Only a change of something that Coolify does not own is refused.
         $foreign = array_filter(array_diff(array_keys($data), $mine), fn (string $key): bool => ! self::isSame($workload, $key, $data[$key]));
         if ($foreign !== []) {

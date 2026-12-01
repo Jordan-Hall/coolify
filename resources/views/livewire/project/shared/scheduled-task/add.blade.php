@@ -25,7 +25,7 @@
                     'value' => $containerName,
                     'label' => $containerName,
                 ])->values()->all()" />
-        @elseif ($type !== 'cluster-application')
+        @elseif (! in_array($type, ['cluster-application', 'kubernetes-application'], true))
             <x-forms.input placeholder="php" id="container"
                 helper="Leave empty when the resource only has one container." label="Container" />
         @endif

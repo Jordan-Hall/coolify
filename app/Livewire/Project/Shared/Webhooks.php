@@ -4,6 +4,7 @@ namespace App\Livewire\Project\Shared;
 
 use App\Models\Application;
 use App\Models\GitlabApp;
+use App\Models\KubernetesWorkload;
 use App\Models\NodeWorkload;
 use App\Rules\ManualWebhookSecret;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -74,6 +75,13 @@ class Webhooks extends Component
     public function mount()
     {
         $this->deploywebhook = generateDeployWebhook($this->resource);
+        if ($this->resource instanceof KubernetesWorkload) {
+            $this->isApplication = false;
+            $this->isGitBased = false;
+            $this->repositoryWebhookSettingsUrl = null;
+
+            return;
+        }
         if ($this->resource instanceof NodeWorkload) {
             // A cluster application has no type of its own; one that builds from Git shows the v4 application page.
             $this->isApplication = $this->resource->buildsFromSource();

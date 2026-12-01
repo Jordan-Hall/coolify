@@ -1,9 +1,11 @@
 <div class="w-full">
+    @unless ($isEmbedded)
     <x-slot:title>Logs of {{ str($object->name)->limit(24) }} | Coolify</x-slot>
     <header class="mb-5">
         <x-back-link :href="$object->link($cluster)">{{ $object->name }}</x-back-link>
         <h1 class="text-[24px]! leading-7! font-semibold! tracking-tight!">Logs</h1>
     </header>
+    @endunless
     @if ($canReadLogs && $containers !== [])
         <div class="mb-4 flex flex-wrap items-end gap-4">
                 <select class="select w-64" aria-label="Container" wire:model.live="container">

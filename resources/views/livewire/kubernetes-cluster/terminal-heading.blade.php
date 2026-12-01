@@ -1,7 +1,9 @@
 <header class="mb-4 flex flex-wrap items-end gap-4">
     <div class="min-w-0 flex-1">
+        @unless ($this->isEmbedded())
         <x-back-link :href="$resource->link($cluster)">{{ $resource->name }}</x-back-link>
         <h1 class="text-[24px]! leading-7! font-semibold! tracking-tight!">Terminal</h1>
+        @endunless
     </div>
     @if ($debug !== null)
         <div class="text-[13px] text-neutral-500 dark:text-fg-dim" wire:poll.2s="checkDebug">The debug container starts.</div>

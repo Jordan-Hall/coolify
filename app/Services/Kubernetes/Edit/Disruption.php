@@ -103,7 +103,7 @@ final readonly class Disruption
     }
 
     /** Is there a server where one more such pod has place? */
-    private static function fits(KubernetesCluster $cluster, ?stdClass $spec): bool
+    public static function fits(KubernetesCluster $cluster, ?stdClass $spec): bool
     {
         $need = ['cpu' => 0.0, 'memory' => 0.0];
         foreach ($spec->containers ?? [] as $container) {

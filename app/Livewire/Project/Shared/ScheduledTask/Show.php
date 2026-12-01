@@ -4,6 +4,7 @@ namespace App\Livewire\Project\Shared\ScheduledTask;
 
 use App\Jobs\ScheduledTaskJob;
 use App\Models\Application;
+use App\Models\KubernetesWorkload;
 use App\Models\NodeWorkload;
 use App\Models\ScheduledTask;
 use App\Models\Service;
@@ -17,7 +18,7 @@ class Show extends Component
     use AuthorizesRequests;
 
     #[Locked]
-    public Application|Service|NodeWorkload $resource;
+    public Application|Service|NodeWorkload|KubernetesWorkload $resource;
 
     #[Locked]
     public ScheduledTask $task;
@@ -52,13 +53,13 @@ class Show extends Component
     #[Locked]
     public string $serverTimezone = 'UTC';
 
-    public function mount(Application|Service|NodeWorkload $resource, ScheduledTask $task): void
+    public function mount(Application|Service|NodeWorkload|KubernetesWorkload $resource, ScheduledTask $task): void
     {
         $this->resource = $resource;
         $this->type = $resource->type();
         $this->parameters = get_route_parameters();
         $this->task = $resource->scheduled_tasks()->whereKey($task->id)->firstOrFail();
-        $this->serverTimezone = $resource instanceof NodeWorkload
+        $this->serverTimezone = $resource instanceof NodeWorkload || $resource instanceof KubernetesWorkload
             ? (instanceSettings()->instance_timezone ?: config('app.timezone'))
             : getServerTimezone($this->task->server());
         $this->syncData();

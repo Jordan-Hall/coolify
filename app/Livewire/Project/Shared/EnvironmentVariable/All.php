@@ -4,6 +4,7 @@ namespace App\Livewire\Project\Shared\EnvironmentVariable;
 
 use App\Models\Application;
 use App\Models\EnvironmentVariable;
+use App\Models\KubernetesWorkload;
 use App\Models\NodeWorkload;
 use App\Support\ValidationPatterns;
 use App\Traits\AuditsApplicationSettings;
@@ -114,7 +115,7 @@ class All extends Component
 
     public function mount()
     {
-        $this->is_env_sorting_enabled = $this->resource instanceof NodeWorkload
+        $this->is_env_sorting_enabled = $this->resource instanceof NodeWorkload || $this->resource instanceof KubernetesWorkload
             ? $this->resource->is_env_sorting_enabled === true
             : data_get($this->resource, 'settings.is_env_sorting_enabled', false);
         $this->use_build_secrets = data_get($this->resource, 'settings.use_build_secrets', false);
@@ -196,7 +197,7 @@ class All extends Component
             $this->authorize('manageEnvironment', $this->resource);
 
             $this->page = 1;
-            if ($this->resource instanceof NodeWorkload) {
+            if ($this->resource instanceof NodeWorkload || $this->resource instanceof KubernetesWorkload) {
                 // An image workload has no build, so only the order applies.
                 $this->resource->is_env_sorting_enabled = $this->is_env_sorting_enabled;
                 $this->resource->save();

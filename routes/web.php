@@ -88,6 +88,7 @@ use App\Livewire\Project\Edit as ProjectEdit;
 use App\Livewire\Project\EnvironmentCanvas;
 use App\Livewire\Project\EnvironmentEdit;
 use App\Livewire\Project\Index as ProjectIndex;
+use App\Livewire\Project\KubernetesApplication\Show as KubernetesApplicationShow;
 use App\Livewire\Project\ProjectCanvas;
 use App\Livewire\Project\ProjectsCanvas;
 use App\Livewire\Project\Resource\Create as ResourceCreate;
@@ -468,6 +469,29 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/webhooks', ClusterStackShow::class)->name('project.cluster-stack.webhooks');
             Route::get('/deployments', ClusterStackShow::class)->name('project.cluster-stack.deployments');
             Route::get('/danger', ClusterStackShow::class)->name('project.cluster-stack.danger');
+        });
+        Route::prefix('kubernetes-application/{workload_uuid}')->name('project.kubernetes-application.')->group(function () {
+            Route::get('/', KubernetesApplicationShow::class)->name('show');
+            Route::get('/domains', KubernetesApplicationShow::class)->name('domains');
+            Route::get('/ports', KubernetesApplicationShow::class)->name('ports');
+            Route::get('/environment-variables', KubernetesApplicationShow::class)->name('environment-variables');
+            Route::get('/storage', KubernetesApplicationShow::class)->name('storage');
+            Route::get('/advanced', KubernetesApplicationShow::class)->name('advanced');
+            Route::get('/healthcheck', KubernetesApplicationShow::class)->name('healthcheck');
+            Route::get('/expert', KubernetesApplicationShow::class)->name('expert');
+            Route::get('/logs', KubernetesApplicationShow::class)->name('logs');
+            Route::get('/deployments', KubernetesApplicationShow::class)->name('deployments');
+            Route::get('/scaling', KubernetesApplicationShow::class)->name('scaling');
+            Route::get('/servers', KubernetesApplicationShow::class)->name('servers');
+            Route::get('/scheduled-tasks', KubernetesApplicationShow::class)->name('scheduled-tasks');
+            Route::get('/webhooks', KubernetesApplicationShow::class)->name('webhooks');
+            Route::get('/maintenance', KubernetesApplicationShow::class)->name('maintenance');
+            Route::get('/resource-limits', KubernetesApplicationShow::class)->name('resource-limits');
+            Route::get('/tags', KubernetesApplicationShow::class)->name('tags');
+            Route::get('/danger', KubernetesApplicationShow::class)->name('danger');
+            Route::get('/deployments/{deployment_uuid}', KubernetesApplicationShow::class)->name('deployment.show');
+            Route::get('/terminal', KubernetesApplicationShow::class)->name('terminal')->middleware('can.access.terminal');
+            Route::get('/files', KubernetesApplicationShow::class)->name('files')->middleware('can.access.terminal');
         });
         Route::prefix('cluster-application/{workload_uuid}')->group(function () {
             Route::get('/', ClusterApplicationShow::class)->name('project.cluster-application.show');

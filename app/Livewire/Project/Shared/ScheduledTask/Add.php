@@ -3,6 +3,7 @@
 namespace App\Livewire\Project\Shared\ScheduledTask;
 
 use App\Models\Application;
+use App\Models\KubernetesWorkload;
 use App\Models\NodeWorkload;
 use App\Models\ScheduledTask;
 use App\Models\Service;
@@ -82,11 +83,15 @@ class Add extends Component
                 abort_unless(nodesEnabled(), 404);
                 $this->resource = NodeWorkload::query()->where('team_id', currentTeam()->id)->findOrFail($this->id);
                 break;
+            case 'kubernetes-application':
+                abort_unless(kubernetesEnabled(), 404);
+                $this->resource = KubernetesWorkload::query()->where('team_id', currentTeam()->id)->findOrFail($this->id);
+                break;
             default:
                 throw new \Exception('Invalid resource type');
         }
 
-        $this->serverTimezone = $this->resource instanceof NodeWorkload
+        $this->serverTimezone = $this->resource instanceof NodeWorkload || $this->resource instanceof KubernetesWorkload
             ? (instanceSettings()->instance_timezone ?: config('app.timezone'))
             : getServerTimezone($this->resource->destination?->server);
 
@@ -142,6 +147,9 @@ class Add extends Component
                     break;
                 case 'cluster-application':
                     $task->node_workload_id = $this->resource->id;
+                    break;
+                case 'kubernetes-application':
+                    $task->kubernetes_workload_id = $this->resource->id;
                     break;
             }
             $task->save();

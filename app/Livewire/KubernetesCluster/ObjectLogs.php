@@ -49,6 +49,11 @@ class ObjectLogs extends Component
     {
         $this->findCluster($cluster_uuid);
         $this->uid = $object_uid;
+        $this->selectFirst();
+    }
+
+    protected function selectFirst(): void
+    {
         $names = ReadObjectLogs::containers(ReadObjectLogs::pods($this->object()));
         $this->container = in_array($this->container, $names, true) ? $this->container : ($names[0] ?? '');
     }
@@ -106,7 +111,7 @@ class ObjectLogs extends Component
     {
         $this->logsUnavailableMessage = null;
         try {
-            $logs = ReadObjectLogs::run(auth()->user(), currentTeam()->id, $this->object(), $this->container, $lines, $after, $this->previous);
+            $logs = $this->lines($lines, $after);
         } catch (KubernetesException $exception) {
             $this->logsUnavailableMessage = $exception->getMessage();
 
@@ -119,14 +124,36 @@ class ObjectLogs extends Component
         return $logs;
     }
 
-    private function object(): KubernetesObject
+    /** @param array<string, string> $after */
+    protected function lines(int $lines, array $after): Logs
+    {
+        return ReadObjectLogs::run(auth()->user(), currentTeam()->id, $this->object(), $this->container, $lines, $after, $this->previous);
+    }
+
+    protected function canReadLogs(KubernetesObject $object): bool
+    {
+        return $this->access()->allows(auth()->user(), currentTeam()->id, $object, Ability::Logs);
+    }
+
+    protected function object(): KubernetesObject
     {
         return $this->visibleObjects()->where('uid', $this->uid)->firstOr(fn () => abort(404));
     }
 
+    /** Also one that is gone, so that its page can say so. */
+    protected function shownObject(): KubernetesObject
+    {
+        return $this->visibleObjects()->withTrashed()->where('uid', $this->uid)->firstOr(fn () => abort(404));
+    }
+
+    protected function isEmbedded(): bool
+    {
+        return false;
+    }
+
     public function render(): View
     {
-        $object = $this->visibleObjects()->withTrashed()->where('uid', $this->uid)->firstOr(fn () => abort(404));
+        $object = $this->shownObject();
         $pods = $object->trashed() ? collect() : ReadObjectLogs::pods($object);
 
         return view('livewire.kubernetes-cluster.object-logs', [
@@ -134,7 +161,8 @@ class ObjectLogs extends Component
             'containers' => ReadObjectLogs::containers($pods),
             'restarted' => $this->previous || $pods->contains(fn (KubernetesObject $pod): bool => collect($pod->status['containers'] ?? [])->contains(fn (array $one): bool => $one['name'] === $this->container && ($one['restarts'] ?? 0) > 0)),
             'podCount' => $pods->count(),
-            'canReadLogs' => $this->access()->allows(auth()->user(), currentTeam()->id, $object, Ability::Logs),
+            'canReadLogs' => $this->canReadLogs($object),
+            'isEmbedded' => $this->isEmbedded(),
         ]);
     }
 }

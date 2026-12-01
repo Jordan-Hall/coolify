@@ -5,12 +5,14 @@
             'service' => 'service',
             'service-application' => 'service application',
             'service-database' => 'service database',
-            'cluster-application' => 'application',
+            'cluster-application', 'kubernetes-application' => 'application',
             default => 'resource',
         };
         $isClusterApplication = $resource instanceof \App\Models\NodeWorkload;
+        $isKubernetes = $resource instanceof \App\Models\KubernetesWorkload;
+        $isAdopted = $isKubernetes && $resource->isAdopted();
     @endphp
-    @if ($resource && ! $isClusterApplication && !data_get($resource, 'destination.server')?->isFunctional())
+    @if ($resource && ! $isClusterApplication && ! $isKubernetes && !data_get($resource, 'destination.server')?->isFunctional())
         <x-callout type="warning" title="Server is not reachable" class="mb-4">
             Coolify cannot stop or remove Docker resources on this server. Deleting removes this {{ $resourceLabel }}
             from Coolify only. Its containers, volumes, networks, and configuration files remain on the server and can
@@ -43,8 +45,24 @@
                 </x-slot:action>
             </x-danger-zone>
         @endif
-        <x-danger-zone title="Delete {{ $resourceLabel }}">
-                    @if ($isClusterApplication)
+        <x-danger-zone :title="($isAdopted ? 'Release ' : 'Delete ').$resourceLabel">
+                    @if ($isAdopted)
+                        <p>
+                            Coolify adopted <strong class="font-semibold text-black dark:text-fg">{{ $resourceName }}</strong>.
+                            Releasing it removes it from Coolify. Its pods run on and nothing in the cluster is deleted.
+                        </p>
+                    @elseif ($isKubernetes)
+                        <p>
+                            Permanently delete
+                            <strong class="font-semibold text-black dark:text-fg">{{ $resourceName }}</strong>,
+                            remove what Coolify made for it from the cluster, and delete its configuration.
+                        </p>
+                        <ul class="space-y-1 text-xs">
+                            <li>• Its pods end, and its domains stop routing.</li>
+                            <li>• Non-persistent data in its pods will be permanently removed.</li>
+                            <li>• This {{ $resourceLabel }} cannot be restored from Coolify after deletion.</li>
+                        </ul>
+                    @elseif ($isClusterApplication)
                         <p>
                             Permanently delete
                             <strong class="font-semibold text-black dark:text-fg">{{ $resourceName }}</strong>,
@@ -69,12 +87,14 @@
                     @endif
                 <x-slot:action>
                     @if ($canDelete)
-                        <x-modal-confirmation title="Delete {{ $resourceLabel }}?"
-                            buttonTitle="Delete {{ $resourceLabel }}"
+                        <x-modal-confirmation :title="($isAdopted ? 'Release ' : 'Delete ').$resourceLabel.'?'"
+                            :buttonTitle="($isAdopted ? 'Release ' : 'Delete ').$resourceLabel"
                             isErrorButton submitAction="delete" :checkboxes="$checkboxes"
-                            :actions="[$isClusterApplication
+                            :actions="[$isKubernetes
+                                ? ($isAdopted ? 'Remove this application from Coolify and leave the cluster as it is.' : 'Permanently delete this application and remove it from the cluster.')
+                                : ($isClusterApplication
                                 ? 'Permanently delete this application and remove its container from every server.'
-                                : 'Permanently delete this resource and its selected Docker resources.']"
+                                : 'Permanently delete this resource and its selected Docker resources.')]"
                             confirmationText="{{ $resourceName }}"
                             confirmationLabel="Enter the resource name to confirm permanent deletion"
                             shortConfirmationLabel="Resource name" />
