@@ -470,7 +470,8 @@ final class Rollout
         if ($had === null || $asked === null) {
             return $spec;
         }
-        $password = $had->basicAuth ?? $asked->basicAuth;
+        // A password that was changed may be one that somebody must not use any more.
+        $password = $asked->basicAuth ?? $had->basicAuth;
         $addresses = self::inBoth($had->allowedIps, $asked->allowedIps);
         $isStricter = $password !== $had->basicAuth || $addresses !== $had->allowedIps;
         if ($addresses === null || ($isStricter && ! $had->isTraefik())) {

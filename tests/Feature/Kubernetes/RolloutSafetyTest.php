@@ -286,6 +286,23 @@ it('lets in who both versions let in when a version cannot be taken back', funct
     'others' => [['10.1.0.0/16'], ['192.168.0.0/16'], null],
 ]);
 
+it('does not bring a password back that was changed', function () {
+    $password = ['is_http_basic_auth_enabled' => true, 'http_basic_auth_username' => 'sam'];
+    $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)], ...$password, 'http_basic_auth_password' => 'open sesame']);
+    $world->finish(($this->deploy)());
+    $old = $world->get('Secret', 'web-auth')['data']['users'];
+    $world->workload->update(['http_basic_auth_password' => 'changed', 'post_deployment_command' => 'true']);
+    $world->until($deployment = ($this->deploy)(), 'drain');
+    $new = $world->get('Secret', 'web-auth')['data']['users'];
+    $world->fake->merge(['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'metadata' => ['name' => 'web', 'namespace' => 'shop'],
+        'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
+    DeployWorkload::cancel($deployment->refresh());
+    $world->step($deployment);
+    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($new)->not->toBe($old)
+        ->and(password_verify('changed', explode(':', base64_decode($new), 2)[1]))->toBeTrue()
+        ->and($world->get('Secret', 'web-auth')['data']['users'])->toBe($new);
+});
+
 it('serves no domain when its ingress cannot ask for the password that the later version has', function () {
     $world = ($this->make)(['domain_routes' => [($this->route)('shop.example.com', 80)]]);
     $world->cluster->forceFill(['ingress_class' => 'nginx'])->save();

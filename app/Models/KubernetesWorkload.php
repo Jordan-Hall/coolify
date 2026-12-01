@@ -64,6 +64,15 @@ class KubernetesWorkload extends BaseModel
             $workload->uuid ??= (string) Str::uuid();
             $workload->secret_key ??= Str::random(40);
         });
+        // The ingress is given the hash, and it stays the same until the password is another one.
+        static::saving(function (self $workload): void {
+            $password = $workload->http_basic_auth_password;
+            if (blank($password)) {
+                $workload->http_basic_auth_password_hash = null;
+            } elseif (blank($workload->http_basic_auth_password_hash) || $workload->isDirty('http_basic_auth_password')) {
+                $workload->http_basic_auth_password_hash = password_hash($password, PASSWORD_BCRYPT);
+            }
+        });
         static::deleted(function (self $workload): void {
             $workload->tags()->detach();
             EnvironmentVariable::query()->where(['resourceable_type' => self::class, 'resourceable_id' => $workload->id])->get()->each->delete();
