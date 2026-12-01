@@ -712,12 +712,6 @@ Route::group([
     Route::patch('/applications/{uuid}/envs', [KubernetesEnvironmentController::class, 'update'])->middleware(['api.ability:write']);
     Route::patch('/applications/{uuid}/envs/bulk', [KubernetesEnvironmentController::class, 'bulk'])->middleware(['api.ability:write']);
     Route::delete('/applications/{uuid}/envs/{env_uuid}', [KubernetesEnvironmentController::class, 'destroy'])->middleware(['api.ability:write']);
-    Route::get('/applications/{uuid}/scheduled-tasks', [KubernetesWorkloadExtrasController::class, 'scheduledTasks'])->middleware(['api.ability:read']);
-    Route::post('/applications/{uuid}/scheduled-tasks', [KubernetesWorkloadExtrasController::class, 'storeScheduledTask'])->middleware(['api.ability:write']);
-    Route::patch('/applications/{uuid}/scheduled-tasks/{task_uuid}', [KubernetesWorkloadExtrasController::class, 'updateScheduledTask'])->middleware(['api.ability:write']);
-    Route::post('/applications/{uuid}/scheduled-tasks/{task_uuid}/execute', [KubernetesWorkloadExtrasController::class, 'executeScheduledTask'])->middleware(['api.ability:deploy']);
-    Route::get('/applications/{uuid}/scheduled-tasks/{task_uuid}/executions', [KubernetesWorkloadExtrasController::class, 'scheduledTaskExecutions'])->middleware(['api.ability:read']);
-    Route::delete('/applications/{uuid}/scheduled-tasks/{task_uuid}', [KubernetesWorkloadExtrasController::class, 'destroyScheduledTask'])->middleware(['api.ability:write']);
     Route::get('/applications/{uuid}/volume-backups', [KubernetesWorkloadExtrasController::class, 'backups'])->middleware(['api.ability:read']);
     Route::post('/applications/{uuid}/volume-backups', [KubernetesWorkloadExtrasController::class, 'storeBackup'])->middleware(['api.ability:write']);
     Route::post('/applications/{uuid}/volume-backups/{backup_uuid}/run', [KubernetesWorkloadExtrasController::class, 'runBackup'])->middleware(['api.ability:deploy']);

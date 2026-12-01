@@ -69,6 +69,23 @@ class ManageKubernetesApplication extends RestActionTool
             'update_preview' => ['method' => 'PATCH', 'path' => 'kubernetes/applications/{uuid}/previews/{pull_request_id}', 'ability' => 'write', 'description' => 'change domains of a preview. data: domains'],
             'delete_preview' => ['method' => 'DELETE', 'path' => 'kubernetes/applications/{uuid}/previews/{pull_request_id}', 'ability' => 'delete', 'confirm' => true, 'description' => 'delete a pull request preview and its namespace'],
             'preview_logs' => ['method' => 'GET', 'path' => 'kubernetes/applications/{uuid}/previews/{pull_request_id}/logs', 'ability' => 'read:sensitive', 'description' => 'read logs of a pull request preview'],
+            'volume_backups' => ['method' => 'GET', 'path' => 'kubernetes/applications/{uuid}/volume-backups', 'ability' => 'read', 'description' => 'list volume backups'],
+            'add_volume_backup' => ['method' => 'POST', 'path' => 'kubernetes/applications/{uuid}/volume-backups', 'ability' => 'write', 'description' => 'create a volume backup schedule'],
+            'run_volume_backup' => ['method' => 'POST', 'path' => 'kubernetes/applications/{uuid}/volume-backups/{backup_uuid}/run', 'ability' => 'deploy', 'description' => 'run a volume backup now'],
+            'volume_backup_executions' => ['method' => 'GET', 'path' => 'kubernetes/applications/{uuid}/volume-backups/{backup_uuid}/executions', 'ability' => 'read', 'description' => 'list volume backup executions'],
+            'delete_volume_backup' => ['method' => 'DELETE', 'path' => 'kubernetes/applications/{uuid}/volume-backups/{backup_uuid}', 'ability' => 'write', 'confirm' => true, 'description' => 'delete a volume backup'],
+            'delete_volume_backup_execution' => ['method' => 'DELETE', 'path' => 'kubernetes/applications/{uuid}/volume-backups/{backup_uuid}/executions/{execution_uuid}', 'ability' => 'write', 'confirm' => true, 'description' => 'delete a volume backup execution'],
+            'external_secrets' => ['method' => 'GET', 'path' => 'kubernetes/applications/{uuid}/external-secrets', 'ability' => 'read', 'description' => 'list external secrets'],
+            'save_external_secret' => ['method' => 'POST', 'path' => 'kubernetes/applications/{uuid}/external-secrets', 'ability' => 'write', 'description' => 'configure an external secret'],
+            'delete_external_secret' => ['method' => 'DELETE', 'path' => 'kubernetes/applications/{uuid}/external-secrets/{secret_uuid}', 'ability' => 'write', 'confirm' => true, 'description' => 'delete an external secret'],
+            'migrate' => ['method' => 'POST', 'path' => 'kubernetes/applications/{uuid}/migrate', 'ability' => 'write', 'description' => 'migrate or clone across environments and clusters'],
+            'vulnerabilities' => ['method' => 'GET', 'path' => 'kubernetes/applications/{uuid}/vulnerabilities', 'ability' => 'read', 'description' => 'list image vulnerability scans'],
+            'scan_vulnerabilities' => ['method' => 'POST', 'path' => 'kubernetes/applications/{uuid}/vulnerabilities/scan', 'ability' => 'deploy', 'description' => 'run Grype and Syft scan Jobs by running digest'],
+            'dns' => ['method' => 'GET', 'path' => 'kubernetes/applications/{uuid}/dns', 'ability' => 'read', 'description' => 'list synced DNS records'],
+            'sync_dns' => ['method' => 'POST', 'path' => 'kubernetes/applications/{uuid}/dns', 'ability' => 'write', 'description' => 'sync DNS records to cluster ingress'],
+            'release_dns' => ['method' => 'DELETE', 'path' => 'kubernetes/applications/{uuid}/dns/{hostname}', 'ability' => 'write', 'confirm' => true, 'description' => 'release a DNS record'],
+            'set_runtime_class' => ['method' => 'PATCH', 'path' => 'kubernetes/applications/{uuid}/runtime-class', 'ability' => 'write', 'description' => 'assign administrator-installed RuntimeClass such as sysbox-runc'],
+            'save_failover' => ['method' => 'PATCH', 'path' => 'kubernetes/applications/{uuid}/failover', 'ability' => 'write', 'description' => 'configure PodDisruptionBudget and failover settings'],
         ];
     }
 
@@ -83,6 +100,10 @@ class ManageKubernetesApplication extends RestActionTool
             'tag_uuid' => 'The uuid of a tag (remove_tag).',
             'task_uuid' => 'The uuid of a scheduled task.',
             'pull_request_id' => 'The pull request number of a preview.',
+            'backup_uuid' => 'The uuid of a volume backup.',
+            'execution_uuid' => 'The uuid of a volume backup execution.',
+            'secret_uuid' => 'The uuid of an external secret.',
+            'hostname' => 'The DNS hostname to release.',
         ];
     }
 

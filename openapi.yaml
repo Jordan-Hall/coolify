@@ -16470,6 +16470,106 @@ paths:
       security:
         -
           bearerAuth: []
+  /kubernetes/databases:
+    get:
+      tags:
+        - Kubernetes
+      summary: 'List Kubernetes databases'
+      operationId: list-kubernetes-databases
+      responses:
+        '200':
+          description: 'The databases.'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+      security:
+        -
+          bearerAuth: []
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Create a Kubernetes database'
+      operationId: create-kubernetes-database
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/databases/{uuid}':
+    get:
+      tags:
+        - Kubernetes
+      summary: 'Get a Kubernetes database'
+      operationId: get-kubernetes-database
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'The database.'
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
+    delete:
+      tags:
+        - Kubernetes
+      summary: 'Delete a Kubernetes database'
+      operationId: delete-kubernetes-database
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
+    patch:
+      tags:
+        - Kubernetes
+      summary: 'Update a Kubernetes database'
+      operationId: update-kubernetes-database
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
   '/kubernetes/applications/{uuid}/deployments':
     get:
       tags:
@@ -18083,6 +18183,301 @@ paths:
           description: 'The release changed, Helm or the cluster refused it, or the warnings were not agreed to.'
         '422':
           $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
+  /kubernetes/stacks:
+    get:
+      tags:
+        - Kubernetes
+      summary: 'List Kubernetes stacks'
+      operationId: list-kubernetes-stacks
+      responses:
+        '200':
+          description: 'The stacks.'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+      security:
+        -
+          bearerAuth: []
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Create a Kubernetes stack from Compose YAML'
+      operationId: create-kubernetes-stack
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
+  /kubernetes/stacks/template:
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Create a Kubernetes stack from a one-click template'
+      operationId: create-kubernetes-stack-template
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
+  /kubernetes/stacks/git:
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Create a Kubernetes stack from a Git repository'
+      operationId: create-kubernetes-stack-git
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/stacks/{uuid}':
+    get:
+      tags:
+        - Kubernetes
+      summary: 'Get a Kubernetes stack'
+      operationId: get-kubernetes-stack
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'The stack.'
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
+    delete:
+      tags:
+        - Kubernetes
+      summary: 'Delete a Kubernetes stack'
+      operationId: delete-kubernetes-stack
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '202':
+          description: 'Deletion queued.'
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
+    patch:
+      tags:
+        - Kubernetes
+      summary: 'Update a Kubernetes stack'
+      operationId: update-kubernetes-stack
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/stacks/{uuid}/deploy':
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Deploy a Kubernetes stack'
+      operationId: deploy-kubernetes-stack
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '202':
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/stacks/{uuid}/start':
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Start a Kubernetes stack'
+      operationId: start-kubernetes-stack
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '202':
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/stacks/{uuid}/stop':
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Stop a Kubernetes stack'
+      operationId: stop-kubernetes-stack
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '202':
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/stacks/{uuid}/restart':
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Restart a Kubernetes stack'
+      operationId: restart-kubernetes-stack
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '202':
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/stacks/{uuid}/services':
+    get:
+      tags:
+        - Kubernetes
+      summary: 'List services of a Kubernetes stack'
+      operationId: list-kubernetes-stack-services
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'The services.'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/stacks/{uuid}/clone':
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Clone a Kubernetes stack'
+      operationId: clone-kubernetes-stack
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Cloned.
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/stacks/{uuid}/move':
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Move a Kubernetes stack'
+      operationId: move-kubernetes-stack
+      parameters:
+        -
+          name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Moved.
+          content:
+            application/json:
+              schema:
+                type: object
       security:
         -
           bearerAuth: []
