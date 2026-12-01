@@ -4,7 +4,8 @@
         "0b",
         "1",
         "2",
-        "3"
+        "3",
+        "3b"
     ],
     "answers": {
         "kubernetesworkload-with-the-same-form-and-action": {
@@ -3083,11 +3084,40 @@
             "Tests.Feature.Kubernetes.KubernetesApiTest::it gives an object with its events and what the token can do with it",
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the clusters with what the team sees of them"
         ],
+        "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/git": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, proposes and takes back a change in Git",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it opens Git to no other team, not even a guest"
+        ],
+        "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/git/file": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, proposes and takes back a change in Git",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it opens Git to no other team, not even a guest",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it shows files of Git only to who may see values"
+        ],
+        "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/git/revisions": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, proposes and takes back a change in Git",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it opens Git to no other team, not even a guest"
+        ],
         "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/logs": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it gives logs without what looks like a secret"
         ],
+        "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/manifest": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, edits and undoes",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it shows nothing of another namespace or team on any path"
+        ],
         "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once"
+        ],
+        "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/release": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, upgrades and takes back a Helm release",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it opens a Helm release to no other team, not even a guest"
+        ],
+        "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/release/revisions": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, upgrades and takes back a Helm release",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it opens a Helm release to no other team, not even a guest"
+        ],
+        "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/revisions": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, edits and undoes",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it shows nothing of another namespace or team on any path"
         ],
         "API GET api/v1/nodes": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lists the objects, with filters and pages",
@@ -3118,9 +3148,57 @@
             "Tests.Feature.Kubernetes.KubernetesApiTest::it needs the ability of the action with data set \"('label', 'write')\"",
             "Tests.Feature.Kubernetes.KubernetesApiTest::it needs the ability of the action with data set \"('delete', 'delete')\""
         ],
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/edit": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, edits and undoes",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it shows nothing of another namespace or team on any path"
+        ],
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/edit/review": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, edits and undoes",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it shows nothing of another namespace or team on any path"
+        ],
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/git": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, proposes and takes back a change in Git",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it opens Git to no other team, not even a guest"
+        ],
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/git/review": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, proposes and takes back a change in Git",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it opens Git to no other team, not even a guest"
+        ],
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/git/revisions/{revision_uuid}/undo": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, proposes and takes back a change in Git",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it opens Git to no other team, not even a guest"
+        ],
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/git/revisions/{revision_uuid}/undo/review": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, proposes and takes back a change in Git",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it opens Git to no other team, not even a guest"
+        ],
         "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}/cancel": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it drains a server, shows how it goes and cancels it once",
             "Tests.Feature.Kubernetes.ObjectActionsTest::`servers` \u2192 it cancels nothing of another object or team"
+        ],
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/release": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, upgrades and takes back a Helm release",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it opens a Helm release to no other team, not even a guest"
+        ],
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/release/review": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, upgrades and takes back a Helm release",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it opens a Helm release to no other team, not even a guest"
+        ],
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/release/revisions/{revision_uuid}/undo": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, upgrades and takes back a Helm release",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it opens a Helm release to no other team, not even a guest"
+        ],
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/release/revisions/{revision_uuid}/undo/review": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, upgrades and takes back a Helm release",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it opens a Helm release to no other team, not even a guest"
+        ],
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, edits and undoes",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it shows nothing of another namespace or team on any path"
+        ],
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo/review": [
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it reads, reviews, edits and undoes",
+            "Tests.Feature.Kubernetes.KubernetesApiTest::it shows nothing of another namespace or team on any path"
         ],
         "MCP Control": [
             "Tests.Feature.Kubernetes.KubernetesApiTest::it lets agents read logs without what looks like a secret with data set \"('kubernetes_pod')\"",
@@ -3242,6 +3320,9 @@
             "Tests.Feature.Kubernetes.NamespaceAccessTest::it asks for two-factor authentication before a terminal when the team wants it",
             "Tests.Feature.Kubernetes.NamespaceAccessTest::it forgets its settings with the cluster and its grants with the team",
             "Tests.Feature.Kubernetes.NamespaceAccessTest::it forgets what was decided about the earlier namespace when an admin decides again"
+        ],
+        "Screen KubernetesCluster/Access::checkHelm": [
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it says what the login of Coolify needs for Helm, in one namespace"
         ],
         "Screen KubernetesCluster/Access::checkServers": [
             "Tests.Feature.Kubernetes.AccessPageTest::it does not allow what the login of Coolify cannot do, and shows what to apply with data set \"('write', 'deployments')\"",
@@ -3422,8 +3503,56 @@
         "Screen KubernetesCluster/Attach::discover": [
             "Tests.Feature.Kubernetes.KubernetesClusterPagesTest::it discovers a cluster, attaches it and opens its page"
         ],
+        "Screen KubernetesCluster/GitEdit": [
+            "Tests.Feature.Kubernetes.GitEditPageTest::it proposes a change of a file and takes it back",
+            "Tests.Feature.Kubernetes.GitEditPageTest::it lets nobody else in"
+        ],
+        "Screen KubernetesCluster/GitEdit::choose": [
+            "Tests.Feature.Kubernetes.GitEditPageTest::it opens another source",
+            "Tests.Feature.Kubernetes.GitEditPageTest::it lets nobody else in"
+        ],
+        "Screen KubernetesCluster/GitEdit::open": [
+            "Tests.Feature.Kubernetes.GitEditPageTest::it opens other files",
+            "Tests.Feature.Kubernetes.GitEditPageTest::it lets nobody else in"
+        ],
+        "Screen KubernetesCluster/GitEdit::propose": [
+            "Tests.Feature.Kubernetes.GitEditPageTest::it proposes a change of a file and takes it back",
+            "Tests.Feature.Kubernetes.GitEditPageTest::it lets nobody else in"
+        ],
+        "Screen KubernetesCluster/GitEdit::show": [
+            "Tests.Feature.Kubernetes.GitEditPageTest::it proposes a change of a file and takes it back",
+            "Tests.Feature.Kubernetes.GitEditPageTest::it lets nobody else in"
+        ],
+        "Screen KubernetesCluster/GitEdit::undo": [
+            "Tests.Feature.Kubernetes.GitEditPageTest::it proposes a change of a file and takes it back",
+            "Tests.Feature.Kubernetes.GitEditPageTest::it lets nobody else in"
+        ],
         "Screen KubernetesCluster/Index": [
             "Tests.Feature.Kubernetes.KubernetesClusterPagesTest::it lists the clusters on the Servers page only while Kubernetes is on"
+        ],
+        "Screen KubernetesCluster/ObjectEdit": [
+            "Tests.Feature.Kubernetes.ObjectEditPageTest::it edits with a form, after a review",
+            "Tests.Feature.Kubernetes.ObjectEditPageTest::it is closed to who may not see it"
+        ],
+        "Screen KubernetesCluster/ObjectEdit::apply": [
+            "Tests.Feature.Kubernetes.ObjectEditPageTest::it edits with a form, after a review",
+            "Tests.Feature.Kubernetes.ObjectEditPageTest::it is closed to who may not see it"
+        ],
+        "Screen KubernetesCluster/ObjectEdit::applyUndo": [
+            "Tests.Feature.Kubernetes.ObjectEditPageTest::it undoes only edits of the object on the page",
+            "Tests.Feature.Kubernetes.ObjectEditPageTest::it is closed to who may not see it"
+        ],
+        "Screen KubernetesCluster/ObjectEdit::open": [
+            "Tests.Feature.Kubernetes.ObjectEditPageTest::it keeps the form and the YAML the same",
+            "Tests.Feature.Kubernetes.ObjectEditPageTest::it is closed to who may not see it"
+        ],
+        "Screen KubernetesCluster/ObjectEdit::reload": [
+            "Tests.Feature.Kubernetes.ObjectEditPageTest::it refuses an edit of something that changed since it was shown",
+            "Tests.Feature.Kubernetes.ObjectEditPageTest::it is closed to who may not see it"
+        ],
+        "Screen KubernetesCluster/ObjectEdit::reviewUndo": [
+            "Tests.Feature.Kubernetes.ObjectEditPageTest::it undoes only edits of the object on the page",
+            "Tests.Feature.Kubernetes.ObjectEditPageTest::it is closed to who may not see it"
         ],
         "Screen KubernetesCluster/ObjectFiles": [
             "Tests.Feature.Kubernetes.ObjectFilesTest::it lists the files of a container, on the page that applications have",
@@ -3626,6 +3755,50 @@
         ],
         "Screen KubernetesCluster/Pods::setPage": [
             "Tests.Feature.Kubernetes.InventoryPagesTest::it counts the kinds of ownership with the other filters, goes back to the first page and resets"
+        ],
+        "Screen KubernetesCluster/ReleaseEdit": [
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it changes the values of a release and takes it back",
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it lets nobody else in"
+        ],
+        "Screen KubernetesCluster/ReleaseEdit::_finishUpload": [
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it takes the package of a chart from an upload, and asks again when it is gone"
+        ],
+        "Screen KubernetesCluster/ReleaseEdit::_removeUpload": [
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it takes the package of a chart from an upload, and asks again when it is gone"
+        ],
+        "Screen KubernetesCluster/ReleaseEdit::_startUpload": [
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it takes the package of a chart from an upload, and asks again when it is gone"
+        ],
+        "Screen KubernetesCluster/ReleaseEdit::_uploadErrored": [
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it refuses an upload that is not a chart, or too large"
+        ],
+        "Screen KubernetesCluster/ReleaseEdit::apply": [
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it changes the values of a release and takes it back",
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it lets nobody else in"
+        ],
+        "Screen KubernetesCluster/ReleaseEdit::applyUndo": [
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it changes the values of a release and takes it back",
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it lets nobody else in"
+        ],
+        "Screen KubernetesCluster/ReleaseEdit::fetch": [
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it takes the package of a chart from a repository",
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it lets nobody else in"
+        ],
+        "Screen KubernetesCluster/ReleaseEdit::open": [
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it changes the values of a release and takes it back",
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it lets nobody else in"
+        ],
+        "Screen KubernetesCluster/ReleaseEdit::poll": [
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it says why Helm failed",
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it lets nobody else in"
+        ],
+        "Screen KubernetesCluster/ReleaseEdit::reload": [
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it shows a problem of a review, and starts nothing without consent",
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it lets nobody else in"
+        ],
+        "Screen KubernetesCluster/ReleaseEdit::reviewUndo": [
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it changes the values of a release and takes it back",
+            "Tests.Feature.Kubernetes.ReleaseEditPageTest::it lets nobody else in"
         ],
         "Screen KubernetesCluster/Show": [
             "Tests.Feature.Kubernetes.KubernetesClusterPagesTest::it opens each page in the layout"
