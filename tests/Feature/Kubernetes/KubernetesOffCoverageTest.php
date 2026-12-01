@@ -14,7 +14,7 @@ uses(RefreshDatabase::class);
 
 it('closes every Kubernetes page and API while Kubernetes is off', function () {
     InstanceSettings::forceCreate(['id' => 0, 'is_kubernetes_enabled' => true, 'is_api_enabled' => true]);
-    config(['constants.kubernetes.enabled' => false]);
+    config(['constants.kubernetes.enabled' => false, 'api.rate_limit' => 10000, 'api.failed_request_rate_limit' => 10000]);
     $team = Team::factory()->create();
     $user = User::factory()->create();
     $team->members()->attach($user, ['role' => 'owner']);

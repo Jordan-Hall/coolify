@@ -195,7 +195,7 @@ class UpdateNodeWorkloadDomains
      * @param  list<string>  $urls
      * @return list<array{scheme: string, host: string, port: string, path: string, noindex: bool}>
      */
-    public static function routesFromUrls(NodeWorkload $workload, array $urls): array
+    public static function routesFromUrls(NodeWorkload|KubernetesWorkload $workload, array $urls): array
     {
         $current = collect($workload->domain_routes ?? []);
 

@@ -10,7 +10,9 @@ use App\Services\Kubernetes\Deploy\Ingress;
 use App\Services\Kubernetes\Deploy\PodProfile;
 use App\Services\Kubernetes\Deploy\Route;
 use App\Services\Kubernetes\Deploy\Volume;
+use App\Services\Kubernetes\Deploy\WorkloadRenderer;
 use App\Services\Kubernetes\Deploy\WorkloadSpec;
+use App\Services\Kubernetes\ObjectHealth;
 use App\Traits\ClearsGlobalSearchCache;
 use App\Traits\HasStars;
 use App\Traits\ScopedByAccessGrants;
@@ -159,6 +161,34 @@ class KubernetesWorkload extends BaseModel
     public function active(): ?KubernetesDeployment
     {
         return $this->deployments()->active()->first();
+    }
+
+    /** What runs the pods, as the cluster was last seen. A foreign object of the same name is not it. */
+    public function object(): ?KubernetesObject
+    {
+        $object = $this->cluster->objects()->where(['api_version' => 'apps/v1', 'kind' => $this->object_kind, 'namespace' => $this->namespace, 'name' => $this->object_name])->first();
+        $isOurs = $object !== null && ($object->labels[WorkloadRenderer::WORKLOAD] ?? null) === $this->uuid
+            && (! $this->isAdopted() || $this->adopted['uid'] === $object->uid);
+
+        return $isOurs ? $object : null;
+    }
+
+    /** In the words of every other application. What nobody sees now is unknown, and never stopped. */
+    public function status(): string
+    {
+        if ($this->cluster->is_connected === false) {
+            return 'unknown';
+        }
+        $object = $this->object();
+
+        return match ($object?->health) {
+            null => ! $this->isAdopted() && $this->deployed() === null ? 'not deployed' : 'exited',
+            ObjectHealth::Healthy => $this->health_check_enabled ? 'running:healthy' : 'running:unknown',
+            ObjectHealth::Progressing => 'starting',
+            ObjectHealth::Degraded, ObjectHealth::Failed => 'degraded:unhealthy',
+            ObjectHealth::Completed, ObjectHealth::Stopped => 'exited',
+            ObjectHealth::Unknown => 'unknown',
+        };
     }
 
     public function isConfigurationChanged(): bool

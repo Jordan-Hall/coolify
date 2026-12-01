@@ -106,7 +106,7 @@ final class DeployWorld
         $this->fake->change($this->ref('Deployment', 'web'), function (array $live) use ($replicas, $updated, $available, $conditions): array {
             $wanted = $live['spec']['replicas'] ?? 1;
             $live['metadata']['generation'] ??= 1;
-            $live['status'] = ['observedGeneration' => $live['metadata']['generation'], 'replicas' => $replicas ?? $wanted, 'updatedReplicas' => $updated ?? $wanted, 'availableReplicas' => $available ?? $wanted, 'conditions' => $conditions];
+            $live['status'] = ['observedGeneration' => $live['metadata']['generation'], 'replicas' => $replicas ?? $wanted, 'updatedReplicas' => $updated ?? $wanted, 'availableReplicas' => $available ?? $wanted, 'readyReplicas' => $available ?? $wanted, 'conditions' => $conditions];
 
             return $live;
         });

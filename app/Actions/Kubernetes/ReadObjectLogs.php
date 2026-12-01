@@ -65,6 +65,19 @@ final class ReadObjectLogs
         if ($refusal !== null) {
             throw new KubernetesException($refusal->status() === 404 ? ErrorCode::NotFound : ErrorCode::Forbidden, $refusal->message());
         }
+
+        return self::read($user, $teamId, $object, $container, $lines, $after, $previous);
+    }
+
+    /**
+     * Only for who has checked that the user may read them, which is run() and ReadWorkloadLogs.
+     *
+     * @param  array<string, string>  $after
+     *
+     * @throws KubernetesException
+     */
+    public static function read(User $user, int $teamId, KubernetesObject $object, ?string $container, int $lines, array $after, bool $previous): ObjectLogs
+    {
         $key = "kubernetes-logs:{$user->id}";
         if (RateLimiter::tooManyAttempts($key, self::READS_PER_MINUTE)) {
             throw new KubernetesException(ErrorCode::Busy, 'Too many reads of logs. Wait a minute.');
