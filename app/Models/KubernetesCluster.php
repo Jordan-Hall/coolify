@@ -8,6 +8,7 @@ use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -19,11 +20,12 @@ class KubernetesCluster extends BaseModel
     protected $fillable = [
         'uuid', 'team_id', 'name', 'description', 'endpoint', 'credentials', 'cluster_uid', 'version', 'platform',
         'is_connected', 'last_seen_at', 'last_error',
+        'inventory_epoch', 'inventory_cursor', 'inventory_generation', 'inventory_at',
     ];
 
     protected $hidden = ['credentials'];
 
-    protected array $auditExclude = ['is_connected', 'last_error', 'version', 'platform'];
+    protected array $auditExclude = ['is_connected', 'last_error', 'version', 'platform', 'inventory_epoch', 'inventory_cursor', 'inventory_generation', 'inventory_at'];
 
     protected function casts(): array
     {
@@ -31,6 +33,9 @@ class KubernetesCluster extends BaseModel
             'credentials' => 'encrypted:array',
             'is_connected' => 'boolean',
             'last_seen_at' => 'immutable_datetime',
+            'inventory_cursor' => 'integer',
+            'inventory_generation' => 'integer',
+            'inventory_at' => 'immutable_datetime',
         ];
     }
 
@@ -55,6 +60,28 @@ class KubernetesCluster extends BaseModel
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
+    }
+
+    /** Everything in the cluster that Coolify knows of. */
+    public function objects(): HasMany
+    {
+        return $this->hasMany(KubernetesObject::class);
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(KubernetesEvent::class);
+    }
+
+    public function resources(): HasMany
+    {
+        return $this->hasMany(KubernetesResource::class);
+    }
+
+    /** @return list<string> Namespaces, beside those of Kubernetes, that nobody should change by accident. */
+    public function systemNamespaces(): array
+    {
+        return ['coolify', 'coolify-access', 'coolify-system'];
     }
 
     /** @return array{0: string, 1: string} The label and the type of the status badge. */

@@ -4,6 +4,7 @@ namespace Tests\Support\Kubernetes;
 
 use App\Models\KubernetesCluster;
 use App\Services\Kubernetes\Data\Credential;
+use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\Kubeconfig;
 use App\Services\Kubernetes\KubelinkClient;
 use App\Services\Kubernetes\KubernetesGateway;
@@ -52,6 +53,32 @@ class ContractWorld
         $this->fake
             ? $this->fake->put($manifest, $manager)
             : $this->kubectl(['apply', '--server-side', '--force-conflicts', "--field-manager=$manager", '-f', '-'], json_encode($manifest));
+    }
+
+    /** @param  list<array<string, mixed>>  $manifests */
+    public function outsideAll(array $manifests): void
+    {
+        $this->fake
+            ? array_map(fn (array $manifest) => $this->fake->put($manifest, 'someone'), $manifests)
+            : $this->outside(['apiVersion' => 'v1', 'kind' => 'List', 'items' => $manifests]);
+    }
+
+    /** @param  list<string>  $names */
+    public function removePods(array $names): void
+    {
+        $this->fake
+            ? array_map(fn (string $name) => $this->fake->remove(new ObjectRef('v1', 'Pod', $name, $this->namespace)), $names)
+            : $this->kubectl(['delete', 'pod', ...$names, '-n', $this->namespace, '--grace-period=0', '--force']);
+    }
+
+    /** @return array<string, string> The uid and the version of each pod by its name, as the API tells them. */
+    public function pods(): array
+    {
+        $pods = $this->fake
+            ? array_filter($this->fake->objects, fn (array $object): bool => $object['kind'] === 'Pod' && $object['metadata']['namespace'] === $this->namespace)
+            : json_decode($this->kubectl(['get', 'pods', '-n', $this->namespace, '-o', 'json']), true)['items'];
+
+        return collect($pods)->mapWithKeys(fn (array $pod): array => [$pod['metadata']['name'] => $pod['metadata']['uid'].' '.$pod['metadata']['resourceVersion']])->sortKeys()->all();
     }
 
     /** A running pod that writes the lines. */

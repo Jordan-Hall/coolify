@@ -31,6 +31,10 @@ use App\Models\ImageScanNotificationState;
 use App\Models\ImageScanPolicy;
 use App\Models\InstanceSettings;
 use App\Models\IntegrationToken;
+use App\Models\KubernetesCluster;
+use App\Models\KubernetesEvent;
+use App\Models\KubernetesObject;
+use App\Models\KubernetesResource;
 use App\Models\LocalFileVolume;
 use App\Models\LocalPersistentVolume;
 use App\Models\ManagedDnsRecord;
@@ -417,6 +421,10 @@ final class ServerTransferCoverage
         FluxCaRotation::class => 'v5 cluster data. Server transfer moves Docker servers only.',
         FluxCertificate::class => 'v5 cluster data. Server transfer moves Docker servers only.',
         FluxCertificateAuthority::class => 'v5 cluster data. Server transfer moves Docker servers only.',
+        KubernetesCluster::class => 'Kubernetes data. Server transfer moves Docker servers only.',
+        KubernetesEvent::class => 'Kubernetes data. Server transfer moves Docker servers only.',
+        KubernetesObject::class => 'Kubernetes data. Server transfer moves Docker servers only.',
+        KubernetesResource::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         Node::class => 'v5 cluster data. Server transfer moves Docker servers only.',
         NodeCluster::class => 'v5 cluster data. Server transfer moves Docker servers only.',
         NodeContainer::class => 'v5 cluster data. Server transfer moves Docker servers only.',

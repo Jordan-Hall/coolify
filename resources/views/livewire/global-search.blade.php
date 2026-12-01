@@ -727,6 +727,7 @@
                                         <div class="command-palette-item-title">
                                             <span class="command-palette-item-name" x-text="result.name"></span>
                                             <span class="command-palette-type-badge">
+                                                <span x-show="result.type === 'kubernetes'">Kubernetes</span>
                                                 <span x-show="result.type === 'navigation'">Navigation</span>
                                                 <span x-show="result.type === 'application'">Application</span>
                                                 <span x-show="result.type === 'service'">Service</span>

@@ -65,6 +65,7 @@ class FakeCluster
             $this->put(['apiVersion' => 'v1', 'kind' => 'Namespace', 'metadata' => ['name' => $name]]);
         }
         $this->put(['apiVersion' => 'v1', 'kind' => 'Node', 'metadata' => ['name' => 'node-1'], 'spec' => ['podCIDR' => '10.42.0.0/24']]);
+        $this->change(new ObjectRef('v1', 'Node', 'node-1'), fn (array $node): array => $node + ['status' => ['conditions' => [['type' => 'Ready', 'status' => 'True']]]]);
     }
 
     public function resource(string $apiVersion, string $kind): ApiResource

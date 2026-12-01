@@ -17,10 +17,16 @@
         @endif
         <x-application.settings-section title="Cluster">
             <x-slot:actions>
+                <x-forms.button type="button" wire:click="sync">Sync</x-forms.button>
                 <x-forms.button type="button" wire:click="refreshStatus">Check now</x-forms.button>
+                <a class="button" href="{{ route('kubernetes-cluster.pods', ['cluster_uuid' => $cluster->uuid]) }}" {{ wireNavigate() }}>All pods</a>
             </x-slot:actions>
             <dl class="grid gap-4 text-[13px] sm:grid-cols-2 lg:grid-cols-4">
-                @foreach (['Kubernetes' => $cluster->version, 'Platform' => $cluster->platform, 'API endpoint' => $cluster->endpoint, 'Last seen' => $cluster->last_seen_at?->diffForHumans()] as $label => $value)
+                @foreach (['Kubernetes' => $cluster->version, 'Platform' => $cluster->platform, 'API endpoint' => $cluster->endpoint, 'Last seen' => $cluster->last_seen_at?->diffForHumans(),
+                    'Servers ready' => $nodes->isEmpty() ? null : $nodes->where('health', App\Services\Kubernetes\ObjectHealth::Healthy)->count().' / '.$nodes->count(),
+                    'Pods running' => $cluster->inventory_at ? $runningPods.' / '.$podCount : null,
+                    'Pods with a problem' => $cluster->inventory_at ? $badPods : null,
+                    'Inventory' => $cluster->inventory_at?->diffForHumans()] as $label => $value)
                     <div class="min-w-0">
                         <dt class="text-neutral-500 dark:text-fg-dim">{{ $label }}</dt>
                         <dd class="truncate text-black dark:text-fg">{{ $value ?? 'Unknown' }}</dd>
@@ -28,6 +34,48 @@
                 @endforeach
             </dl>
         </x-application.settings-section>
+
+        @if ($nodes->isNotEmpty())
+            <x-application.settings-section title="Servers" flush>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[640px] text-left text-[13px]">
+                        <thead class="text-[11px] text-neutral-500 dark:text-fg-dim">
+                            <tr>
+                                @foreach (['Server', 'Roles', 'Address', 'Version', 'Status'] as $column)
+                                    <th class="px-4 py-2 font-medium">{{ $column }}</th>
+                                @endforeach
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($nodes as $node)
+                                <tr wire:key="node-{{ $node->uid }}" class="border-t border-neutral-200 dark:border-white/[0.08]">
+                                    <td class="px-4 py-2"><a class="font-medium text-black hover:underline dark:text-fg" href="{{ $node->link($cluster) }}" {{ wireNavigate() }}>{{ $node->name }}</a></td>
+                                    <td class="px-4 py-2">{{ implode(', ', $node->status['roles'] ?? []) ?: 'worker' }}</td>
+                                    <td class="px-4 py-2">{{ $node->status['ip'] ?? '' }}</td>
+                                    <td class="px-4 py-2">{{ $node->status['version'] ?? '' }}</td>
+                                    <td class="px-4 py-2">
+                                        <x-status-badge :status="$node->statusLabel()" :type="$node->health->badge()" />
+                                        @if ($node->status['cordoned'] ?? false)
+                                            <x-status-badge status="Cordoned" type="warning" />
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </x-application.settings-section>
+        @endif
+        @if ($blind->isNotEmpty())
+            <x-application.settings-section title="Lists that are not live" collapsible
+                helper="Coolify keeps what it saw last. Nothing of these is shown as stopped or deleted.">
+                <ul class="flex flex-col gap-1 text-[13px]">
+                    @foreach ($blind as $resource)
+                        <li wire:key="resource-{{ $resource->id }}"><span class="font-medium text-black dark:text-fg">{{ $resource->plural }}</span> {{ $resource->api_version }}: {{ $resource->staleness() }}</li>
+                    @endforeach
+                </ul>
+            </x-application.settings-section>
+        @endif
 
         @can('update', $cluster)
             <form wire:submit="save">

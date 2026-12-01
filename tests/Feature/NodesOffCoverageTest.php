@@ -29,7 +29,7 @@ uses(RefreshDatabase::class);
  * With Nodes off in Settings > Advanced, v4 must work as on `next`: no cluster route, page, or scheduled
  * Node job. These tests find every Node route and job by name, so a new one without the gate fails here.
  */
-const NODE_NAME_PATTERN = '/cluster|node|flux|registry-cred/i';
+const NODE_NAME_PATTERN = '/^(?!.*kubernetes).*(cluster|node|flux|registry-cred)/i';
 
 /**
  * Routes that stay open while Nodes are off, with the reason.

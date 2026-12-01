@@ -15,6 +15,7 @@ use App\Jobs\CleanupUnusedSshKeys;
 use App\Jobs\DeleteExpiredNodeVolumeCopiesJob;
 use App\Jobs\DistributeFluxTrustBundleJob;
 use App\Jobs\InspectNodeClusterNetworksJob;
+use App\Jobs\Kubernetes\ReconcileKubernetesInventoryJob;
 use App\Jobs\Kubernetes\RefreshKubernetesClusterJob;
 use App\Jobs\NotifyNodeHealthJob;
 use App\Jobs\ProcessNodeBuildQueueJob;
@@ -86,6 +87,11 @@ class Kernel extends ConsoleKernel
             ->everyMinute()
             ->onOneServer()
             ->when(fn () => nodesInUse());
+        $this->scheduleInstance->call(fn () => KubernetesCluster::query()->each(fn (KubernetesCluster $cluster) => ReconcileKubernetesInventoryJob::dispatch($cluster)))
+            ->name('kubernetes:reconcile-inventory')
+            ->everyTenSeconds()
+            ->onOneServer()
+            ->when(fn () => kubernetesEnabled());
         $this->scheduleInstance->call(fn () => KubernetesCluster::query()->each(fn (KubernetesCluster $cluster) => RefreshKubernetesClusterJob::dispatch($cluster)))
             ->name('kubernetes:refresh-clusters')
             ->everyMinute()
