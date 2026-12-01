@@ -26,6 +26,9 @@
             @if ($canEdit)
                 <a class="button" href="{{ route('kubernetes-cluster.edit', ['cluster_uuid' => $cluster->uuid, 'object_uid' => $object->uid]) }}" {{ wireNavigate() }}>Edit</a>
             @endif
+            @if ($canAdopt)
+                <a class="button" href="{{ route('kubernetes-cluster.adopt', ['cluster_uuid' => $cluster->uuid, 'object_uid' => $object->uid]) }}" {{ wireNavigate() }}>Adopt</a>
+            @endif
             @if ($canOpenTerminal)
                 <a class="button" href="{{ route('kubernetes-cluster.terminal', ['cluster_uuid' => $cluster->uuid, 'object_uid' => $object->uid]) }}" {{ wireNavigate() }}>Terminal</a>
                 <a class="button" href="{{ route('kubernetes-cluster.files', ['cluster_uuid' => $cluster->uuid, 'object_uid' => $object->uid]) }}" {{ wireNavigate() }}>Files</a>

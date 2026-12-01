@@ -38,6 +38,14 @@ final class AdoptWorkload
 {
     public function __construct(private KubernetesGateway $gateway) {}
 
+    /** Is it worth to ask the cluster? Only the plan tells whether the object can be adopted. */
+    public static function isOffered(User $user, int $teamId, KubernetesObject $object): bool
+    {
+        return ! $object->trashed() && $object->api_version === 'apps/v1' && in_array($object->kind, Adopted::KINDS, true)
+            && $object->ownership === Ownership::Observed
+            && app(KubernetesAccess::class)->refusal($user, $teamId, $object, Ability::Deploy) === null;
+    }
+
     /** @throws KubernetesException Why the object cannot be adopted. */
     public function plan(User $user, int $teamId, KubernetesObject $object, ?string $container = null): AdoptionPlan
     {

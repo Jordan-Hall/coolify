@@ -2,6 +2,7 @@
 
 namespace App\Livewire\KubernetesCluster;
 
+use App\Actions\Kubernetes\AdoptWorkload;
 use App\Actions\Kubernetes\EditObject;
 use App\Livewire\KubernetesCluster\Concerns\FindsCluster;
 use App\Models\KubernetesObject;
@@ -177,6 +178,7 @@ class ObjectEdit extends Component
         }
 
         return view('livewire.kubernetes-cluster.object-edit', [
+            'canAdopt' => $target !== null && AdoptWorkload::isOffered(auth()->user(), currentTeam()->id, $target->object),
             'object' => $object, 'target' => $target, 'fields' => $fields, 'review' => $review instanceof Review ? $review : null, 'problem' => $problem,
             'events' => $target?->object->events()->orderByDesc('last_at')->limit(50)->get() ?? collect(),
             'revisions' => $target === null ? collect() : $this->cluster->revisions()->with('operation.user')->where('object_uid', $target->key())->latest('id')->limit(KubernetesRevision::KEPT)->get(),

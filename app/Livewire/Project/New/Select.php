@@ -621,7 +621,7 @@ class Select extends Component
     /** @return Collection<int, KubernetesNamespace> */
     private function kubernetesTargets(): Collection
     {
-        return app(KubernetesAccess::class)->destinations(currentTeam()->id);
+        return app(KubernetesAccess::class)->destinations(auth()->user(), currentTeam()->id);
     }
 
     private function typeRunsOnKubernetes(): bool

@@ -1,10 +1,12 @@
 <?php
 
+use App\Actions\Kubernetes\CreateWorkload;
 use App\Livewire\Dashboard;
 use App\Livewire\Project\New\DockerImage;
 use App\Livewire\Project\New\Select;
 use App\Livewire\StarToggle;
 use App\Livewire\Tags\Show as TagPage;
+use App\Models\Environment;
 use App\Models\InstanceSettings;
 use App\Models\KubernetesDeployment;
 use App\Models\KubernetesWorkload;
@@ -13,6 +15,7 @@ use App\Models\Tag;
 use App\Models\Team;
 use App\Services\EnvironmentCanvas;
 use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\KubernetesException;
 use App\Services\SharedVariableCanvas;
 use App\Services\TagCanvas;
 use App\Support\KubernetesSearchItems;
@@ -58,7 +61,7 @@ beforeEach(function () {
 
 it('offers the namespaces where the team may run applications, and no other', function () {
     AccessWorld::namespace($this->world->cluster, 'closed', ['is_deployable' => false]);
-    expect(app(KubernetesAccess::class)->destinations($this->world->team->id)->pluck('name')->all())->toBe(['shop'])
+    expect(app(KubernetesAccess::class)->destinations($this->world->user, $this->world->team->id)->pluck('name')->all())->toBe(['shop'])
         ->and(array_column(DockerImage::kubernetesDeploymentTargets(), 'value'))->toBe(["kubernetes:{$this->world->cluster->uuid}/shop"]);
     ($this->select)()->call('setType', 'docker-image')->assertSet('current_step', 'targets')->assertSee($this->world->cluster->name.' · shop')->assertDontSee('· closed')
         ->call('setKubernetes', $this->world->cluster->uuid, 'shop')
@@ -74,7 +77,7 @@ it('refuses a namespace that the team may not use', function () {
 
 it('has no targets on a cluster of another team', function () {
     $other = Team::factory()->create();
-    expect(app(KubernetesAccess::class)->destinations($other->id))->toHaveCount(0);
+    expect(app(KubernetesAccess::class)->destinations(AccessWorld::user($other), $other->id))->toHaveCount(0);
 });
 
 it('says what does not run on Kubernetes', function () {
@@ -101,9 +104,21 @@ it('lets nobody make an application that may not create one', function () {
     expect($response->status())->not->toBe(200)->and(KubernetesWorkload::withoutGlobalScopes()->count())->toBe(1);
 });
 
+it('offers only namespaces where the user may put something', function () {
+    $environment = fn (Environment $environment) => AccessWorld::user($this->world->team, 'member', [['scope' => 'environment', 'uuid' => $environment->uuid, 'levels' => ['read', 'write']]]);
+    $elsewhere = Environment::factory()->create(['project_id' => $this->world->environment->project_id]);
+    ($this->as)($stranger = $environment($elsewhere));
+    expect(app(KubernetesAccess::class)->destinations($stranger, $this->world->team->id))->toHaveCount(0)
+        ->and(($this->status)(($this->select)()->set('type', 'docker-image'), 'setKubernetes', $this->world->cluster->uuid, 'shop'))->toBe(404)
+        ->and(fn () => CreateWorkload::run($stranger, $elsewhere, $this->world->cluster, 'shop', ['name' => 'api', 'image' => 'nginx:1']))->toThrow(KubernetesException::class, 'You need write access');
+    ($this->as)($neighbour = $environment($this->world->environment));
+    expect(app(KubernetesAccess::class)->destinations($neighbour, $this->world->team->id)->pluck('name')->all())->toBe(['shop'])
+        ->and(CreateWorkload::run($neighbour, $this->world->environment, $this->world->cluster, 'shop', ['name' => 'api', 'image' => 'nginx:1']))->toBeInstanceOf(KubernetesWorkload::class);
+});
+
 it('offers nothing while Kubernetes is off', function () {
     ($this->off)();
-    expect(app(KubernetesAccess::class)->destinations($this->world->team->id))->toHaveCount(0)
+    expect(app(KubernetesAccess::class)->destinations($this->world->user, $this->world->team->id))->toHaveCount(0)
         ->and(DockerImage::kubernetesDeploymentTargets())->toBe([]);
     $page = ($this->select)()->set('type', 'docker-image');
     expect(($this->status)($page, 'setKubernetes', $this->world->cluster->uuid, 'shop'))->toBe(404);

@@ -132,7 +132,7 @@ class DockerImage extends Component
     /** @return list<array{value: string, label: string, disabled: bool}> The namespaces of Kubernetes clusters where the team may run applications. */
     public static function kubernetesDeploymentTargets(): array
     {
-        return app(KubernetesAccess::class)->destinations(currentTeam()->id)->map(fn (KubernetesNamespace $namespace): array => [
+        return app(KubernetesAccess::class)->destinations(auth()->user(), currentTeam()->id)->map(fn (KubernetesNamespace $namespace): array => [
             'value' => "kubernetes:{$namespace->cluster->uuid}/{$namespace->name}",
             'label' => "{$namespace->cluster->name} · Namespace: {$namespace->name}",
             'disabled' => false,
@@ -327,7 +327,7 @@ class DockerImage extends Component
         $project = Project::ownedByCurrentTeam()->where('uuid', $this->parameters['project_uuid'])->firstOrFail();
         $environment = $project->environments()->where('uuid', $this->parameters['environment_uuid'])->firstOrFail();
         $this->authorize('create', [KubernetesWorkload::class, $environment]);
-        $namespace = app(KubernetesAccess::class)->destinations($project->team_id)
+        $namespace = app(KubernetesAccess::class)->destinations(auth()->user(), $project->team_id)
             ->first(fn (KubernetesNamespace $namespace): bool => "{$namespace->cluster->uuid}/{$namespace->name}" === $target);
         abort_if($namespace === null, 404);
         try {

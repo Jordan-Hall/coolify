@@ -5,8 +5,12 @@
         <div class="flex flex-wrap items-center gap-2">
             <h1 class="text-[24px]! leading-7! font-semibold! tracking-tight!">{{ $target?->object->name ?? $object->name }}</h1>
             <x-status-badge :status="($target?->object ?? $object)->statusLabel()" :type="($target?->object ?? $object)->health->badge()" />
+            <span class="ml-auto"></span>
+            @if ($canAdopt)
+                <a class="button" href="{{ route('kubernetes-cluster.adopt', ['cluster_uuid' => $cluster->uuid, 'object_uid' => $target->object->uid]) }}" {{ wireNavigate() }}>Adopt</a>
+            @endif
             @if ($version !== '')
-                <x-forms.button type="button" class="ml-auto" wire:click="reload" wire:confirm="Forget what you changed here and show the object as it is now?">Reload</x-forms.button>
+                <x-forms.button type="button" wire:click="reload" wire:confirm="Forget what you changed here and show the object as it is now?">Reload</x-forms.button>
                 <x-forms.button type="button" isHighlighted wire:click="open('review')">Review changes</x-forms.button>
             @endif
         </div>

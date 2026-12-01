@@ -2,10 +2,12 @@
 
 namespace App\Services\Kubernetes\Access;
 
+use App\Enums\AccessLevel;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesNamespace;
 use App\Models\KubernetesNamespaceGrant;
 use App\Models\KubernetesObject;
+use App\Models\KubernetesWorkload;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\Access\AccessResolver;
@@ -123,13 +125,22 @@ final class KubernetesAccess
         return $namespace !== null && ($cluster->team_id === $teamId || $this->granted($teamId, $namespace, Ability::Deploy)) ? $namespace : null;
     }
 
-    /** @return Collection<int, KubernetesNamespace> Every namespace where applications of the team may run, with its cluster. */
-    public function destinations(int $teamId): Collection
+    /** @return Collection<int, KubernetesNamespace> Every namespace where the user may put applications of the team, with its cluster. */
+    public function destinations(User $user, int $teamId): Collection
     {
         return ! kubernetesEnabled() ? collect() : $this->clusters($teamId)->orderBy('name')->get()->flatMap(
             fn (KubernetesCluster $cluster): Collection => $cluster->namespaces()->current()->orderBy('name')->pluck('name')
                 ->map(fn (string $name): ?KubernetesNamespace => $this->deployable($teamId, $cluster, $name)?->setRelation('cluster', $cluster))->filter()->values()
-        )->values();
+        )->filter(fn (KubernetesNamespace $namespace): bool => $this->mayPlace($user, $teamId, $namespace))->values();
+    }
+
+    /** Like ServerPolicy::placeResource: write in the whole team, or on an application that is in the namespace already. */
+    public function mayPlace(User $user, int $teamId, KubernetesNamespace $namespace): bool
+    {
+        return $this->resolver->allowsTeamWide($user, AccessLevel::Write, $teamId)
+            || KubernetesWorkload::withoutGlobalScopes()
+                ->where(['team_id' => $teamId, 'kubernetes_cluster_id' => $namespace->kubernetes_cluster_id, 'namespace' => $namespace->name, 'namespace_uid' => $namespace->uid])
+                ->get()->contains(fn (KubernetesWorkload $workload): bool => $user->canAccess(AccessLevel::Write, $workload));
     }
 
     /** Namespaces where nobody writes or opens a terminal through Coolify, also not an owner. */

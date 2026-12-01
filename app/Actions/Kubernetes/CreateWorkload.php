@@ -27,6 +27,9 @@ final class CreateWorkload
         if (! kubernetesEnabled() || $allowed === null) {
             throw new KubernetesException(ErrorCode::Refused, "Applications of this team may not run in the namespace $namespace.");
         }
+        if (! app(KubernetesAccess::class)->mayPlace($user, $teamId, $allowed)) {
+            throw new KubernetesException(ErrorCode::Forbidden, "You need write access on the whole team, or on an application in the namespace $namespace, to add one there.");
+        }
         Validator::make($data, ['name' => ['required'], 'image' => ['required'], 'object_name' => ['nullable', 'string', 'regex:/\A[a-z]([-a-z0-9]{0,38}[a-z0-9])?\z/']], [
             'object_name.regex' => 'A name in Kubernetes has at most 40 small letters, digits and dashes, and starts with a letter.',
         ])->validate();
