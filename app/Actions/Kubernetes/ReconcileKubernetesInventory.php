@@ -80,6 +80,9 @@ class ReconcileKubernetesInventory
         if ($objects->isNotEmpty() || $page->deleted !== [] || $page->full || $swept) {
             $this->resolveOwners($cluster);
         }
+        // What an admin allowed in a namespace ends with it.
+        $gone = $cluster->objects()->onlyTrashed()->where('api_version', 'v1')->where('kind', 'Namespace')->pluck('uid');
+        $cluster->namespaces()->whereIn('uid', $gone)->delete();
         $cluster->objects()->onlyTrashed()->where('deleted_at', '<', $now->subDays(self::KEEP_DAYS))->forceDelete();
     }
 

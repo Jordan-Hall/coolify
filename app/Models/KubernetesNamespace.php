@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** What an admin decided about a namespace. A namespace without a row can only be looked at, by the team of its cluster. */
 class KubernetesNamespace extends Model
 {
-    protected $fillable = ['name', 'is_writable', 'is_terminal_enabled'];
+    protected $fillable = ['name', 'uid', 'is_writable', 'is_terminal_enabled'];
 
     protected $attributes = ['is_writable' => false, 'is_terminal_enabled' => false];
 

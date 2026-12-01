@@ -260,6 +260,11 @@
             "for": "pods",
             "phase": "4",
             "text": "Projects, environments, stars and the creation flows take resources that run in a cluster"
+        },
+        "cluster-access-per-namespace-and-team": {
+            "for": "pods",
+            "phase": "3",
+            "text": "An admin of a cluster decides per namespace about changes, terminals and other teams"
         }
     },
     "items": {
@@ -1083,6 +1088,11 @@
         "Screen ImageScan/Vulnerabilities::toggleSeverity": "grype-and-syft-jobs-by-running-digest-policies-i",
         "Screen ImageScan/Vulnerabilities::updateImage": "grype-and-syft-jobs-by-running-digest-policies-i",
         "Screen ImageScan/Vulnerabilities::updateImages": "grype-and-syft-jobs-by-running-digest-policies-i",
+        "Screen KubernetesCluster/Access": "cluster-access-per-namespace-and-team",
+        "Screen KubernetesCluster/Access::checkServers": "cluster-access-per-namespace-and-team",
+        "Screen KubernetesCluster/Access::grant": "cluster-access-per-namespace-and-team",
+        "Screen KubernetesCluster/Access::revoke": "cluster-access-per-namespace-and-team",
+        "Screen KubernetesCluster/Access::set": "cluster-access-per-namespace-and-team",
         "Screen KubernetesCluster/Attach": "attach-a-cluster-that-runs",
         "Screen KubernetesCluster/Attach::connect": "attach-a-cluster-that-runs",
         "Screen KubernetesCluster/Attach::discover": "attach-a-cluster-that-runs",
@@ -2910,6 +2920,21 @@
         ],
         "Screen GlobalSearch::openSearchModal": [
             "Tests.Feature.Kubernetes.InventoryPagesTest::it finds clusters and workloads with the search, and not what belongs to others"
+        ],
+        "Screen KubernetesCluster/Access": [
+            "Tests.Feature.Kubernetes.AccessPageTest::it is only for admins of the team of the cluster with data set \"a member\""
+        ],
+        "Screen KubernetesCluster/Access::checkServers": [
+            "Tests.Feature.Kubernetes.AccessPageTest::it checks the login for servers"
+        ],
+        "Screen KubernetesCluster/Access::grant": [
+            "Tests.Feature.Kubernetes.AccessPageTest::it gives a namespace to another team of the user, with only known abilities"
+        ],
+        "Screen KubernetesCluster/Access::revoke": [
+            "Tests.Feature.Kubernetes.AccessPageTest::it revokes also what was given to a team that the user is not in"
+        ],
+        "Screen KubernetesCluster/Access::set": [
+            "Tests.Feature.Kubernetes.AccessPageTest::it allows changes and terminals in a namespace, and takes them back"
         ],
         "Screen KubernetesCluster/Attach": [
             "Tests.Feature.Kubernetes.KubernetesClusterPagesTest::it opens each page in the layout"

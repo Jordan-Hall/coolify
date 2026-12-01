@@ -19,6 +19,9 @@
             <x-slot:actions>
                 <x-forms.button type="button" wire:click="sync">Sync</x-forms.button>
                 <x-forms.button type="button" wire:click="refreshStatus">Check now</x-forms.button>
+                @can('update', $cluster)
+                    <a class="button" href="{{ route('kubernetes-cluster.access', ['cluster_uuid' => $cluster->uuid]) }}" {{ wireNavigate() }}>Access</a>
+                @endcan
                 <a class="button" href="{{ route('kubernetes-cluster.pods', ['cluster_uuid' => $cluster->uuid]) }}" {{ wireNavigate() }}>All pods</a>
             </x-slot:actions>
             <dl class="grid gap-4 text-[13px] sm:grid-cols-2 lg:grid-cols-4">

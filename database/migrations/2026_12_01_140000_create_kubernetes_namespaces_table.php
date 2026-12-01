@@ -12,6 +12,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('kubernetes_cluster_id')->constrained()->cascadeOnDelete();
             $table->string('name');
+            // The namespace that the admin saw. One with the same name later gets nothing.
+            $table->string('uid')->nullable();
             $table->boolean('is_writable')->default(false);
             $table->boolean('is_terminal_enabled')->default(false);
             $table->timestamps();
