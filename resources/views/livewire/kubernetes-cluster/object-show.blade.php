@@ -22,8 +22,11 @@
                 <x-status-badge :status="$stale ? $object->statusLabel().' (last seen)' : $object->statusLabel()" :type="$stale ? 'neutral' : $object->health->badge()" />
             @endif
             <x-status-badge :status="$object->ownership->label()" :type="$object->ownership->badge()" />
+            @if ($canOpenTerminal)
+                <a class="button ml-auto" href="{{ route('kubernetes-cluster.terminal', ['cluster_uuid' => $cluster->uuid, 'object_uid' => $object->uid]) }}" {{ wireNavigate() }}>Terminal</a>
+            @endif
             @if ($canReadLogs)
-                <a class="button ml-auto" href="{{ route('kubernetes-cluster.logs', ['cluster_uuid' => $cluster->uuid, 'object_uid' => $object->uid]) }}" {{ wireNavigate() }}>Logs</a>
+                <a @class(['button', 'ml-auto' => ! $canOpenTerminal]) href="{{ route('kubernetes-cluster.logs', ['cluster_uuid' => $cluster->uuid, 'object_uid' => $object->uid]) }}" {{ wireNavigate() }}>Logs</a>
             @endif
         </div>
     </header>

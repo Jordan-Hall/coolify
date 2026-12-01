@@ -101,6 +101,7 @@ class ObjectShow extends Component
             'children' => $this->visibleObjects()->where('owner_uid', $this->uid)->orderBy('kind')->orderBy('name')->limit(100)->get(),
             'events' => $object->events()->orderByDesc('last_at')->limit(50)->get(),
             'canReadLogs' => ! $object->trashed() && $this->access()->allows(auth()->user(), currentTeam()->id, $object, Ability::Logs) && ReadObjectLogs::pods($object)->isNotEmpty(),
+            'canOpenTerminal' => ! $object->trashed() && auth()->user()->can('canAccessTerminal') && $this->access()->allows(auth()->user(), currentTeam()->id, $object, Ability::Terminal) && ReadObjectLogs::pods($object)->isNotEmpty(),
             'actions' => $object->trashed() ? [] : array_values(array_filter(ActOnObject::available($object), fn (string $type): bool => $this->access()->allows(auth()->user(), currentTeam()->id, $object, ActOnObject::ability($type)))),
             'operations' => $this->cluster->operations()->with('user')->where('object_uid', $object->uid)->latest('id')->limit(10)->get(),
             'stale' => $this->staleness($object->api_version, $object->plural),

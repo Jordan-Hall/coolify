@@ -599,14 +599,13 @@ pub async fn act(session: &Session, request: Act) -> Result<Receipt, Error> {
             },
             "Pod",
         ) => {
+            let pod = cluster.get(&path).await?;
+            changed(&uid, pod["metadata"]["uid"].as_str())?;
             // Without a terminal and without input: the person attaches afterwards.
             let container = json!({
                 "name": name, "image": image, "targetContainerName": target,
                 "command": ["sh", "-c", "sleep 28800"],
-                "securityContext": {
-                    "allowPrivilegeEscalation": false,
-                    "capabilities": {"drop": ["ALL"]},
-                },
+                "securityContext": identity(&pod, target)?,
             });
             json!({"spec": {"ephemeralContainers": [container]}})
         }
@@ -641,6 +640,52 @@ pub async fn act(session: &Session, request: Act) -> Result<Receipt, Error> {
             .as_str()
             .map(str::to_owned),
     })
+}
+
+/// The user and the capabilities of the target, and never more: with less, the kernel does not show the files of
+/// the target. What makes a container privileged is not taken over.
+fn identity(pod: &Value, target: &str) -> Result<Value, Error> {
+    let named = |list: &Value| -> Option<Value> {
+        let all = list.as_array()?;
+        all.iter().find(|c| c["name"] == target).cloned()
+    };
+    let (spec, status) = (&pod["spec"], &pod["status"]);
+    let found = ["containers", "initContainers"]
+        .iter()
+        .find_map(|list| named(&spec[*list]));
+    let Some(container) = found else {
+        return Err(Error::invalid("The pod has no such container."));
+    };
+    let theirs = &container["securityContext"];
+    let state = ["containerStatuses", "initContainerStatuses"]
+        .iter()
+        .find_map(|list| named(&status[*list]))
+        .unwrap_or_default();
+    let mut own = json!({
+        "allowPrivilegeEscalation": false,
+        "capabilities": if theirs["privileged"] == true { json!({"drop": ["ALL"]}) } else { theirs["capabilities"].clone() },
+    });
+    // The image can decide the user. Only the status tells which one it is.
+    for (field, seen) in [("runAsUser", "uid"), ("runAsGroup", "gid")] {
+        let seen = &state["user"]["linux"][seen];
+        own[field] = if seen.is_null() {
+            theirs[field].clone()
+        } else {
+            seen.clone()
+        };
+    }
+    for field in [
+        "runAsNonRoot",
+        "seccompProfile",
+        "seLinuxOptions",
+        "appArmorProfile",
+    ] {
+        own[field] = theirs[field].clone();
+    }
+    if let Some(fields) = own.as_object_mut() {
+        fields.retain(|_, value| !value.is_null());
+    }
+    Ok(own)
 }
 
 /// Some versions report another uid as a change of a field that cannot change.
@@ -1290,6 +1335,67 @@ mod tests {
         }
     }
 
+    const POD: &str = "/api/v1/namespaces/n/pods/a";
+
+    fn pod(container: Value, status: Value) -> Value {
+        json!({POD: {"metadata": {"uid": "u1"}, "spec": {"containers": [{"name": "side"}, container]}, "status": status}})
+    }
+
+    async fn identity_of(objects: Value) -> Value {
+        let api = api(objects, none);
+        api.act("v1", "Pod", debug(json!({}))).await.unwrap();
+        let sent = api.sent().remove(0);
+        sent.body["spec"]["ephemeralContainers"][0]["securityContext"].clone()
+    }
+
+    #[tokio::test]
+    async fn a_debug_container_is_who_the_target_is_and_not_more() {
+        let restricted = json!({
+            "runAsUser": 5, "runAsGroup": 6, "runAsNonRoot": true, "seccompProfile": {"type": "RuntimeDefault"},
+            "capabilities": {"drop": ["ALL"], "add": ["NET_BIND_SERVICE"]},
+        });
+        let mut expected = restricted.clone();
+        expected["allowPrivilegeEscalation"] = false.into();
+        let web = |context: &Value| json!({"name": "web", "securityContext": context});
+        assert_eq!(
+            identity_of(pod(web(&restricted), json!({}))).await,
+            expected
+        );
+        // What the kubelet saw is right: an image can have its own user.
+        let seen = json!({"containerStatuses": [
+            {"name": "side", "user": {"linux": {"uid": 1, "gid": 1}}},
+            {"name": "web", "user": {"linux": {"uid": 0, "gid": 7}}},
+        ]});
+        expected["runAsUser"] = 0.into();
+        expected["runAsGroup"] = 7.into();
+        assert_eq!(identity_of(pod(web(&restricted), seen)).await, expected);
+        let privileged = json!({"privileged": true, "allowPrivilegeEscalation": true, "procMount": "Unmasked", "readOnlyRootFilesystem": true, "capabilities": {"add": ["SYS_ADMIN"]}});
+        let least = json!({"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}});
+        assert_eq!(identity_of(pod(web(&privileged), json!({}))).await, least);
+        let sidecar = json!({POD: {"metadata": {"uid": "u1"},
+            "spec": {"containers": [], "initContainers": [web(&json!({"runAsUser": 8}))]},
+            "status": {"initContainerStatuses": [{"name": "web", "user": {"linux": {"uid": 9, "gid": 9}}}]}}});
+        let nine = json!({"allowPrivilegeEscalation": false, "runAsUser": 9, "runAsGroup": 9});
+        assert_eq!(identity_of(sidecar).await, nine);
+    }
+
+    #[tokio::test]
+    async fn refuses_a_debug_container_for_another_pod_or_container() {
+        let mut other = pod(json!({"name": "web"}), json!({}));
+        other[POD]["metadata"]["uid"] = "u2".into();
+        let missing = pod(json!({"name": "db"}), json!({}));
+        for (objects, code) in [
+            (other, Code::Conflict),
+            (missing, Code::Invalid),
+            (json!({}), Code::NotFound),
+        ] {
+            let api = api(objects, none);
+            let error = api.act("v1", "Pod", debug(json!({}))).await.unwrap_err();
+            assert_eq!(error.code, code);
+            assert!(api.sent().is_empty());
+        }
+    }
+
     fn debug(change: Value) -> Value {
         let mut action =
             json!({"type": "debug", "name": "debug-1", "image": "busybox:1.37", "target": "web"});
@@ -1301,7 +1407,7 @@ mod tests {
 
     #[tokio::test]
     async fn adds_a_debug_container_to_the_pod_that_was_shown() {
-        let api = api(json!({}), none);
+        let api = api(pod(json!({"name": "web"}), json!({})), none);
         let request = json!({"uid": "u1", "resource_version": "7", "action": debug(json!({}))});
         let receipt = api.act_on("v1", "Pod", request).await.unwrap();
         assert_eq!(receipt.resource_version.as_deref(), Some("9"));
@@ -1320,7 +1426,7 @@ mod tests {
             "spec": {"ephemeralContainers": [{
                 "name": "debug-1", "image": "busybox:1.37", "targetContainerName": "web",
                 "command": ["sh", "-c", "sleep 28800"],
-                "securityContext": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}},
+                "securityContext": {"allowPrivilegeEscalation": false},
             }]},
         });
         assert_eq!(sent.body, expected);
@@ -1328,7 +1434,7 @@ mod tests {
 
     #[tokio::test]
     async fn refuses_a_debug_container_that_is_not_valid_or_has_no_pod() {
-        let api = api(json!({}), none);
+        let api = api(pod(json!({"name": "web"}), json!({})), none);
         let bad = [
             json!({"name": ""}),
             json!({"name": "Debug"}),
@@ -1360,7 +1466,7 @@ mod tests {
 
     #[tokio::test]
     async fn another_uid_stops_a_label_and_a_debug_container() {
-        let api = api(json!({}), |s| {
+        let api = api(pod(json!({"name": "web"}), json!({})), |s| {
             (s.method == "PATCH").then(|| {
                 (
                     422,

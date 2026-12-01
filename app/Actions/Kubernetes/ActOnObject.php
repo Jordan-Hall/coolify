@@ -14,6 +14,7 @@ use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /** The only way for a person to act on an object: from a page, the API and MCP. It asks for permission and keeps a record. */
 final class ActOnObject
@@ -32,7 +33,7 @@ final class ActOnObject
             ['apps/v1', 'DaemonSet'] => ['restart', 'label', 'delete'],
             ['apps/v1', 'ReplicaSet'], ['v1', 'ReplicationController'] => $top ? ['scale', 'label', 'delete'] : ['label', 'delete'],
             ['batch/v1', 'CronJob'], ['batch/v1', 'Job'] => ['pause', 'resume', 'label', 'delete'],
-            ['v1', 'Pod'] => ['evict', 'label', 'delete'],
+            ['v1', 'Pod'] => ['evict', 'debug', 'label', 'delete'],
             ['v1', 'Node'] => ['cordon', 'uncordon', 'drain', 'label'],
             default => ['label', 'delete'],
         };
@@ -43,6 +44,8 @@ final class ActOnObject
         return match ($type) {
             'scale', 'label' => Ability::Change,
             'delete' => Ability::Delete,
+            // It is for a terminal.
+            'debug' => Ability::Terminal,
             default => Ability::Operate,
         };
     }
@@ -50,7 +53,9 @@ final class ActOnObject
     /** @throws KubernetesException What is wrong with the request. What goes wrong in the cluster is in the operation. */
     public static function run(User $user, int $teamId, KubernetesObject $object, string $type, array $options = []): KubernetesOperation
     {
-        $refusal = app(KubernetesAccess::class)->refusal($user, $teamId, $object, self::ability($type));
+        $refusal = app(KubernetesAccess::class)->refusal($user, $teamId, $object, self::ability($type))
+            // A debug container also changes the pod.
+            ?? ($type === 'debug' ? app(KubernetesAccess::class)->refusal($user, $teamId, $object, Ability::Operate) : null);
         if ($refusal !== null) {
             throw new KubernetesException($refusal->status() === 404 ? ErrorCode::NotFound : ErrorCode::Forbidden, $refusal->message());
         }
@@ -59,6 +64,14 @@ final class ActOnObject
         }
         if (! in_array($type, self::available($object), true)) {
             throw new KubernetesException(ErrorCode::Invalid, "A {$object->kind} cannot do this.");
+        }
+        if ($type === 'debug') {
+            $target = $options['target'] ?? null;
+            if (! is_string($target) || ! in_array($target, array_column(array_filter($object->status['containers'] ?? [], fn (array $one): bool => ($one['state'] ?? null) === 'running' && $one['type'] !== 'debug'), 'name'), true)) {
+                throw new KubernetesException(ErrorCode::Invalid, 'There is no such container that runs.');
+            }
+            // Only Coolify decides which image comes into a pod.
+            $options = ['target' => $target, 'name' => 'debug-'.Str::lower(Str::random(8)), 'image' => (string) config('constants.kubelink.debug_image')];
         }
         $action = self::action($type, $options);
         $cluster = $object->cluster;
@@ -137,6 +150,7 @@ final class ActOnObject
             'cordon', 'drain' => Action::cordon(),
             'uncordon' => Action::uncordon(),
             'evict' => Action::evict(),
+            'debug' => Action::debug($options['name'], $options['image'], $options['target']),
             'delete' => Action::delete(orphan: (bool) ($options['orphan'] ?? false)),
         };
     }

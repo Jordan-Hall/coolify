@@ -2,9 +2,12 @@
 
 use App\Livewire\GlobalSearch;
 use App\Livewire\KubernetesCluster\Index;
+use App\Livewire\KubernetesCluster\ObjectLogs;
 use App\Livewire\KubernetesCluster\ObjectShow;
+use App\Livewire\KubernetesCluster\ObjectTerminal;
 use App\Livewire\KubernetesCluster\Pods;
 use App\Livewire\KubernetesCluster\Show;
+use App\Livewire\Project\Shared\Terminal;
 use App\Mcp\Servers\CoolifyServer;
 use App\Mcp\Tools\GetInfrastructureOverview;
 use App\Mcp\Tools\SearchResources;
@@ -12,9 +15,12 @@ use App\Models\InstanceSettings;
 use App\Models\KubernetesCluster;
 use App\Models\Team;
 use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\TerminalTarget;
+use App\Services\TerminalSessionService;
 use App\Support\KubernetesSearchItems;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Tests\Support\Kubernetes\AccessWorld;
 
 uses(RefreshDatabase::class);
@@ -57,6 +63,9 @@ it('hides the cluster itself and the other namespaces from a guest team', functi
     Livewire::test(Show::class, ['cluster_uuid' => $this->cluster->uuid])->assertForbidden();
     foreach ([$this->foreign, $this->foreignWeb, $this->node] as $object) {
         Livewire::test(ObjectShow::class, ['cluster_uuid' => $this->cluster->uuid, 'object_uid' => $object->uid])->assertNotFound();
+        foreach ([ObjectLogs::class, ObjectTerminal::class] as $page) {
+            Livewire::test($page, ['cluster_uuid' => $this->cluster->uuid, 'object_uid' => $object->uid])->assertNotFound();
+        }
         $this->get(route('kubernetes-cluster.object', ['cluster_uuid' => $this->cluster->uuid, 'object_uid' => $object->uid]))->assertNotFound();
     }
     Livewire::test(Pods::class, ['cluster_uuid' => $this->cluster->uuid])->set('namespace', 'bank')->assertDontSee('pod-in-bank')
@@ -72,7 +81,7 @@ it('does not name an owner that a guest team cannot see', function () {
 it('tells a team without a grant that nothing exists', function () {
     ($this->signInTo)(Team::factory()->create());
     Livewire::test(Index::class)->assertDontSee('production-cluster');
-    foreach (['show', 'pods', 'object'] as $page) {
+    foreach (['show', 'pods', 'object', 'logs', 'terminal'] as $page) {
         $this->get(route("kubernetes-cluster.$page", ['cluster_uuid' => $this->cluster->uuid, 'object_uid' => $this->pod->uid]))->assertNotFound();
     }
     expect(KubernetesSearchItems::resources(currentTeam()->id))->toBe([]);
@@ -87,6 +96,20 @@ it('closes an open page when the grant or the team of the user changes', functio
     'no grant' => [fn () => $this->cluster->namespaces()->where('name', 'shop')->first()->grants()->delete()],
     'another team' => [fn () => session(['currentTeam' => tap(Team::factory()->create(), fn (Team $team) => $team->members()->attach(auth()->user(), ['role' => 'owner']))])],
 ]);
+
+it('opens a terminal only where the team was given it', function () {
+    $user = ($this->signInTo)($this->guest);
+    // A pod in "bank", and one that the team sees but was not given a terminal in.
+    foreach ([[$this->foreign, Terminal::NOT_ALLOWED_MESSAGE], [$this->pod, 'Your team was not given this in this namespace.']] as [$pod, $message]) {
+        $target = TerminalTarget::identifier($pod, 'main');
+        Livewire::test(Terminal::class)->call('sendTerminalCommand', true, $target, $this->cluster->uuid, null, 'kubernetes')
+            ->assertDispatched(Terminal::SESSION_FAILED_EVENT, message: $message)->assertNotDispatched('send-terminal-token');
+        expect(fn () => app(TerminalSessionService::class)->issue($user, $this->cluster, $target))->toThrow(AccessDeniedHttpException::class);
+    }
+    $page = ['cluster_uuid' => $this->cluster->uuid, 'object_uid' => $this->pod->uid];
+    Livewire::test(ObjectTerminal::class, $page)->assertForbidden();
+    Livewire::test(ObjectLogs::class, $page)->call('getLogs')->assertReturned('')->assertSet('logsUnavailableMessage', 'Your team was not given this in this namespace.');
+});
 
 it('gives a member of one project no page of a cluster', function () {
     ($this->signInTo)($this->guest, 'member', [['scope' => 'project', 'uuid' => 'x', 'levels' => ['read']]]);

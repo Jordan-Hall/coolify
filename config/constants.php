@@ -180,6 +180,8 @@ return [
         // On Kubernetes, kubelink has its own pod: these are its address and its Service.
         'listen' => env('KUBELINK_LISTEN', '127.0.0.1:7090'),
         'url' => env('KUBELINK_URL', 'http://127.0.0.1:7090'),
+        // The tools for a pod whose image has no shell. A cluster without internet access needs its own copy.
+        'debug_image' => env('KUBERNETES_DEBUG_IMAGE', 'docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec'),
     ],
 
     'flux' => [

@@ -16,6 +16,8 @@
         <livewire:server.navbar :server="$servers->first()" />
     @elseif ($type === 'node')
         <x-node.navbar :node="$resource" />
+    @elseif ($type === 'kubernetes')
+        @include('livewire.kubernetes-cluster.terminal-heading')
     @endif
 
     @php

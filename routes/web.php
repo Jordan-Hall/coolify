@@ -50,6 +50,7 @@ use App\Livewire\KubernetesCluster\Access as KubernetesClusterAccess;
 use App\Livewire\KubernetesCluster\Attach as KubernetesClusterAttach;
 use App\Livewire\KubernetesCluster\ObjectLogs as KubernetesClusterObjectLogs;
 use App\Livewire\KubernetesCluster\ObjectShow as KubernetesClusterObject;
+use App\Livewire\KubernetesCluster\ObjectTerminal as KubernetesClusterObjectTerminal;
 use App\Livewire\KubernetesCluster\Pods as KubernetesClusterPods;
 use App\Livewire\KubernetesCluster\Show as KubernetesClusterShow;
 use App\Livewire\Node\Activity as NodeActivity;
@@ -604,6 +605,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/kubernetes/{cluster_uuid}/access', KubernetesClusterAccess::class)->name('kubernetes-cluster.access');
         Route::get('/kubernetes/{cluster_uuid}/pods', KubernetesClusterPods::class)->name('kubernetes-cluster.pods');
         Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}', KubernetesClusterObject::class)->name('kubernetes-cluster.object');
+        Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/terminal', KubernetesClusterObjectTerminal::class)->name('kubernetes-cluster.terminal')->middleware('can.access.terminal');
         Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/logs', KubernetesClusterObjectLogs::class)->name('kubernetes-cluster.logs');
         Route::get('/servers/new/cluster-server', NodeOnboarding::class)->name('node.onboarding');
         Route::prefix('cluster/{cluster_uuid}')->group(function () {
