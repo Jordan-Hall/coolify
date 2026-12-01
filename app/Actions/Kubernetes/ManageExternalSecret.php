@@ -14,8 +14,9 @@ use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\Database\ExternalSecretRenderer;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
-use App\Services\Kubernetes\KubernetesGateway;
+use App\Services\Kubernetes\ObjectApplier;
 use App\Services\Kubernetes\ObjectDeleter;
+use App\Support\ValidationPatterns;
 use Illuminate\Support\Facades\Gate;
 
 /** Manages ExternalSecret (ESO) manifests or Coolify secret-provider bindings for Kubernetes resources. */
@@ -28,7 +29,7 @@ final class ManageExternalSecret
     {
         Gate::forUser($user)->authorize('update', $target);
         Gate::forUser($user)->authorize('viewSensitive', $target);
-        app(KubernetesAccess::class)->requireNamespace($user, $target->cluster, $target->namespace, Ability::Deploy);
+        app(KubernetesAccess::class)->requireNamespace($user, $target->cluster, $target->namespace, Ability::Deploy, (int) $target->team_id);
 
         $provider = (string) ($attributes['provider'] ?? KubernetesExternalSecret::PROVIDER_ESO);
         if (! in_array($provider, [KubernetesExternalSecret::PROVIDER_ESO, KubernetesExternalSecret::PROVIDER_COOLIFY], true)) {
@@ -36,15 +37,51 @@ final class ManageExternalSecret
         }
 
         $storeName = trim((string) ($attributes['secret_store_name'] ?? ''));
-        if ($storeName === '') {
-            throw new KubernetesException(ErrorCode::Invalid, 'A secret_store_name is required.');
+        if ($storeName === '' || ! preg_match('/^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$/', $storeName) || strlen($storeName) > 253) {
+            throw new KubernetesException(ErrorCode::Invalid, 'A valid Kubernetes secret_store_name is required.');
         }
 
-        $refs = is_array($attributes['remote_refs'] ?? null) ? array_values($attributes['remote_refs']) : [];
-        foreach ($refs as $ref) {
+        $storeKind = in_array($attributes['secret_store_kind'] ?? '', ['SecretStore', 'ClusterSecretStore'], true)
+            ? (string) $attributes['secret_store_kind']
+            : 'SecretStore';
+        if ($storeKind === 'ClusterSecretStore') {
+            $ownerTeamId = (int) $target->cluster->team_id;
+            if ((int) $target->team_id !== $ownerTeamId || ! $user->isAdminOfTeam($ownerTeamId)) {
+                throw new KubernetesException(ErrorCode::Forbidden, 'ClusterSecretStore bindings are restricted to administrators of the cluster owner team; use a namespace-scoped SecretStore instead.');
+            }
+        }
+
+        $refreshInterval = trim((string) ($attributes['refresh_interval'] ?? '1h'));
+        if (! preg_match('/^[1-9][0-9]*(s|m|h)$/', $refreshInterval)) {
+            throw new KubernetesException(ErrorCode::Invalid, 'refresh_interval must be a positive duration such as 30s, 15m, or 1h.');
+        }
+
+        $rawRefs = is_array($attributes['remote_refs'] ?? null) ? array_values($attributes['remote_refs']) : [];
+        if ($rawRefs === []) {
+            throw new KubernetesException(ErrorCode::Invalid, 'At least one remote reference is required.');
+        }
+
+        $refs = [];
+        foreach ($rawRefs as $ref) {
             if (! is_array($ref) || blank($ref['secretKey'] ?? null) || blank($ref['remoteKey'] ?? null)) {
                 throw new KubernetesException(ErrorCode::Invalid, 'Each remote reference requires secretKey and remoteKey.');
             }
+            if (array_key_exists('resolvedValue', $ref)) {
+                throw new KubernetesException(ErrorCode::Invalid, 'Inline resolvedValue secrets are not allowed in remote_refs; reference a SecretStore or vault key instead.');
+            }
+            $secretKey = trim((string) $ref['secretKey']);
+            $remoteKey = trim((string) $ref['remoteKey']);
+            if ($provider === KubernetesExternalSecret::PROVIDER_COOLIFY && ! ValidationPatterns::isValidEnvironmentVariableKey($secretKey)) {
+                throw new KubernetesException(ErrorCode::Invalid, "Invalid environment variable key '{$secretKey}'.");
+            }
+            $sanitized = [
+                'secretKey' => $secretKey,
+                'remoteKey' => $remoteKey,
+            ];
+            if (filled($ref['property'] ?? null)) {
+                $sanitized['property'] = trim((string) $ref['property']);
+            }
+            $refs[] = $sanitized;
         }
 
         $binding = KubernetesExternalSecret::updateOrCreate(
@@ -56,10 +93,8 @@ final class ManageExternalSecret
             [
                 'team_id' => $target->team_id,
                 'provider' => $provider,
-                'secret_store_kind' => in_array($attributes['secret_store_kind'] ?? '', ['SecretStore', 'ClusterSecretStore'], true)
-                    ? $attributes['secret_store_kind']
-                    : 'SecretStore',
-                'refresh_interval' => trim((string) ($attributes['refresh_interval'] ?? '1h')),
+                'secret_store_kind' => $storeKind,
+                'refresh_interval' => $refreshInterval,
                 'remote_refs' => $refs,
                 'enabled' => (bool) ($attributes['enabled'] ?? true),
             ],
@@ -70,18 +105,27 @@ final class ManageExternalSecret
         return $binding->refresh();
     }
 
-    /** Applies the ExternalSecret CRD to the cluster or imports references into EnvironmentVariables. */
+    /** Applies the ExternalSecret CRD to the cluster or imports vault key references into EnvironmentVariables. */
     public static function sync(User $user, KubernetesExternalSecret $binding, KubernetesWorkload|KubernetesDatabase|KubernetesStack $target): KubernetesExternalSecret
     {
         Gate::forUser($user)->authorize('update', $target);
+        app(KubernetesAccess::class)->requireNamespace($user, $target->cluster, $target->namespace, Ability::Deploy, (int) $target->team_id);
 
-        if ($binding->provider === KubernetesExternalSecret::PROVIDER_ESO && $binding->enabled) {
-            $manifest = ExternalSecretRenderer::manifest($binding, $target);
-            app(KubernetesGateway::class)->apply($target->cluster, [$manifest], true);
+        if ($binding->provider === KubernetesExternalSecret::PROVIDER_ESO) {
+            if ($binding->enabled) {
+                $manifest = ExternalSecretRenderer::manifest($binding, $target);
+                ObjectApplier::applyOrFail($target->cluster, [$manifest]);
+            } else {
+                ObjectDeleter::deleteIfPresent(
+                    $target->cluster,
+                    new ObjectRef('external-secrets.io/v1beta1', 'ExternalSecret', $binding->manifestName(), $target->namespace),
+                );
+            }
         } elseif ($binding->provider === KubernetesExternalSecret::PROVIDER_COOLIFY && $binding->enabled) {
             foreach (is_array($binding->remote_refs) ? $binding->remote_refs : [] as $ref) {
-                $key = (string) ($ref['secretKey'] ?? '');
-                if ($key === '') {
+                $key = trim((string) ($ref['secretKey'] ?? ''));
+                $remoteKey = trim((string) ($ref['remoteKey'] ?? ''));
+                if ($key === '' || $remoteKey === '' || ! ValidationPatterns::isValidEnvironmentVariableKey($key)) {
                     continue;
                 }
                 EnvironmentVariable::updateOrCreate(
@@ -92,7 +136,7 @@ final class ManageExternalSecret
                         'is_preview' => false,
                     ],
                     [
-                        'value' => (string) ($ref['resolvedValue'] ?? '{{secret:'.$ref['remoteKey'].'}}'),
+                        'value' => '{{vault.'.$remoteKey.'}}',
                     ],
                 );
             }
@@ -106,6 +150,7 @@ final class ManageExternalSecret
     public static function delete(User $user, KubernetesExternalSecret $binding, KubernetesWorkload|KubernetesDatabase|KubernetesStack $target): void
     {
         Gate::forUser($user)->authorize('update', $target);
+        app(KubernetesAccess::class)->requireNamespace($user, $target->cluster, $target->namespace, Ability::Deploy, (int) $target->team_id);
         if ($binding->provider === KubernetesExternalSecret::PROVIDER_ESO) {
             ObjectDeleter::deleteIfPresent(
                 $target->cluster,

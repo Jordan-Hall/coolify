@@ -6,15 +6,16 @@ use App\Models\KubernetesCluster;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
-use App\Services\Kubernetes\KubernetesGateway;
+use App\Services\Kubernetes\ObjectApplier;
 use App\Services\Kubernetes\ObjectDeleter;
 
-/** Deploys and manages a cloudflared Deployment + Secret using an existing Cloudflare tunnel token. */
 final class CloudflareTunnelService
 {
     public const string NAMESPACE = 'coolify-tunnels';
 
     public const string DEPLOYMENT_NAME = 'coolify-cloudflared';
+
+    public const string CLOUDFLARED_IMAGE = 'cloudflare/cloudflared:2024.11.1';
 
     /** @return array<string, mixed> */
     public static function enable(KubernetesCluster $cluster, string $token, int $replicas = 2): array
@@ -23,11 +24,6 @@ final class CloudflareTunnelService
         if ($token === '') {
             throw new KubernetesException(ErrorCode::Invalid, 'A Cloudflare tunnel token is required.');
         }
-
-        $cluster->cloudflare_tunnel_token = $token;
-        $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
-        $cfg['cloudflare_tunnel'] = ['enabled' => true, 'replicas' => max(1, $replicas), 'namespace' => self::NAMESPACE];
-        $cluster->forceFill(['observability_config' => $cfg])->save();
 
         $manifests = [
             [
@@ -57,9 +53,14 @@ final class CloudflareTunnelService
                         'metadata' => ['labels' => ['app.kubernetes.io/name' => self::DEPLOYMENT_NAME]],
                         'spec' => [
                             'automountServiceAccountToken' => false,
+                            'securityContext' => [
+                                'runAsNonRoot' => true,
+                                'runAsUser' => 65532,
+                                'seccompProfile' => ['type' => 'RuntimeDefault'],
+                            ],
                             'containers' => [[
                                 'name' => 'cloudflared',
-                                'image' => 'cloudflare/cloudflared:latest',
+                                'image' => self::CLOUDFLARED_IMAGE,
                                 'args' => ['tunnel', '--no-autoupdate', 'run'],
                                 'env' => [[
                                     'name' => 'TUNNEL_TOKEN',
@@ -73,7 +74,18 @@ final class CloudflareTunnelService
             ],
         ];
 
-        app(KubernetesGateway::class)->apply($cluster, $manifests, true);
+        ObjectApplier::applyOrFail($cluster, $manifests);
+
+        $cluster->cloudflare_tunnel_token = $token;
+        $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
+        $cfg['cloudflare_tunnel'] = [
+            'enabled' => true,
+            'replicas' => max(1, $replicas),
+            'namespace' => self::NAMESPACE,
+            'image' => self::CLOUDFLARED_IMAGE,
+            'ingress_routes_managed_in' => 'cloudflare_zero_trust',
+        ];
+        $cluster->forceFill(['observability_config' => $cfg])->save();
 
         return $cfg['cloudflare_tunnel'];
     }

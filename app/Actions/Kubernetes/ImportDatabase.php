@@ -10,9 +10,10 @@ use App\Models\User;
 use App\Services\Kubernetes\Access\Ability;
 use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\Database\BackupRenderer;
+use App\Services\Kubernetes\Database\DatabaseEngine;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
-use App\Services\Kubernetes\KubernetesGateway;
+use App\Services\Kubernetes\ObjectApplier;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
@@ -25,7 +26,7 @@ final class ImportDatabase
     public static function run(User $user, KubernetesDatabase $database, array $attributes): KubernetesDatabaseImport
     {
         Gate::forUser($user)->authorize('deploy', $database);
-        app(KubernetesAccess::class)->requireNamespace($user, $database->cluster, $database->namespace, Ability::Deploy);
+        app(KubernetesAccess::class)->requireNamespace($user, $database->cluster, $database->namespace, Ability::Deploy, $database->team_id);
 
         $sourceType = (string) ($attributes['source_type'] ?? 's3');
         if (! in_array($sourceType, ['s3', 'upload'], true)) {
@@ -40,25 +41,41 @@ final class ImportDatabase
             throw new KubernetesException(ErrorCode::Invalid, 'Uploaded import path must be a relative upload key.');
         }
 
-        $s3 = null;
-        if ($sourceType === 's3') {
-            $s3Uuid = $attributes['s3_storage_uuid'] ?? null;
-            $s3Id = $attributes['s3_storage_id'] ?? null;
-            $query = S3Storage::query()->where('team_id', $database->team_id);
-            $s3 = filled($s3Uuid) ? $query->where('uuid', $s3Uuid)->first() : ($s3Id ? $query->where('id', (int) $s3Id)->first() : null);
-            if (! $s3 instanceof S3Storage) {
-                throw new KubernetesException(ErrorCode::Forbidden, 'S3 storage destination does not belong to this team.');
-            }
+        if ($sourceType === 'upload') {
+            throw new KubernetesException(ErrorCode::Refused, 'The Job of an import cannot read an uploaded file. Upload the dump to an S3 storage and import it from there.');
         }
 
+        $s3Uuid = $attributes['s3_storage_uuid'] ?? null;
+        $s3Id = $attributes['s3_storage_id'] ?? null;
+        $query = S3Storage::query()->where('team_id', $database->team_id);
+        $s3 = filled($s3Uuid) ? $query->where('uuid', $s3Uuid)->first() : ($s3Id ? $query->where('id', (int) $s3Id)->first() : null);
+        if (! $s3 instanceof S3Storage) {
+            throw new KubernetesException(ErrorCode::Forbidden, 'S3 storage destination does not belong to this team.');
+        }
+
+        $engine = $database->engineSpec();
         $overwrite = (bool) ($attributes['overwrite_existing'] ?? false);
         $currentDb = (string) (($database->credentials['database'] ?? null) ?: 'default');
         $requestedTarget = trim((string) ($attributes['target_database'] ?? ''));
 
+        if ($engine->isKeyValue() && ! $overwrite) {
+            throw new KubernetesException(ErrorCode::Refused, 'This engine has no separate database to restore into. Set overwrite_existing=true to import into the live data.');
+        }
+        if ($engine->isKeyValue() && ! in_array($requestedTarget, ['', $currentDb], true)) {
+            throw new KubernetesException(ErrorCode::Invalid, 'This engine has no separate database to restore into, so target_database must be empty.');
+        }
+        $sourceDatabase = null;
+        if ($engine === DatabaseEngine::Mongodb) {
+            $sourceDatabase = trim((string) ($attributes['source_database'] ?? '')) ?: $currentDb;
+            if (! DatabaseEngine::isIdentifier($sourceDatabase)) {
+                throw new KubernetesException(ErrorCode::Invalid, 'Source database name must be a safe identifier.');
+            }
+        }
+
         if ($requestedTarget === '') {
             $targetDatabase = $overwrite ? $currentDb : ('import_'.now()->format('Ymd_His'));
         } else {
-            if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,62}$/', $requestedTarget)) {
+            if (! DatabaseEngine::isIdentifier($requestedTarget)) {
                 throw new KubernetesException(ErrorCode::Invalid, 'Target database name must be a safe identifier.');
             }
             if ($requestedTarget === $currentDb && ! $overwrite) {
@@ -68,33 +85,18 @@ final class ImportDatabase
         }
 
         $jobName = 'coolify-imp-'.Str::lower(Str::random(10));
-        $gateway = app(KubernetesGateway::class);
-
-        if ($s3 instanceof S3Storage) {
-            $gateway->apply($database->cluster, [[
-                'apiVersion' => 'v1',
-                'kind' => 'Secret',
-                'metadata' => ['name' => $jobName.'-s3', 'namespace' => $database->namespace],
-                'type' => 'Opaque',
-                'stringData' => [
-                    'AWS_ACCESS_KEY_ID' => (string) $s3->key,
-                    'AWS_SECRET_ACCESS_KEY' => (string) $s3->secret,
-                    'AWS_DEFAULT_REGION' => (string) ($s3->region ?: 'us-east-1'),
-                    'S3_ENDPOINT' => (string) $s3->endpoint,
-                    'S3_BUCKET' => (string) $s3->bucket,
-                ],
-            ]], true);
-        }
-
-        $dummyBackup = new KubernetesBackup(['namespace' => $database->namespace]);
-        $manifest = (new BackupRenderer($dummyBackup))->restoreJob($database, $jobName, $sourcePath, $targetDatabase, $s3);
-        $gateway->apply($database->cluster, [$manifest], true);
+        $backup = new KubernetesBackup(['namespace' => $database->namespace]);
+        $job = (new BackupRenderer($backup))->restoreJob($database, $jobName, $sourcePath, $targetDatabase, $s3, $overwrite, $sourceDatabase);
+        ObjectApplier::applyOrFail($database->cluster, [
+            BackupRenderer::s3SecretFor($s3, $jobName.'-s3', $database->namespace, $job['metadata']['labels']),
+            $job,
+        ], true);
 
         $import = KubernetesDatabaseImport::create([
             'team_id' => $database->team_id,
             'kubernetes_database_id' => $database->id,
             'source_type' => $sourceType,
-            's3_storage_id' => $s3?->id,
+            's3_storage_id' => $s3->id,
             'source_path' => $sourcePath,
             'target_database' => $targetDatabase,
             'overwrite_existing' => $overwrite,

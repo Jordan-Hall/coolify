@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\Kubernetes\ManageScheduledTask;
 use App\Http\Controllers\Api\Concerns\HandlesClusterResourcesApi;
 use App\Http\Controllers\Api\Concerns\RequiresDeployAbility;
 use App\Http\Controllers\Controller;
@@ -1644,7 +1645,15 @@ class ScheduledTasksController extends Controller
     )]
     public function kubernetesTaskExecutions(Request $request): JsonResponse
     {
-        return $this->getExecutions($request, $this->kubernetesWorkload($request));
+        $workload = $this->kubernetesWorkload($request);
+        $task = $workload->scheduled_tasks()->where('uuid', $request->task_uuid)->first();
+        if ($task !== null) {
+            foreach ($task->executions()->where('status', 'running')->get() as $execution) {
+                ManageScheduledTask::reconcileExecution($execution);
+            }
+        }
+
+        return $this->getExecutions($request, $workload);
     }
 
     #[OA\Post(

@@ -12,6 +12,7 @@ use App\Models\KubernetesExternalSecret;
 use App\Models\KubernetesWorkload;
 use App\Models\Project;
 use App\Models\ScheduledTask;
+use App\Models\ScheduledTaskExecution;
 use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\KubernetesException;
 use Illuminate\Http\JsonResponse;
@@ -57,7 +58,7 @@ class KubernetesWorkloadExtrasController extends Controller
         $workload = $this->findWorkload($uuid, 'view');
         $task = ScheduledTask::query()->where('kubernetes_workload_id', $workload->id)->where('uuid', $task_uuid)->firstOrFail();
 
-        return response()->json($task->executions()->orderByDesc('id')->get());
+        return response()->json($task->executions()->orderByDesc('id')->get()->map(fn (ScheduledTaskExecution $execution): ScheduledTaskExecution => ManageScheduledTask::reconcileExecution($execution))->values());
     }
 
     public function destroyScheduledTask(string $uuid, string $task_uuid): JsonResponse
@@ -99,7 +100,7 @@ class KubernetesWorkloadExtrasController extends Controller
         $workload = $this->findWorkload($uuid, 'view');
         $backup = $workload->backups()->where('uuid', $backup_uuid)->firstOrFail();
 
-        return response()->json($backup->executions()->get());
+        return response()->json($backup->executions()->get()->map(fn (KubernetesBackupExecution $execution): KubernetesBackupExecution => ManageBackup::reconcileExecution($execution))->values());
     }
 
     public function destroyBackup(string $uuid, string $backup_uuid): JsonResponse
@@ -131,14 +132,14 @@ class KubernetesWorkloadExtrasController extends Controller
     {
         $workload = $this->findWorkload($uuid, 'view');
 
-        return response()->json($workload->external_secrets()->get());
+        return response()->json($workload->external_secrets()->get()->map(fn (KubernetesExternalSecret $secret): array => $this->externalSecretReport($secret, $workload))->values());
     }
 
     public function storeExternalSecret(Request $request, string $uuid): JsonResponse
     {
         $workload = $this->findWorkload($uuid, 'update');
 
-        return $this->runAction(fn (): JsonResponse => response()->json(ManageExternalSecret::save(Auth::user(), $workload, $request->all()), 201));
+        return $this->runAction(fn (): JsonResponse => response()->json($this->externalSecretReport(ManageExternalSecret::save(Auth::user(), $workload, $request->all()), $workload), 201));
     }
 
     public function destroyExternalSecret(string $uuid, string $secret_uuid): JsonResponse
@@ -203,6 +204,22 @@ class KubernetesWorkloadExtrasController extends Controller
         Gate::authorize($ability, $workload);
 
         return $workload;
+    }
+
+    /**
+     * The remote keys are the paths of a secret store, so without the right to read secrets only the names stay.
+     *
+     * @return array<string, mixed>
+     */
+    private function externalSecretReport(KubernetesExternalSecret $secret, KubernetesWorkload $target): array
+    {
+        $refs = $secret->remote_refs ?? [];
+        $sensitive = request()->attributes->get('can_read_sensitive', false) === true && Gate::allows('viewSensitive', $target);
+
+        return [
+            ...$secret->withoutRelations()->toArray(),
+            'remote_refs' => $sensitive ? $refs : array_map(fn (array $ref): array => ['secretKey' => $ref['secretKey'] ?? null], $refs),
+        ];
     }
 
     private function runAction(callable $fn): JsonResponse

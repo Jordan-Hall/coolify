@@ -4,17 +4,19 @@ namespace App\Services\Kubernetes\Observability;
 
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesGithubRunner;
+use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
-use App\Services\Kubernetes\KubernetesGateway;
+use App\Services\Kubernetes\ObjectApplier;
 use App\Services\Kubernetes\ObjectDeleter;
 use Illuminate\Support\Str;
 
-/** Launches ephemeral GitHub Actions runner pods in an isolated restricted namespace with NetworkPolicy and ResourceQuota. */
 final class GithubRunnerService
 {
     public const string DEFAULT_NAMESPACE = 'coolify-runners';
+
+    public const string DEFAULT_IMAGE = 'ghcr.io/actions/actions-runner:2.321.0';
 
     /** @param array<string, mixed> $attributes */
     public static function launch(KubernetesCluster $cluster, array $attributes): KubernetesGithubRunner
@@ -29,6 +31,13 @@ final class GithubRunnerService
         }
 
         $namespace = trim((string) ($attributes['namespace'] ?? self::DEFAULT_NAMESPACE));
+        if (! preg_match('/^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/', $namespace)) {
+            throw new KubernetesException(ErrorCode::Invalid, 'Runner namespace must be a valid DNS label.');
+        }
+        if (KubernetesAccess::isProtected($cluster, $namespace)) {
+            throw new KubernetesException(ErrorCode::Forbidden, "Cannot launch GitHub runners in protected namespace '{$namespace}'.");
+        }
+
         $labels = is_array($attributes['labels'] ?? null) ? array_values(array_map('strval', $attributes['labels'])) : ['self-hosted', 'kubernetes', 'ephemeral'];
         $jobName = 'coolify-runner-'.Str::lower(Str::random(10));
         $secretName = $jobName.'-token';
@@ -85,11 +94,19 @@ final class GithubRunnerService
                         'spec' => [
                             'automountServiceAccountToken' => false,
                             'restartPolicy' => 'Never',
+                            'securityContext' => [
+                                'runAsNonRoot' => true,
+                                'runAsUser' => 1001,
+                                'seccompProfile' => ['type' => 'RuntimeDefault'],
+                            ],
                             'containers' => [[
                                 'name' => 'runner',
-                                'image' => (string) ($attributes['image'] ?? 'ghcr.io/actions/actions-runner:latest'),
+                                'image' => (string) ($attributes['image'] ?? self::DEFAULT_IMAGE),
+                                'command' => ['/bin/sh', '-ec'],
+                                'args' => ['./config.sh --url "$REPO_URL" --token "$RUNNER_TOKEN" --labels "$LABELS" --name "$RUNNER_NAME" --ephemeral --unattended --replace && exec ./run.sh'],
                                 'env' => [
                                     ['name' => 'EPHEMERAL', 'value' => 'true'],
+                                    ['name' => 'RUNNER_NAME', 'value' => $jobName],
                                     ['name' => 'REPO_URL', 'value' => "https://github.com/{$repo}"],
                                     ['name' => 'LABELS', 'value' => implode(',', $labels)],
                                     ['name' => 'RUNNER_TOKEN', 'valueFrom' => ['secretKeyRef' => ['name' => $secretName, 'key' => 'RUNNER_TOKEN']]],
@@ -102,7 +119,7 @@ final class GithubRunnerService
             ],
         ];
 
-        app(KubernetesGateway::class)->apply($cluster, $manifests, true);
+        ObjectApplier::applyOrFail($cluster, $manifests);
 
         return KubernetesGithubRunner::create([
             'team_id' => $cluster->team_id,

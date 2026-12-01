@@ -6,15 +6,18 @@ use App\Models\KubernetesCluster;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
-use App\Services\Kubernetes\KubernetesGateway;
+use App\Services\Kubernetes\ObjectApplier;
 use App\Services\Kubernetes\ObjectDeleter;
 
-/** Renders and applies Grafana Alloy or Fluent Bit DaemonSet log collectors shipping pod logs to existing destinations. */
 final class LogCollectorService
 {
     public const string NAMESPACE = 'coolify-logging';
 
     public const string COLLECTOR_NAME = 'coolify-log-collector';
+
+    public const string ALLOY_IMAGE = 'grafana/alloy:v1.4.2';
+
+    public const string FLUENT_BIT_IMAGE = 'fluent/fluent-bit:3.1.8';
 
     /** @param array<string, mixed> $config
      *  @return array<string, mixed> */
@@ -49,21 +52,24 @@ final class LogCollectorService
             'endpoint' => $endpoint,
             'dataset' => $config['dataset'] ?? null,
         ];
-        $cluster->forceFill(['observability_config' => $cfg])->save();
 
         if (! $enabled) {
             ObjectDeleter::deleteIfPresent($cluster, new ObjectRef('apps/v1', 'DaemonSet', self::COLLECTOR_NAME, self::NAMESPACE));
             ObjectDeleter::deleteIfPresent($cluster, new ObjectRef('v1', 'ConfigMap', self::COLLECTOR_NAME.'-config', self::NAMESPACE));
             ObjectDeleter::deleteIfPresent($cluster, new ObjectRef('v1', 'Secret', self::COLLECTOR_NAME.'-secret', self::NAMESPACE));
+            $cluster->forceFill(['observability_config' => $cfg])->save();
 
             return $cfg['log_drain'];
         }
 
-        $image = $collector === 'alloy' ? 'grafana/alloy:v1.4.2' : 'fluent/fluent-bit:3.1';
+        $image = $collector === 'alloy' ? self::ALLOY_IMAGE : self::FLUENT_BIT_IMAGE;
         $configKey = $collector === 'alloy' ? 'config.alloy' : 'fluent-bit.conf';
+        $args = $collector === 'alloy'
+            ? ['run', '/etc/collector/config.alloy']
+            : ['-c', '/etc/collector/fluent-bit.conf'];
         $configBody = $collector === 'alloy'
-            ? "loki.write \"coolify\" {\n  endpoint {\n    url = \"{$endpoint}\"\n  }\n}\n"
-            : "[OUTPUT]\n    Name http\n    Match *\n    Host {$endpoint}\n";
+            ? "local.file_match \"pods\" {\n  path_targets = [{\"__path__\" = \"/var/log/pods/*/*/*.log\"}]\n}\nloki.source.file \"pods\" {\n  targets    = local.file_match.pods.targets\n  forward_to = [loki.write.coolify.receiver]\n}\nloki.write \"coolify\" {\n  endpoint {\n    url = \"{$endpoint}\"\n  }\n}\n"
+            : "[INPUT]\n    Name tail\n    Path /var/log/containers/*.log\n    Tag kube.*\n\n[OUTPUT]\n    Name http\n    Match *\n    Host {$endpoint}\n";
 
         $manifests = [
             [
@@ -101,18 +107,28 @@ final class LogCollectorService
                             'containers' => [[
                                 'name' => $collector,
                                 'image' => $image,
+                                'args' => $args,
                                 'envFrom' => [['secretRef' => ['name' => self::COLLECTOR_NAME.'-secret']]],
-                                'volumeMounts' => [['name' => 'config', 'mountPath' => '/etc/collector', 'readOnly' => true]],
-                                'securityContext' => ['allowPrivilegeEscalation' => false, 'capabilities' => ['drop' => ['ALL']]],
+                                'volumeMounts' => [
+                                    ['name' => 'config', 'mountPath' => '/etc/collector', 'readOnly' => true],
+                                    ['name' => 'varlogpods', 'mountPath' => '/var/log/pods', 'readOnly' => true],
+                                    ['name' => 'varlogcontainers', 'mountPath' => '/var/log/containers', 'readOnly' => true],
+                                ],
+                                'securityContext' => ['allowPrivilegeEscalation' => false, 'readOnlyRootFilesystem' => true, 'capabilities' => ['drop' => ['ALL']]],
                             ]],
-                            'volumes' => [['name' => 'config', 'configMap' => ['name' => self::COLLECTOR_NAME.'-config']]],
+                            'volumes' => [
+                                ['name' => 'config', 'configMap' => ['name' => self::COLLECTOR_NAME.'-config']],
+                                ['name' => 'varlogpods', 'hostPath' => ['path' => '/var/log/pods']],
+                                ['name' => 'varlogcontainers', 'hostPath' => ['path' => '/var/log/containers']],
+                            ],
                         ],
                     ],
                 ],
             ],
         ];
 
-        app(KubernetesGateway::class)->apply($cluster, $manifests, true);
+        ObjectApplier::applyOrFail($cluster, $manifests);
+        $cluster->forceFill(['observability_config' => $cfg])->save();
 
         return $cfg['log_drain'];
     }

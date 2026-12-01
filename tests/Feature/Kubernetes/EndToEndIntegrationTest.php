@@ -103,12 +103,29 @@ it('wires Sysbox runtimeClassName, ExternalSecret envFrom, failover topologyKey,
     $envFromNames = array_map(fn (array $e): string => $e['secretRef']['name'], $deployment['spec']['template']['spec']['containers'][0]['envFrom']);
     expect($envFromNames)->toContain($workload->object_name.'-external-secrets');
 
-    // Blocking security policy stops Rollout when pinned image digest has a blocked scan
     $badDigest = 'sha256:'.str_repeat('f', 64);
     SecurityScanService::updatePolicy($this->world->cluster, ['enabled' => true, 'block_deploy' => true, 'max_critical' => 0]);
-    SecurityScanService::scanWorkload($workload, $badDigest, [
-        'vulnerabilities' => [['id' => 'CVE-2026-1234', 'severity' => 'critical']],
+    $scan = SecurityScanService::scanWorkload($workload, $badDigest);
+    $grypeJob = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $scan->grype_job_name, 'shop'));
+    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $scan->grype_job_name, 'shop'), fn (array $j): array => [
+        ...$j,
+        'status' => ['succeeded' => 1, 'conditions' => [['type' => 'Complete', 'status' => 'True']]],
     ]);
+    $grypePod = $this->world->fake->put([
+        'apiVersion' => 'v1',
+        'kind' => 'Pod',
+        'metadata' => [
+            'name' => "{$scan->grype_job_name}-pod",
+            'namespace' => 'shop',
+            'labels' => ['coolify.io/scan-job' => $scan->grype_job_name],
+            'ownerReferences' => [['apiVersion' => 'batch/v1', 'kind' => 'Job', 'name' => $scan->grype_job_name, 'uid' => $grypeJob['metadata']['uid']]],
+        ],
+        'spec' => ['containers' => [['name' => 'grype', 'image' => SecurityScanService::GRYPE_IMAGE]]],
+    ]);
+    $this->world->fake->lines["{$grypePod['metadata']['uid']}/grype"] = [
+        json_encode(['matches' => [['vulnerability' => ['id' => 'CVE-2026-1234', 'severity' => 'Critical'], 'artifact' => ['name' => 'openssl', 'version' => '3.0']]]]),
+    ];
+    SecurityScanService::reconcileScan($scan);
     $workload->update(['image' => "nginx:1@{$badDigest}"]);
     $dep = DeployWorkload::deploy($workload->fresh(), $this->world->user);
     for ($i = 0; $i < 5 && $dep->status->isActive(); $i++) {

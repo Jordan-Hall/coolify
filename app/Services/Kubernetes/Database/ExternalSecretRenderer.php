@@ -6,6 +6,8 @@ use App\Models\KubernetesDatabase;
 use App\Models\KubernetesExternalSecret;
 use App\Models\KubernetesStack;
 use App\Models\KubernetesWorkload;
+use App\Services\Kubernetes\ErrorCode;
+use App\Services\Kubernetes\KubernetesException;
 
 /** Renders ExternalSecret (external-secrets.io/v1beta1) manifests for Kubernetes workloads, stacks, and databases. */
 final class ExternalSecretRenderer
@@ -15,6 +17,13 @@ final class ExternalSecretRenderer
     /** @return array<string, mixed> */
     public static function manifest(KubernetesExternalSecret $binding, KubernetesWorkload|KubernetesDatabase|KubernetesStack $target): array
     {
+        $storeKind = in_array($binding->secret_store_kind, ['SecretStore', 'ClusterSecretStore'], true)
+            ? $binding->secret_store_kind
+            : 'SecretStore';
+        if ($storeKind === 'ClusterSecretStore' && (int) $target->team_id !== (int) $target->cluster->team_id) {
+            throw new KubernetesException(ErrorCode::Forbidden, 'ClusterSecretStore bindings are restricted to the cluster owner team.');
+        }
+
         $targetSecret = match (true) {
             $target instanceof KubernetesDatabase => (new DatabaseRenderer($target))->secretName(),
             $target instanceof KubernetesWorkload => $target->object_name.'-external-secrets',
@@ -51,9 +60,7 @@ final class ExternalSecretRenderer
                 'refreshInterval' => $binding->refresh_interval ?: '1h',
                 'secretStoreRef' => [
                     'name' => $binding->secret_store_name,
-                    'kind' => in_array($binding->secret_store_kind, ['SecretStore', 'ClusterSecretStore'], true)
-                        ? $binding->secret_store_kind
-                        : 'SecretStore',
+                    'kind' => $storeKind,
                 ],
                 'target' => [
                     'name' => $targetSecret,

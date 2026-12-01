@@ -97,6 +97,8 @@ it('creates, configures, deploys, stops, rotates SSL, exposes publicly, and dele
     $sts = $this->world->fake->get(new ObjectRef('apps/v1', 'StatefulSet', $pg->object_name, 'shop'));
     expect($sts['spec']['replicas'])->toBe(1);
     expect($sts['spec']['volumeClaimTemplates'][0]['spec']['resources']['requests']['storage'])->toBe('10Gi');
+    expect($sts['spec']['template']['spec']['securityContext']['runAsNonRoot'])->toBeTrue();
+    expect($sts['spec']['template']['spec']['securityContext']['seccompProfile']['type'])->toBe('RuntimeDefault');
 
     $pubSvc = $this->world->fake->get(new ObjectRef('v1', 'Service', $pg->object_name.'-public', 'shop'));
     expect($pubSvc['spec']['type'])->toBe('NodePort');
@@ -105,21 +107,23 @@ it('creates, configures, deploys, stops, rotates SSL, exposes publicly, and dele
     $cert = $this->world->fake->get(new ObjectRef('cert-manager.io/v1', 'Certificate', (new DatabaseRenderer($pg))->tlsSecretName(), 'shop'));
     expect($cert['spec']['secretName'])->toBe($pg->object_name.'-tls');
 
-    // Rejects path traversal in init scripts
     expect(fn () => SaveDatabase::run($this->world->user, $pg, [
         'init_scripts' => [['filename' => '../escape.sql', 'content' => 'SELECT 1;']],
     ]))->toThrow(KubernetesException::class, 'path separators');
 
-    // Stop scales StatefulSet to 0
     DeployDatabase::stop($pg, $this->world->user);
     expect($this->world->fake->get(new ObjectRef('apps/v1', 'StatefulSet', $pg->object_name, 'shop'))['spec']['replicas'])->toBe(0);
 
-    // Operator mode renders CloudNativePG Cluster
-    SaveDatabase::run($this->world->user, $pg, ['operator_mode' => true]);
-    DeployDatabase::deploy($pg->refresh(), $this->world->user);
-    expect($this->world->fake->get(new ObjectRef('postgresql.cnpg.io/v1', 'Cluster', $pg->object_name, 'shop'))['spec']['instances'])->toBe(1);
+    expect(fn () => SaveDatabase::run($this->world->user, $pg, ['operator_mode' => true]))
+        ->toThrow(KubernetesException::class);
 
-    // Livewire UI renders and updates
+    $cnpg = CreateDatabase::run($this->world->user, $this->world->environment, $this->world->cluster, 'shop', 'postgresql', [
+        'name' => 'cnpg-orders',
+        'operator_mode' => true,
+    ]);
+    DeployDatabase::deploy($cnpg, $this->world->user);
+    expect($this->world->fake->get(new ObjectRef('postgresql.cnpg.io/v1', 'Cluster', $cnpg->object_name, 'shop'))['spec']['instances'])->toBe(1);
+
     Livewire::test(KubernetesDatabaseShow::class, [
         'project_uuid' => $this->world->environment->project->uuid,
         'environment_uuid' => $this->world->environment->uuid,
@@ -131,7 +135,6 @@ it('creates, configures, deploys, stops, rotates SSL, exposes publicly, and dele
         ->assertDispatched('success');
     expect($pg->fresh()->storage_size)->toBe('25Gi');
 
-    // Delete cleans up StatefulSet & DB record
     DeleteDatabase::run($pg->fresh(), $this->world->user, true);
     expect(KubernetesDatabase::query()->whereKey($pg->id)->exists())->toBeFalse();
 });
@@ -140,7 +143,6 @@ it('runs dump Jobs to existing S3 destinations and CSI VolumeSnapshots with rete
     $db = CreateDatabase::run($this->world->user, $this->world->environment, $this->world->cluster, 'shop', 'postgresql', ['name' => 'billing-db']);
     DeployDatabase::deploy($db, $this->world->user);
 
-    // Cross-team S3 destination is refused
     $otherTeam = Team::factory()->create();
     $otherS3 = S3Storage::forceCreate([
         'uuid' => (string) Str::uuid(),
@@ -157,7 +159,6 @@ it('runs dump Jobs to existing S3 destinations and CSI VolumeSnapshots with rete
         's3_storage_uuid' => $otherS3->uuid,
     ]))->toThrow(KubernetesException::class, 'does not belong to this team');
 
-    // 1. Dump CronJob + on-demand Job to existing S3 destination with retention_count=2
     $dumpBackup = ManageBackup::create($this->world->user, $db, [
         'name' => 'nightly-dump',
         'strategy' => KubernetesBackup::STRATEGY_DUMP,
@@ -170,15 +171,23 @@ it('runs dump Jobs to existing S3 destinations and CSI VolumeSnapshots with rete
 
     $e1 = ManageBackup::runNow($this->world->user, $dumpBackup);
     $e2 = ManageBackup::runNow($this->world->user, $dumpBackup);
-    $e3 = ManageBackup::runNow($this->world->user, $dumpBackup);
-    expect($e3->s3_path)->toContain('kubernetes-backups/shop/');
-    // Retention pruned e1 leaving 2 executions
-    expect($dumpBackup->executions()->count())->toBe(2);
+    expect($e1->status)->toBe('running');
+    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $e1->job_name, 'shop'), fn (array $j): array => [...$j, 'status' => ['succeeded' => 1]]);
+    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $e2->job_name, 'shop'), fn (array $j): array => [...$j, 'status' => ['succeeded' => 1]]);
+    ManageBackup::reconcileExecution($e1);
+    ManageBackup::reconcileExecution($e2);
 
-    // 2. CSI VolumeSnapshot backup on database & workload
+    $e3 = ManageBackup::runNow($this->world->user, $dumpBackup);
+    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $e3->job_name, 'shop'), fn (array $j): array => [...$j, 'status' => ['succeeded' => 1]]);
+    ManageBackup::reconcileExecution($e3);
+    expect($e3->s3_path)->toContain('kubernetes-backups/shop/');
+    ManageBackup::runNow($this->world->user, $dumpBackup);
+    expect($dumpBackup->executions()->where('status', '!=', 'running')->count())->toBe(2);
+
     $snapBackup = ManageBackup::create($this->world->user, $db, [
         'name' => 'csi-snap',
         'strategy' => KubernetesBackup::STRATEGY_CSI_SNAPSHOT,
+        'enabled' => false,
         'volume_snapshot_class' => 'csi-rbd-snapclass',
     ]);
     $snapExec = ManageBackup::runNow($this->world->user, $snapBackup);
@@ -189,11 +198,16 @@ it('runs dump Jobs to existing S3 destinations and CSI VolumeSnapshots with rete
     ManageBackup::deleteExecution($this->world->user, $snapExec);
     expect(fn () => $this->world->fake->get(new ObjectRef('snapshot.storage.k8s.io/v1', 'VolumeSnapshot', $snapExec->snapshot_name, 'shop')))->toThrow(KubernetesException::class);
 
-    // Workload volume CSI backup via API
+    $vol = $this->world->workload->volumes()->create([
+        'name' => 'uploads',
+        'mount_path' => '/uploads',
+        'size' => '1Gi',
+    ]);
     $res = ($this->api)('POST', "/api/v1/kubernetes/applications/{$this->world->workload->uuid}/volume-backups", [
         'name' => 'app-vol-snap',
         'strategy' => 'csi_snapshot',
-        'pvc_name' => 'app-uploads-pvc',
+        'enabled' => false,
+        'pvc_name' => $vol->claimName(),
     ])->assertCreated();
     $volBackupUuid = $res->json('uuid');
     ($this->api)('POST', "/api/v1/kubernetes/applications/{$this->world->workload->uuid}/volume-backups/{$volBackupUuid}/run")->assertCreated();
@@ -204,7 +218,6 @@ it('runs import and restore Jobs targeting a new database by default and requiri
     $db = CreateDatabase::run($this->world->user, $this->world->environment, $this->world->cluster, 'shop', 'postgresql', ['name' => 'analytics-db']);
     DeployDatabase::deploy($db, $this->world->user);
 
-    // Default restores into a new target database name (not live 'postgres')
     $import = ImportDatabase::run($this->world->user, $db, [
         'source_type' => 's3',
         's3_storage_uuid' => $this->s3->uuid,
@@ -213,9 +226,9 @@ it('runs import and restore Jobs targeting a new database by default and requiri
     expect($import->target_database)->toStartWith('import_');
     expect($import->overwrite_existing)->toBeFalse();
     $job = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $import->job_name, 'shop'));
+    expect($job['spec']['template']['spec']['initContainers'][0]['image'])->toContain('aws-cli');
     expect($job['spec']['template']['spec']['containers'][0]['command'][2])->toContain($import->target_database);
 
-    // Targeting the live database without overwrite_existing=true is refused
     expect(fn () => ImportDatabase::run($this->world->user, $db, [
         'source_type' => 's3',
         's3_storage_uuid' => $this->s3->uuid,
@@ -223,7 +236,6 @@ it('runs import and restore Jobs targeting a new database by default and requiri
         'target_database' => 'postgres',
     ]))->toThrow(KubernetesException::class, 'overwrite_existing=true');
 
-    // Explicit overwrite_existing=true is allowed
     $overwrite = ImportDatabase::run($this->world->user, $db, [
         'source_type' => 's3',
         's3_storage_uuid' => $this->s3->uuid,
@@ -247,17 +259,18 @@ it('manages scheduled tasks as CronJobs or exec tasks with execution history and
     expect($cron['spec']['schedule'])->toBe('*/15 * * * *');
 
     $exec = ManageScheduledTask::execute($this->world->user, $task, $workload);
-    expect($exec->status)->toBe('success');
+    expect($exec->status)->toBe('running');
     expect($task->executions()->count())->toBe(1);
+    preg_match('/Scheduled task Job ([a-z0-9-]+) started\./', (string) $exec->message, $m);
+    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $m[1], 'shop'), fn (array $j): array => [...$j, 'status' => ['succeeded' => 1]]);
+    expect(ManageScheduledTask::reconcileExecution($exec->fresh())->status)->toBe('success');
 
-    // Update & delete removes CronJob
     ManageScheduledTask::update($this->world->user, $task, $workload, ['enabled' => false]);
     expect($this->world->fake->get(new ObjectRef('batch/v1', 'CronJob', ScheduledTaskRenderer::cronJobName($task), 'shop'))['spec']['suspend'])->toBeTrue();
 
     ManageScheduledTask::delete($this->world->user, $task, $workload);
     expect(fn () => $this->world->fake->get(new ObjectRef('batch/v1', 'CronJob', ScheduledTaskRenderer::cronJobName($task), 'shop')))->toThrow(KubernetesException::class);
 
-    // ExternalSecret CRD sync
     $es = ManageExternalSecret::save($this->world->user, $workload, [
         'provider' => KubernetesExternalSecret::PROVIDER_ESO,
         'secret_store_name' => 'vault-prod',
@@ -271,21 +284,20 @@ it('manages scheduled tasks as CronJobs or exec tasks with execution history and
     expect($esObj['spec']['secretStoreRef']['name'])->toBe('vault-prod');
     expect($esObj['spec']['data'][0]['secretKey'])->toBe('STRIPE_SECRET');
 
-    // Coolify existing secret provider reference import
     $coolifyEs = ManageExternalSecret::save($this->world->user, $workload, [
         'provider' => KubernetesExternalSecret::PROVIDER_COOLIFY,
         'secret_store_name' => 'infisical-prod',
         'remote_refs' => [
-            ['secretKey' => 'API_SIGNING_KEY', 'remoteKey' => 'prod/signing_key', 'resolvedValue' => 'top-secret-val'],
+            ['secretKey' => 'API_SIGNING_KEY', 'remoteKey' => 'prod/signing_key'],
         ],
     ]);
-    expect($workload->environment_variables()->where('key', 'API_SIGNING_KEY')->first()?->value)->toBe('top-secret-val');
+    expect($workload->environment_variables()->where('key', 'API_SIGNING_KEY')->first()?->value)->toBe('{{vault.prod/signing_key}}');
     ManageExternalSecret::delete($this->world->user, $es, $workload);
     expect(fn () => $this->world->fake->get(new ObjectRef('external-secrets.io/v1beta1', 'ExternalSecret', $es->manifestName(), 'shop')))->toThrow(KubernetesException::class);
     expect($coolifyEs->last_synced_at)->not->toBeNull();
 });
 
-it('exposes Kubernetes database API, MCP tool, and cross-cluster/environment migration with explicit data copy', function () {
+it('exposes Kubernetes database API, sensitive gating, and cross-cluster/environment migration with explicit data copy', function () {
     $created = ($this->api)('POST', '/api/v1/kubernetes/databases', [
         'project_uuid' => $this->world->environment->project->uuid,
         'environment_uuid' => $this->world->environment->uuid,
@@ -299,13 +311,13 @@ it('exposes Kubernetes database API, MCP tool, and cross-cluster/environment mig
     expect($created->json('status'))->toBe('running');
 
     ($this->api)('GET', '/api/v1/kubernetes/databases')->assertOk()->assertJsonCount(1);
-    ($this->api)('GET', "/api/v1/kubernetes/databases/{$dbUuid}")->assertOk()->assertJsonPath('engine', 'redis');
+    ($this->api)('GET', "/api/v1/kubernetes/databases/{$dbUuid}", abilities: ['read'])->assertOk()->assertJsonPath('engine', 'redis')->assertJsonPath('internal_url', null);
+    expect(($this->api)('GET', "/api/v1/kubernetes/databases/{$dbUuid}", abilities: ['read', 'read:sensitive'])->assertOk()->json('internal_url'))->toBeString()->toContain('redis://');
     ($this->api)('PATCH', "/api/v1/kubernetes/databases/{$dbUuid}", ['ssl_enabled' => true])->assertOk()->assertJsonPath('ssl_enabled', true);
     ($this->api)('POST', "/api/v1/kubernetes/databases/{$dbUuid}/rotate-ssl")->assertOk()->assertJsonPath('ssl_enabled', true);
     ($this->api)('POST', "/api/v1/kubernetes/databases/{$dbUuid}/stop")->assertOk()->assertJsonPath('status', 'stopped');
     ($this->api)('POST', "/api/v1/kubernetes/databases/{$dbUuid}/start")->assertOk()->assertJsonPath('status', 'running');
 
-    // Cross-environment & cross-cluster migration with explicit data copy opt-in
     $stagingEnv = Environment::create(['name' => 'staging', 'project_id' => $this->world->environment->project_id]);
     $secondFake = $this->world->gateway->add();
     $secondFake->put(['apiVersion' => 'v1', 'kind' => 'Namespace', 'metadata' => ['name' => 'shop']]);
@@ -328,7 +340,17 @@ it('exposes Kubernetes database API, MCP tool, and cross-cluster/environment mig
     expect($migrated['workload']->environment_id)->toBe($stagingEnv->id);
     expect($migrated['data_copy_mode'])->toBe('none');
 
-    // API migrate endpoint
+    expect(fn () => MigrateWorkload::run(
+        $this->world->user,
+        $this->world->workload,
+        $stagingEnv,
+        $secondCluster,
+        'shop',
+        'api-service-dr-del',
+        copyVolumeData: false,
+        deleteSource: true,
+    ))->toThrow(KubernetesException::class);
+
     ($this->api)('POST', "/api/v1/kubernetes/applications/{$this->world->workload->uuid}/migrate", [
         'project_uuid' => $this->world->environment->project->uuid,
         'environment_uuid' => $stagingEnv->uuid,

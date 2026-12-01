@@ -316,6 +316,11 @@ final readonly class WorkloadRenderer
         return $volume->claim ?? "{$this->spec->name}-{$volume->name}";
     }
 
+    public function envSecretName(): ?string
+    {
+        return $this->spec->environment === [] ? null : $this->secretName('env', $this->spec->environment);
+    }
+
     /** It changes when a value changes, so the pods that run keep the values that they started with. */
     private function secretName(string $suffix, array $values): string
     {

@@ -9,10 +9,19 @@ use App\Models\S3Storage;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 
-/** Renders dump CronJobs/Jobs (streaming to existing S3Storage) and CSI VolumeSnapshots. */
+/**
+ * Renders dump CronJobs and Jobs, restore Jobs, and CSI VolumeSnapshots. A Job has two containers that
+ * share an emptyDir: one with the image of the database, and one with the AWS CLI, which database images lack.
+ */
 final readonly class BackupRenderer
 {
     public const string BACKUP_LABEL = 'coolify.io/backup';
+
+    public const string AWS_IMAGE = 'amazon/aws-cli:2.22.0';
+
+    public const string FILES_IMAGE = 'alpine:3.20';
+
+    private const array WORK_MOUNT = ['name' => 'work', 'mountPath' => DatabaseEngine::WORK];
 
     public function __construct(private KubernetesBackup $backup) {}
 
@@ -21,6 +30,7 @@ final readonly class BackupRenderer
     {
         return [
             self::BACKUP_LABEL => $this->backup->uuid,
+            DatabaseRenderer::ROLE_LABEL => DatabaseRenderer::BACKUP_ROLE,
             'app.kubernetes.io/managed-by' => 'coolify',
         ];
     }
@@ -38,14 +48,19 @@ final readonly class BackupRenderer
             return null;
         }
 
+        return self::s3SecretFor($s3, $this->s3SecretName(), $this->backup->namespace, $this->labels());
+    }
+
+    /**
+     * @param  array<string, string>  $labels
+     * @return array<string, mixed>
+     */
+    public static function s3SecretFor(S3Storage $s3, string $name, string $namespace, array $labels): array
+    {
         return [
             'apiVersion' => 'v1',
             'kind' => 'Secret',
-            'metadata' => [
-                'name' => $this->s3SecretName(),
-                'namespace' => $this->backup->namespace,
-                'labels' => $this->labels(),
-            ],
+            'metadata' => ['name' => $name, 'namespace' => $namespace, 'labels' => $labels],
             'type' => 'Opaque',
             'stringData' => [
                 'AWS_ACCESS_KEY_ID' => (string) $s3->key,
@@ -57,10 +72,17 @@ final readonly class BackupRenderer
         ];
     }
 
+    /** Every object of one backup is under this prefix of the bucket. */
+    public function s3Prefix(): string
+    {
+        return "kubernetes-backups/{$this->backup->namespace}/{$this->backup->uuid}";
+    }
+
     /** @return array<string, mixed> */
     public function dumpCronJob(): array
     {
-        $jobSpec = $this->dumpJobSpec('scheduled');
+        // The shell of every run adds its own time, so a run never replaces the dump of another one.
+        $jobSpec = $this->dumpJobSpec('"s3://$S3_BUCKET/'.$this->s3Prefix().'/$(date -u +%Y%m%dT%H%M%SZ).gz"');
 
         return [
             'apiVersion' => 'batch/v1',
@@ -95,7 +117,7 @@ final readonly class BackupRenderer
                 'namespace' => $this->backup->namespace,
                 'labels' => $this->labels(),
             ],
-            'spec' => $this->dumpJobSpec($s3Key),
+            'spec' => $this->dumpJobSpec('"s3://$S3_BUCKET/"'.escapeshellarg(ltrim($s3Key, '/'))),
         ];
     }
 
@@ -123,110 +145,109 @@ final readonly class BackupRenderer
     }
 
     /** @return array<string, mixed> */
-    public function restoreJob(KubernetesDatabase $database, string $jobName, string $sourcePath, string $targetDatabase, ?S3Storage $s3): array
+    public function restoreJob(KubernetesDatabase $database, string $jobName, string $sourcePath, string $targetDatabase, S3Storage $s3, bool $overwrite = false, ?string $sourceDatabase = null): array
     {
+        $labels = [
+            DatabaseRenderer::DATABASE_LABEL => $database->uuid,
+            DatabaseRenderer::ROLE_LABEL => DatabaseRenderer::IMPORT_ROLE,
+            'app.kubernetes.io/managed-by' => 'coolify',
+        ];
         $engine = $database->engineSpec();
-        $renderer = new DatabaseRenderer($database);
-        $envFrom = [['secretRef' => ['name' => $renderer->secretName()]]];
-        $fetchCmd = $s3 instanceof S3Storage
-            ? 'aws --endpoint-url "$S3_ENDPOINT" s3 cp '.escapeshellarg('s3://'.$s3->bucket.'/'.ltrim($sourcePath, '/')).' /tmp/import.gz'
-            : 'cp '.escapeshellarg($sourcePath).' /tmp/import.gz';
-        $command = $fetchCmd.' && '.$engine->restoreCommand($database->internalHost(), $targetDatabase);
-
-        if ($s3 instanceof S3Storage) {
-            $envFrom[] = ['secretRef' => ['name' => $jobName.'-s3']];
-        }
+        $source = escapeshellarg('s3://'.$s3->bucket.'/'.ltrim($sourcePath, '/'));
 
         return [
             'apiVersion' => 'batch/v1',
             'kind' => 'Job',
-            'metadata' => [
-                'name' => $jobName,
-                'namespace' => $database->namespace,
-                'labels' => [
-                    DatabaseRenderer::DATABASE_LABEL => $database->uuid,
-                    'coolify.io/role' => 'database-import',
-                    'app.kubernetes.io/managed-by' => 'coolify',
-                ],
-            ],
-            'spec' => [
-                'backoffLimit' => 0,
-                'activeDeadlineSeconds' => 3600,
-                'ttlSecondsAfterFinished' => 86400,
-                'template' => [
-                    'metadata' => ['labels' => [DatabaseRenderer::DATABASE_LABEL => $database->uuid, 'coolify.io/role' => 'database-import']],
-                    'spec' => [
-                        'automountServiceAccountToken' => false,
-                        'restartPolicy' => 'Never',
-                        'containers' => [[
-                            'name' => 'restore',
-                            'image' => $database->image,
-                            'command' => ['/bin/sh', '-c', $command],
-                            'envFrom' => $envFrom,
-                            'securityContext' => ['allowPrivilegeEscalation' => false, 'capabilities' => ['drop' => ['ALL']]],
-                        ]],
-                    ],
+            'metadata' => ['name' => $jobName, 'namespace' => $database->namespace, 'labels' => $labels],
+            'spec' => $this->jobSpec(
+                $labels, 3600,
+                $this->awsContainer('fetch', "{$source} ".DatabaseEngine::IMPORT_PATH, $jobName.'-s3'),
+                $this->container('restore', (string) $database->image, $engine->shell((string) $database->image), $engine->restoreCommand($database->internalHost(), $targetDatabase, $overwrite, $sourceDatabase), (new DatabaseRenderer($database))->secretName()),
+            ),
+        ];
+    }
+
+    /**
+     * @param  string  $to  The S3 URL, as a word of a shell command.
+     * @return array<string, mixed>
+     */
+    private function dumpJobSpec(string $to): array
+    {
+        if (! $this->backup->s3Storage instanceof S3Storage) {
+            throw new KubernetesException(ErrorCode::Refused, 'A dump backup needs an S3 storage destination, because the files of its Job are lost when the Job ends.');
+        }
+        $target = $this->backup->backupable;
+        $volumes = [];
+        $security = [];
+        if ($target instanceof KubernetesDatabase) {
+            $renderer = new DatabaseRenderer($target);
+            $engine = $target->engineSpec();
+            // The owner of an operator database is not a superuser, so it can only dump its own database.
+            $databases = $this->backup->databases_to_backup ?: ($renderer->usesOperator() ? (string) ($target->credentials['database'] ?? 'app') : null);
+            $dump = $this->container('dump', (string) $target->image, $engine->shell((string) $target->image), $engine->dumpCommand($target->internalHost(), $databases), $renderer->secretName());
+        } else {
+            $volumes[] = ['name' => 'backup-source', 'persistentVolumeClaim' => ['claimName' => $this->resolvePvcName(), 'readOnly' => true]];
+            $dump = $this->container('dump', self::FILES_IMAGE, '/bin/sh', "set -euo pipefail\ntar -cf - -C / backup-source | gzip > ".DatabaseEngine::DUMP_PATH);
+            array_unshift($dump['volumeMounts'], ['name' => 'backup-source', 'mountPath' => '/backup-source', 'readOnly' => true]);
+            if ($target instanceof KubernetesWorkload && $target->fs_group !== null) {
+                $security = ['supplementalGroups' => [(int) $target->fs_group]];
+            }
+        }
+
+        return $this->jobSpec(
+            $this->labels(), max(60, (int) $this->backup->timeout),
+            $dump, $this->awsContainer('uploader', DatabaseEngine::DUMP_PATH." {$to}", $this->s3SecretName()),
+            $volumes, $security,
+        );
+    }
+
+    /**
+     * @param  array<string, string>  $labels
+     * @param  array<string, mixed>  $first  Runs to its end before the second one starts. A failure ends the Job.
+     * @param  array<string, mixed>  $second
+     * @param  list<array<string, mixed>>  $volumes
+     * @param  array<string, mixed>  $security
+     * @return array<string, mixed>
+     */
+    private function jobSpec(array $labels, int $deadline, array $first, array $second, array $volumes = [], array $security = []): array
+    {
+        return [
+            'backoffLimit' => 0,
+            'activeDeadlineSeconds' => $deadline,
+            'ttlSecondsAfterFinished' => 86400,
+            'template' => [
+                'metadata' => ['labels' => $labels],
+                'spec' => [
+                    'automountServiceAccountToken' => false,
+                    'restartPolicy' => 'Never',
+                    'securityContext' => [...DatabaseRenderer::jobSecurity(), ...$security],
+                    'initContainers' => [$first],
+                    'containers' => [$second],
+                    'volumes' => [...$volumes, ['name' => 'work', 'emptyDir' => (object) []]],
                 ],
             ],
         ];
     }
 
     /** @return array<string, mixed> */
-    private function dumpJobSpec(string $s3Key): array
+    private function container(string $name, string $image, string $shell, string $script, ?string $secret = null): array
     {
-        $target = $this->backup->backupable;
-        $envFrom = [];
-        if ($this->backup->s3Storage instanceof S3Storage) {
-            $envFrom[] = ['secretRef' => ['name' => $this->s3SecretName()]];
-        }
-
-        $volumes = [];
-        $volumeMounts = [];
-        if ($target instanceof KubernetesDatabase) {
-            $renderer = new DatabaseRenderer($target);
-            $envFrom[] = ['secretRef' => ['name' => $renderer->secretName()]];
-            $dumpCmd = $target->engineSpec()->dumpCommand($target->internalHost(), $this->backup->databases_to_backup);
-            $image = $target->image;
-        } else {
-            $pvcName = $this->resolvePvcName();
-            $volumes[] = ['name' => 'backup-source', 'persistentVolumeClaim' => ['claimName' => $pvcName, 'readOnly' => true]];
-            $volumeMounts[] = ['name' => 'backup-source', 'mountPath' => '/backup-source', 'readOnly' => true];
-            $dumpCmd = 'tar -czf - /backup-source';
-            $image = 'alpine:3.20';
-        }
-
-        $uploadCmd = $this->backup->s3Storage instanceof S3Storage
-            ? ' > /tmp/backup.gz && aws --endpoint-url "$S3_ENDPOINT" s3 cp /tmp/backup.gz '.escapeshellarg('s3://'.$this->backup->s3Storage->bucket.'/'.ltrim($s3Key, '/'))
-            : ' > /tmp/backup.gz';
-
-        $container = [
-            'name' => 'backup',
-            'image' => $image,
-            'command' => ['/bin/sh', '-c', $dumpCmd.$uploadCmd],
-            'envFrom' => $envFrom,
-            'securityContext' => ['allowPrivilegeEscalation' => false, 'capabilities' => ['drop' => ['ALL']]],
-        ];
-        if ($volumeMounts !== []) {
-            $container['volumeMounts'] = $volumeMounts;
-        }
-        $podSpec = [
-            'automountServiceAccountToken' => false,
-            'restartPolicy' => 'Never',
-            'containers' => [$container],
-        ];
-        if ($volumes !== []) {
-            $podSpec['volumes'] = $volumes;
-        }
-
         return [
-            'backoffLimit' => 1,
-            'activeDeadlineSeconds' => max(60, (int) $this->backup->timeout),
-            'ttlSecondsAfterFinished' => 86400,
-            'template' => [
-                'metadata' => ['labels' => $this->labels()],
-                'spec' => $podSpec,
-            ],
+            'name' => $name,
+            'image' => $image,
+            'command' => [$shell, '-c', $script],
+            // The user of the Job has no home directory in these images.
+            'env' => [['name' => 'HOME', 'value' => '/tmp']],
+            ...($secret === null ? [] : ['envFrom' => [['secretRef' => ['name' => $secret]]]]),
+            'volumeMounts' => [self::WORK_MOUNT],
+            'securityContext' => DatabaseRenderer::containerSecurity(),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    private function awsContainer(string $name, string $copy, string $secret): array
+    {
+        return $this->container($name, self::AWS_IMAGE, '/bin/sh', "set -euo pipefail\naws --endpoint-url \"\$S3_ENDPOINT\" s3 cp --no-progress {$copy}", $secret);
     }
 
     private function resolvePvcName(): string
@@ -236,7 +257,7 @@ final readonly class BackupRenderer
         }
         $target = $this->backup->backupable;
         if ($target instanceof KubernetesDatabase) {
-            return 'data-'.$target->object_name.'-0';
+            return (new DatabaseRenderer($target))->usesOperator() ? $target->object_name.'-1' : 'data-'.$target->object_name.'-0';
         }
         if ($target instanceof KubernetesWorkload) {
             $vol = $target->volumes()->attached()->first();

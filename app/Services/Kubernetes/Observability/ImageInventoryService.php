@@ -83,6 +83,8 @@ final class ImageInventoryService
             'image_gc_low_threshold_percent' => $low,
             'disk_alert_threshold_percent' => max(10, min(99, (int) ($policy['disk_alert_threshold_percent'] ?? 80))),
             'registry_retention_count' => max(1, (int) ($policy['registry_retention_count'] ?? 10)),
+            'applied_to_nodes' => false,
+            'requires_node_reconcile' => true,
         ];
         $cluster->forceFill(['observability_config' => $cfg])->save();
 

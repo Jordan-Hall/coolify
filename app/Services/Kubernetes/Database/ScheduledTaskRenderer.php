@@ -70,6 +70,7 @@ final class ScheduledTaskRenderer
         return [
             ...$ownerLabel,
             self::TASK_LABEL => $task->uuid,
+            DatabaseRenderer::ROLE_LABEL => DatabaseRenderer::TASK_ROLE,
             'app.kubernetes.io/managed-by' => 'coolify',
         ];
     }
@@ -87,19 +88,22 @@ final class ScheduledTaskRenderer
 
         $secretName = $target instanceof KubernetesDatabase
             ? (new DatabaseRenderer($target))->secretName()
-            : $target->object_name;
+            : (new WorkloadRenderer($target->spec()))->envSecretName();
 
         $container = [
             'name' => $task->container ?: 'task',
             'image' => $image,
             'command' => $command,
-            'securityContext' => [
-                'allowPrivilegeEscalation' => false,
-                'capabilities' => ['drop' => ['ALL']],
-            ],
+            'securityContext' => DatabaseRenderer::containerSecurity(),
         ];
         if (filled($secretName)) {
             $container['envFrom'] = [['secretRef' => ['name' => $secretName, 'optional' => true]]];
+        }
+
+        // The image of a workload can need any user, so its task runs as the user of the workload, or of the image.
+        $security = $target instanceof KubernetesDatabase ? DatabaseRenderer::jobSecurity() : ['seccompProfile' => ['type' => 'RuntimeDefault']];
+        if ($target instanceof KubernetesWorkload && $target->run_as_user !== null && (int) $target->run_as_user !== 0) {
+            $security = ['runAsNonRoot' => true, 'runAsUser' => (int) $target->run_as_user, ...$security];
         }
 
         return [
@@ -111,6 +115,7 @@ final class ScheduledTaskRenderer
                 'spec' => [
                     'automountServiceAccountToken' => false,
                     'restartPolicy' => 'Never',
+                    'securityContext' => $security,
                     'containers' => [$container],
                 ],
             ],

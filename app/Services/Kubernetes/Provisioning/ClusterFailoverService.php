@@ -4,12 +4,13 @@ namespace App\Services\Kubernetes\Provisioning;
 
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesWorkload;
+use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\Deploy\WorkloadRenderer;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
-use App\Services\Kubernetes\KubernetesGateway;
+use App\Services\Kubernetes\ObjectApplier;
+use App\Services\Kubernetes\ObjectDeleter;
 
-/** Configures Kubernetes-native failover settings (PodDisruptionBudget, topology spread, eviction timeouts). */
 final class ClusterFailoverService
 {
     /** @param array<string, mixed> $config
@@ -27,6 +28,8 @@ final class ClusterFailoverService
             'min_available_percent' => $minAvailable,
             'topology_spread_enabled' => (bool) ($config['topology_spread_enabled'] ?? true),
             'ha_control_plane' => (bool) ($config['ha_control_plane'] ?? false),
+            'applied_to_nodes' => false,
+            'requires_node_reconcile' => true,
         ];
 
         $cluster->forceFill(['failover_config' => $saved])->save();
@@ -50,14 +53,13 @@ final class ClusterFailoverService
             'toleration_seconds' => max(10, min(3600, (int) ($config['toleration_seconds'] ?? 60))),
         ];
 
-        $workload->update(['failover_config' => $saved]);
-
+        $pdbName = $workload->object_name.'-failover';
         if ($saved['enabled'] && $minAvailable > 0) {
-            app(KubernetesGateway::class)->apply($workload->cluster, [[
+            ObjectApplier::applyOrFail($workload->cluster, [[
                 'apiVersion' => 'policy/v1',
                 'kind' => 'PodDisruptionBudget',
                 'metadata' => [
-                    'name' => $workload->object_name.'-failover',
+                    'name' => $pdbName,
                     'namespace' => $workload->namespace,
                     'labels' => [WorkloadRenderer::WORKLOAD => $workload->uuid, 'app.kubernetes.io/managed-by' => 'coolify'],
                 ],
@@ -65,8 +67,12 @@ final class ClusterFailoverService
                     'minAvailable' => $minAvailable,
                     'selector' => ['matchLabels' => [WorkloadRenderer::WORKLOAD => $workload->uuid]],
                 ],
-            ]], true);
+            ]]);
+        } else {
+            ObjectDeleter::deleteIfPresent($workload->cluster, new ObjectRef('policy/v1', 'PodDisruptionBudget', $pdbName, $workload->namespace));
         }
+
+        $workload->update(['failover_config' => $saved]);
 
         return $saved;
     }

@@ -24,7 +24,7 @@ class KubernetesExternalSecret extends BaseModel
     protected function casts(): array
     {
         return [
-            'remote_refs' => 'array',
+            'remote_refs' => 'encrypted:array',
             'enabled' => 'boolean',
             'last_synced_at' => 'datetime',
         ];

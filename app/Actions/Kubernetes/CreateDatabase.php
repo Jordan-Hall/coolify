@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Kubernetes\Access\Ability;
 use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\Database\DatabaseEngine;
+use App\Services\Kubernetes\Database\DatabaseRenderer;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use Illuminate\Support\Facades\Gate;
@@ -30,7 +31,7 @@ final class CreateDatabase
             throw new KubernetesException(ErrorCode::Invalid, "Unsupported database engine: {$engine}");
         }
 
-        $namespaceModel = app(KubernetesAccess::class)->requireNamespace($user, $cluster, $namespace, Ability::Deploy);
+        $namespaceModel = app(KubernetesAccess::class)->requireNamespace($user, $cluster, $namespace, Ability::Deploy, $cluster->team_id);
         $name = trim((string) ($attributes['name'] ?? ''));
         if ($name === '') {
             $name = $engineEnum->value.'-'.Str::lower(Str::random(6));
@@ -43,9 +44,16 @@ final class CreateDatabase
         }
         $objectName = substr($objectName, 0, 40).'-'.Str::lower(Str::random(6));
 
-        $creds = array_merge($engineEnum->defaultCredentials(), is_array($attributes['credentials'] ?? null) ? $attributes['credentials'] : []);
+        $given = $attributes['credentials'] ?? [];
+        if (! is_array($given)) {
+            throw new KubernetesException(ErrorCode::Invalid, 'Database credentials must be an object.');
+        }
+        $operator = (bool) ($attributes['operator_mode'] ?? false);
+        // CloudNativePG keeps the postgres user for itself, so the application owns its own database.
+        $creds = array_merge($engineEnum->defaultCredentials(), $operator && $engineEnum === DatabaseEngine::Postgresql ? ['username' => 'app', 'database' => 'app'] : [], $given);
+        $engineEnum->assertCredentials($creds);
 
-        $database = KubernetesDatabase::create([
+        $database = new KubernetesDatabase([
             'team_id' => $cluster->team_id,
             'project_id' => $environment->project_id,
             'environment_id' => $environment->id,
@@ -73,8 +81,10 @@ final class CreateDatabase
             'is_public' => (bool) ($attributes['is_public'] ?? false),
             'public_port' => isset($attributes['public_port']) ? (int) $attributes['public_port'] : null,
             'public_service_type' => $attributes['public_service_type'] ?? 'NodePort',
-            'operator_mode' => (bool) ($attributes['operator_mode'] ?? false),
+            'operator_mode' => $operator,
         ]);
+        DatabaseRenderer::assertValid($database);
+        $database->save();
 
         auditLog('kubernetes.database.created', [
             'resource' => 'kubernetes_database',

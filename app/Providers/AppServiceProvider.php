@@ -13,6 +13,10 @@ use App\Rules\SafeExternalUrl;
 use App\Services\Access\AccessResolver;
 use App\Services\Kubernetes\KubelinkClient;
 use App\Services\Kubernetes\KubernetesGateway;
+use App\Services\Kubernetes\Provisioning\CloudServerProvisioner;
+use App\Services\Kubernetes\Provisioning\CoolifySshRunner;
+use App\Services\Kubernetes\Provisioning\DefaultCloudServerProvisioner;
+use App\Services\Kubernetes\Provisioning\ServerSshRunner;
 use App\Support\AtomicFilesystem;
 use App\Support\RetryHttpConnectionFailures;
 use Illuminate\Database\Eloquent\Model;
@@ -39,6 +43,8 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(AccessResolver::class);
         $this->app->bind(KubernetesGateway::class, KubelinkClient::class);
+        $this->app->bind(ServerSshRunner::class, CoolifySshRunner::class);
+        $this->app->bind(CloudServerProvisioner::class, DefaultCloudServerProvisioner::class);
         $this->app->bind(StripeClient::class, fn () => new StripeClient(config('subscription.stripe_api_key')));
 
         // Requests must never read a partly written cache file. See AtomicFilesystem.

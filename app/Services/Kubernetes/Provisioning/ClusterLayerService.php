@@ -4,18 +4,33 @@ namespace App\Services\Kubernetes\Provisioning;
 
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesClusterLayer;
+use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
-use App\Services\Kubernetes\KubernetesGateway;
+use App\Services\Kubernetes\ObjectApplier;
+use App\Services\Kubernetes\ObjectDeleter;
 
-/** Reconciles declarative cluster layers: ingress, firewall, network, pressure_policy, and image_storage. */
 final class ClusterLayerService
 {
+    public const string SYSTEM_NAMESPACE = 'coolify-system';
+
     /** @param array<string, mixed> $config */
     public static function configureLayer(KubernetesCluster $cluster, string $layer, array $config, bool $enabled = true): KubernetesClusterLayer
     {
         if (! in_array($layer, KubernetesClusterLayer::LAYERS, true)) {
             throw new KubernetesException(ErrorCode::Invalid, 'Unknown cluster layer: '.$layer);
+        }
+
+        if (in_array($layer, ['firewall', 'pressure_policy'], true)) {
+            $ns = trim((string) ($config['namespace'] ?? 'default'));
+            if (! preg_match('/^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/', $ns)) {
+                throw new KubernetesException(ErrorCode::Invalid, "Invalid layer namespace: {$ns}");
+            }
+            if (KubernetesAccess::isProtected($cluster, $ns)) {
+                throw new KubernetesException(ErrorCode::Forbidden, "Cannot configure {$layer} layer in protected namespace '{$ns}'.");
+            }
+            $config['namespace'] = $ns;
         }
 
         if ($layer === 'firewall' && isset($config['rules']) && is_array($config['rules'])) {
@@ -51,20 +66,39 @@ final class ClusterLayerService
     public static function reconcileLayer(KubernetesCluster $cluster, KubernetesClusterLayer $layer): KubernetesClusterLayer
     {
         $manifests = self::manifestsFor($layer);
-        if ($layer->enabled && $manifests !== []) {
-            app(KubernetesGateway::class)->apply($cluster, $manifests, true);
+
+        if (! $layer->enabled) {
+            foreach ($manifests as $manifest) {
+                if (($manifest['kind'] ?? '') === 'Namespace') {
+                    continue;
+                }
+                ObjectDeleter::deleteIfPresent($cluster, ObjectRef::of($manifest));
+            }
+            $layer->update([
+                'status' => 'disabled',
+                'last_reconciled_at' => now(),
+            ]);
+
+            return $layer->refresh();
         }
 
+        if ($manifests !== []) {
+            ObjectApplier::applyOrFail($cluster, $manifests);
+        }
+
+        $status = in_array($layer->layer, ['firewall', 'pressure_policy'], true)
+            ? 'reconciled'
+            : 'recorded';
+
         $layer->update([
-            'status' => 'reconciled',
+            'status' => $status,
             'last_reconciled_at' => now(),
         ]);
 
         return $layer->refresh();
     }
 
-    /** Reconciles all configured layers of a cluster (or repairs network/firewall state).
-     *  @return list<KubernetesClusterLayer> */
+    /** @return list<KubernetesClusterLayer> */
     public static function reconcileAll(KubernetesCluster $cluster): array
     {
         $layers = KubernetesClusterLayer::query()->where('kubernetes_cluster_id', $cluster->id)->get();
@@ -119,16 +153,23 @@ final class ClusterLayerService
                     ]],
                 ],
             ]],
-            'network', 'ingress', 'image_storage' => [[
-                'apiVersion' => 'v1',
-                'kind' => 'ConfigMap',
-                'metadata' => [
-                    'name' => 'coolify-layer-'.str_replace('_', '-', $layer->layer),
-                    'namespace' => 'kube-system',
-                    'labels' => ['coolify.io/layer' => $layer->layer, 'app.kubernetes.io/managed-by' => 'coolify'],
+            'network', 'ingress', 'image_storage' => [
+                [
+                    'apiVersion' => 'v1',
+                    'kind' => 'Namespace',
+                    'metadata' => ['name' => self::SYSTEM_NAMESPACE, 'labels' => ['app.kubernetes.io/managed-by' => 'coolify']],
                 ],
-                'data' => ['config.json' => json_encode($cfg, JSON_UNESCAPED_SLASHES) ?: '{}'],
-            ]],
+                [
+                    'apiVersion' => 'v1',
+                    'kind' => 'ConfigMap',
+                    'metadata' => [
+                        'name' => 'coolify-layer-'.str_replace('_', '-', $layer->layer),
+                        'namespace' => self::SYSTEM_NAMESPACE,
+                        'labels' => ['coolify.io/layer' => $layer->layer, 'app.kubernetes.io/managed-by' => 'coolify'],
+                    ],
+                    'data' => ['config.json' => json_encode($cfg, JSON_UNESCAPED_SLASHES) ?: '{}'],
+                ],
+            ],
             default => [],
         };
     }

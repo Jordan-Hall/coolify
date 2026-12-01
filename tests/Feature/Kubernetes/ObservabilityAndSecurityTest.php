@@ -1,7 +1,9 @@
 <?php
 
 use App\Actions\Kubernetes\ReconcileKubernetesInventory;
+use App\Models\DnsProviderZone;
 use App\Models\InstanceSettings;
+use App\Models\IntegrationToken;
 use App\Models\Team;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\KubernetesException;
@@ -15,6 +17,8 @@ use App\Services\Kubernetes\Observability\ImageInventoryService;
 use App\Services\Kubernetes\Observability\LogCollectorService;
 use App\Services\Kubernetes\Observability\SecurityScanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\Kubernetes\AccessWorld;
 use Tests\Support\Kubernetes\DeployWorld;
@@ -39,6 +43,51 @@ beforeEach(function () {
         app()->forgetScopedInstances();
 
         return $this->withToken($token)->json($method, $path, $data);
+    };
+
+    $this->completeScanJobs = function (string $grypeJobName, string $syftJobName, array $matches, ?array $sbom = null): void {
+        $grypeJob = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $grypeJobName, 'shop'));
+        $syftJob = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $syftJobName, 'shop'));
+
+        $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $grypeJobName, 'shop'), fn (array $j): array => [
+            ...$j,
+            'status' => ['succeeded' => 1, 'conditions' => [['type' => 'Complete', 'status' => 'True']]],
+        ]);
+        $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $syftJobName, 'shop'), fn (array $j): array => [
+            ...$j,
+            'status' => ['succeeded' => 1, 'conditions' => [['type' => 'Complete', 'status' => 'True']]],
+        ]);
+
+        $grypePod = $this->world->fake->put([
+            'apiVersion' => 'v1',
+            'kind' => 'Pod',
+            'metadata' => [
+                'name' => "{$grypeJobName}-pod",
+                'namespace' => 'shop',
+                'labels' => ['coolify.io/scan-job' => $grypeJobName],
+                'ownerReferences' => [['apiVersion' => 'batch/v1', 'kind' => 'Job', 'name' => $grypeJobName, 'uid' => $grypeJob['metadata']['uid']]],
+            ],
+            'spec' => ['containers' => [['name' => 'grype', 'image' => SecurityScanService::GRYPE_IMAGE]]],
+        ]);
+        $syftPod = $this->world->fake->put([
+            'apiVersion' => 'v1',
+            'kind' => 'Pod',
+            'metadata' => [
+                'name' => "{$syftJobName}-pod",
+                'namespace' => 'shop',
+                'labels' => ['coolify.io/scan-job' => $syftJobName],
+                'ownerReferences' => [['apiVersion' => 'batch/v1', 'kind' => 'Job', 'name' => $syftJobName, 'uid' => $syftJob['metadata']['uid']]],
+            ],
+            'spec' => ['containers' => [['name' => 'syft', 'image' => SecurityScanService::SYFT_IMAGE]]],
+        ]);
+
+        $this->world->fake->lines["{$grypePod['metadata']['uid']}/grype"] = [
+            json_encode(['matches' => $matches]),
+        ];
+        $this->world->fake->lines["{$syftPod['metadata']['uid']}/syft"] = [
+            json_encode($sbom ?? ['spdxVersion' => 'SPDX-2.3', 'packages' => [['name' => 'openssl']]]),
+        ];
+        ReconcileKubernetesInventory::run($this->world->cluster);
     };
 });
 
@@ -99,14 +148,13 @@ it('manages Traefik Ingress controls, middlewares, certificates, logs, and Helm 
     expect(ClusterIngressService::logs($this->world->cluster))->toBeArray();
 });
 
-it('runs Grype and Syft Jobs by immutable running digest with CVE ignores and deploy security gate', function () {
+it('runs Grype and Syft Jobs by immutable running digest, parses real job logs, and enforces a fail-closed deploy gate', function () {
     $digest = 'sha256:'.str_repeat('a', 64);
+    $this->world->workload->update(['image' => 'localhost:5000/acme/web:1.2']);
 
-    // Unpinned tags are refused
     expect(fn () => SecurityScanService::scanWorkload($this->world->workload, 'latest'))
         ->toThrow(KubernetesException::class, 'immutable sha256');
 
-    // Configure blocking security policy with an ignored CVE
     ($this->api)('PATCH', "/api/v1/kubernetes/{$this->world->cluster->uuid}/image-scanning", [
         'enabled' => true,
         'block_deploy' => true,
@@ -115,35 +163,48 @@ it('runs Grype and Syft Jobs by immutable running digest with CVE ignores and de
         'ignored_cves' => ['CVE-2026-0001'],
     ])->assertOk()->assertJsonPath('block_deploy', true);
 
-    // Ignored CVE does not block
-    $passed = ($this->api)('POST', "/api/v1/kubernetes/applications/{$this->world->workload->uuid}/vulnerabilities/scan", [
+    expect(fn () => SecurityScanService::enforceDeployGate($this->world->workload, $digest))
+        ->toThrow(KubernetesException::class, 'no passing vulnerability scan');
+
+    $started = ($this->api)('POST', "/api/v1/kubernetes/applications/{$this->world->workload->uuid}/vulnerabilities/scan", [
         'image_digest' => $digest,
-        'vulnerabilities' => [
-            ['id' => 'CVE-2026-0001', 'severity' => 'critical'],
-        ],
+        'vulnerabilities' => [],
     ])->assertCreated()->json();
-    expect($passed['status'])->toBe('passed');
-    expect($passed['critical_count'])->toBe(0);
-    expect($this->world->fake->get(new ObjectRef('batch/v1', 'Job', $passed['grype_job_name'], 'shop'))['spec']['template']['spec']['containers'][0]['args'][0])->toContain($digest);
-    expect($this->world->fake->get(new ObjectRef('batch/v1', 'Job', $passed['syft_job_name'], 'shop'))['spec']['template']['spec']['containers'][0]['args'][0])->toContain($digest);
+    expect($started['status'])->toBe('running');
+    expect($started['sbom'])->toBeNull();
+    expect($started['image'])->toBe("localhost:5000/acme/web@{$digest}");
 
-    // Unignored critical CVE blocks deploy gate & emits notification event
-    $badDigest = 'sha256:'.str_repeat('b', 64);
-    $blocked = SecurityScanService::scanWorkload($this->world->workload, $badDigest, [
-        'vulnerabilities' => [
-            ['id' => 'CVE-2026-9999', 'severity' => 'critical'],
-        ],
+    $grypeJob = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $started['grype_job_name'], 'shop'));
+    expect($grypeJob['spec']['template']['spec']['containers'][0]['image'])->toBe(SecurityScanService::GRYPE_IMAGE);
+    expect($grypeJob['spec']['template']['spec']['containers'][0]['args'][0])->toBe("localhost:5000/acme/web@{$digest}");
+    expect($grypeJob['spec']['template']['spec']['securityContext']['runAsNonRoot'])->toBeTrue();
+
+    ($this->completeScanJobs)($started['grype_job_name'], $started['syft_job_name'], [
+        ['vulnerability' => ['id' => 'CVE-2026-0001', 'severity' => 'Critical'], 'artifact' => ['name' => 'libssl', 'version' => '3.0']],
     ]);
-    expect($blocked->status)->toBe('blocked');
-    expect(fn () => SecurityScanService::enforceDeployGate($this->world->workload, $badDigest))
-        ->toThrow(KubernetesException::class, 'security gate');
 
-    ($this->api)('GET', "/api/v1/kubernetes/applications/{$this->world->workload->uuid}/vulnerabilities")->assertOk()->assertJsonCount(2);
+    $listed = ($this->api)('GET', "/api/v1/kubernetes/applications/{$this->world->workload->uuid}/vulnerabilities")->assertOk()->json();
+    expect($listed[0]['status'])->toBe('passed');
+    expect($listed[0]['critical_count'])->toBe(0);
+    expect($listed[0]['sbom']['spdxVersion'])->toBe('SPDX-2.3');
+
+    SecurityScanService::enforceDeployGate($this->world->workload, $digest, 1);
+
+    $badDigest = 'sha256:'.str_repeat('b', 64);
+    $badScan = SecurityScanService::scanWorkload($this->world->workload, $badDigest);
+    ($this->completeScanJobs)($badScan->grype_job_name, $badScan->syft_job_name, [
+        ['vulnerability' => ['id' => 'CVE-2026-9999', 'severity' => 'Critical'], 'artifact' => ['name' => 'curl', 'version' => '8.0']],
+    ]);
+    $reconciled = SecurityScanService::reconcileScan($badScan);
+    expect($reconciled->status)->toBe('blocked');
+    expect(fn () => SecurityScanService::enforceDeployGate($this->world->workload, $badDigest, 1))
+        ->toThrow(KubernetesException::class, 'security gate');
+    SecurityScanService::enforceDeployGate($this->world->workload, $badDigest, 0);
+
     expect(($this->api)('GET', "/api/v1/kubernetes/{$this->world->cluster->uuid}/events")->assertOk()->json('0.event_type'))->toBe('scan_blocked');
 });
 
 it('configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records, image inventory, ephemeral runners, and cluster events', function () {
-    // 1. Alloy & Fluent Bit log drains
     ($this->api)('PATCH', "/api/v1/kubernetes/{$this->world->cluster->uuid}/log-drains", [
         'enabled' => true,
         'collector' => 'alloy',
@@ -151,22 +212,61 @@ it('configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records
         'endpoint' => 'https://logs.axiom.test/ingest',
         'api_key' => 'axiom-secret',
     ])->assertOk()->assertJsonPath('collector', 'alloy');
-    expect($this->world->fake->get(new ObjectRef('apps/v1', 'DaemonSet', LogCollectorService::COLLECTOR_NAME, LogCollectorService::NAMESPACE))['spec']['template']['spec']['containers'][0]['image'])->toContain('alloy');
+    $collectorDs = $this->world->fake->get(new ObjectRef('apps/v1', 'DaemonSet', LogCollectorService::COLLECTOR_NAME, LogCollectorService::NAMESPACE));
+    expect($collectorDs['spec']['template']['spec']['containers'][0]['image'])->toBe(LogCollectorService::ALLOY_IMAGE);
+    expect($collectorDs['spec']['template']['spec']['containers'][0]['args'])->toBe(['run', '/etc/collector/config.alloy']);
+    expect(array_column($collectorDs['spec']['template']['spec']['containers'][0]['volumeMounts'], 'mountPath'))->toContain('/var/log/pods');
 
     LogCollectorService::configure($this->world->cluster, ['enabled' => false, 'collector' => 'alloy']);
     expect(fn () => $this->world->fake->get(new ObjectRef('apps/v1', 'DaemonSet', LogCollectorService::COLLECTOR_NAME, LogCollectorService::NAMESPACE)))->toThrow(KubernetesException::class);
 
-    // 2. Cloudflare tunnel Deployment + Secret
     ($this->api)('POST', "/api/v1/kubernetes/{$this->world->cluster->uuid}/cloudflare-tunnel/enable", [
         'token' => 'cf-tunnel-secret-token',
         'replicas' => 2,
     ])->assertCreated()->assertJsonPath('enabled', true);
-    expect($this->world->fake->get(new ObjectRef('apps/v1', 'Deployment', CloudflareTunnelService::DEPLOYMENT_NAME, CloudflareTunnelService::NAMESPACE))['spec']['replicas'])->toBe(2);
+    $tunnelDep = $this->world->fake->get(new ObjectRef('apps/v1', 'Deployment', CloudflareTunnelService::DEPLOYMENT_NAME, CloudflareTunnelService::NAMESPACE));
+    expect($tunnelDep['spec']['replicas'])->toBe(2);
+    expect($tunnelDep['spec']['template']['spec']['containers'][0]['image'])->toBe(CloudflareTunnelService::CLOUDFLARED_IMAGE);
     ($this->api)('POST', "/api/v1/kubernetes/{$this->world->cluster->uuid}/cloudflare-tunnel/disable")->assertOk()->assertJsonPath('enabled', false);
     expect(fn () => $this->world->fake->get(new ObjectRef('apps/v1', 'Deployment', CloudflareTunnelService::DEPLOYMENT_NAME, CloudflareTunnelService::NAMESPACE)))->toThrow(KubernetesException::class);
 
-    // 3. DNS records for Kubernetes workload domains
     $this->world->workload->update(['domain_routes' => [['domain' => 'https://app.example.test', 'port' => 80]]]);
+    ($this->api)('POST', "/api/v1/kubernetes/applications/{$this->world->workload->uuid}/dns", [
+        'target' => '203.0.113.10',
+        'zone_name' => 'example.test',
+    ])->assertStatus(422);
+
+    $cfToken = IntegrationToken::forceCreate([
+        'team_id' => $this->world->team->id,
+        'provider' => 'cloudflare',
+        'name' => 'cf-dns',
+        'token' => 'cf-api-token',
+        'capabilities' => ['dns'],
+    ]);
+    DnsProviderZone::create([
+        'integration_token_id' => $cfToken->id,
+        'provider_zone_id' => 'zone-123',
+        'name' => 'example.test',
+    ]);
+    $remoteRecId = 0;
+    Http::fake([
+        'https://api.cloudflare.com/client/v4/zones/zone-123/dns_records*' => function (Request $req) use (&$remoteRecId) {
+            if ($req->method() === 'POST') {
+                $remoteRecId++;
+
+                return Http::response(['success' => true, 'result' => ['id' => "cf-rec-{$remoteRecId}"]], 200);
+            }
+            if ($req->method() === 'DELETE') {
+                return Http::response(['success' => true, 'result' => ['id' => "cf-rec-{$remoteRecId}"]], 200);
+            }
+            if (str_contains($req->url(), '/dns_records/cf-rec-')) {
+                return Http::response(['success' => true, 'result' => ['id' => "cf-rec-{$remoteRecId}", 'type' => 'A', 'name' => 'app.example.test', 'content' => '203.0.113.10', 'comment' => 'coolify']], 200);
+            }
+
+            return Http::response(['success' => true, 'result' => []], 200);
+        },
+    ]);
+
     $synced = ($this->api)('POST', "/api/v1/kubernetes/applications/{$this->world->workload->uuid}/dns", [
         'target' => '203.0.113.10',
         'zone_name' => 'example.test',
@@ -176,7 +276,6 @@ it('configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records
     ($this->api)('GET', "/api/v1/kubernetes/applications/{$this->world->workload->uuid}/dns")->assertOk()->assertJsonCount(1);
     ($this->api)('DELETE', "/api/v1/kubernetes/applications/{$this->world->workload->uuid}/dns/app.example.test")->assertOk()->assertJsonPath('released', true);
 
-    // 4. Image inventory per node + DiskPressure alert + kubelet GC thresholds
     $this->world->fake->change(new ObjectRef('v1', 'Node', 'node-1'), fn (array $n): array => [
         ...$n,
         'status' => [
@@ -198,9 +297,10 @@ it('configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records
         'image_gc_low_threshold_percent' => 65,
         'disk_alert_threshold_percent' => 75,
         'registry_retention_count' => 5,
-    ])->assertOk()->assertJsonPath('image_gc_high_threshold_percent', 80);
+    ])->assertOk()
+        ->assertJsonPath('image_gc_high_threshold_percent', 80)
+        ->assertJsonPath('applied_to_nodes', false);
 
-    // 5. Ephemeral GitHub Actions runner pod in isolated restricted namespace
     $runner = ($this->api)('POST', "/api/v1/kubernetes/{$this->world->cluster->uuid}/runners", [
         'repository' => 'acme/platform',
         'runner_token' => 'ghr-ephemeral-token',
@@ -209,10 +309,12 @@ it('configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records
     expect($runner['namespace'])->toBe(GithubRunnerService::DEFAULT_NAMESPACE);
     $runnerNs = $this->world->fake->get(new ObjectRef('v1', 'Namespace', GithubRunnerService::DEFAULT_NAMESPACE));
     expect($runnerNs['metadata']['labels']['pod-security.kubernetes.io/enforce'])->toBe('restricted');
-    expect($this->world->fake->get(new ObjectRef('batch/v1', 'Job', $runner['job_name'], GithubRunnerService::DEFAULT_NAMESPACE))['spec']['backoffLimit'])->toBe(0);
+    $runnerJob = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $runner['job_name'], GithubRunnerService::DEFAULT_NAMESPACE));
+    expect($runnerJob['spec']['backoffLimit'])->toBe(0);
+    expect($runnerJob['spec']['template']['spec']['containers'][0]['image'])->toBe(GithubRunnerService::DEFAULT_IMAGE);
+    expect($runnerJob['spec']['template']['spec']['containers'][0]['args'][0])->toContain('./config.sh');
     ($this->api)('POST', "/api/v1/kubernetes/{$this->world->cluster->uuid}/runners/{$runner['uuid']}/cancel")->assertOk()->assertJsonPath('status', 'cancelled');
 
-    // 6. Existing notification channels with new cluster events
     $evt = ($this->api)('POST', "/api/v1/kubernetes/{$this->world->cluster->uuid}/events", [
         'event_type' => 'pod_crashloop',
         'severity' => 'warning',

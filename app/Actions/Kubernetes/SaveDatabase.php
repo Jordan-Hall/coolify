@@ -4,8 +4,13 @@ namespace App\Actions\Kubernetes;
 
 use App\Models\KubernetesDatabase;
 use App\Models\User;
+use App\Services\Kubernetes\Access\Ability;
+use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\Data\ObjectRef;
+use App\Services\Kubernetes\Database\DatabaseRenderer;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
+use App\Services\Kubernetes\KubernetesGateway;
 use Illuminate\Support\Facades\Gate;
 
 /** Updates settings, credentials, SSL, public access, engine config, or init scripts of a KubernetesDatabase. */
@@ -19,25 +24,22 @@ final class SaveDatabase
             throw new KubernetesException(ErrorCode::Refused, 'The database is being deleted.');
         }
 
-        if (isset($attributes['credentials']) && is_array($attributes['credentials'])) {
+        app(KubernetesAccess::class)->requireNamespace($user, $database->cluster, $database->namespace, Ability::Deploy, $database->team_id);
+
+        if (isset($attributes['credentials'])) {
             Gate::forUser($user)->authorize('viewSensitive', $database);
+            if (! is_array($attributes['credentials'])) {
+                throw new KubernetesException(ErrorCode::Invalid, 'Database credentials must be an object.');
+            }
+            $database->engineSpec()->assertCredentials($attributes['credentials']);
             $database->credentials = array_merge(is_array($database->credentials) ? $database->credentials : [], $attributes['credentials']);
         }
 
-        if (isset($attributes['public_port']) && $attributes['public_port'] !== null) {
-            $port = (int) $attributes['public_port'];
-            if ($port < 1024 || $port > 65535) {
-                throw new KubernetesException(ErrorCode::Invalid, 'Public port must be between 1024 and 65535.');
-            }
-            $database->public_port = $port;
-        } elseif (array_key_exists('public_port', $attributes)) {
-            $database->public_port = null;
+        if (array_key_exists('public_port', $attributes)) {
+            $database->public_port = $attributes['public_port'] === null ? null : (int) $attributes['public_port'];
         }
 
         if (isset($attributes['public_service_type'])) {
-            if (! in_array($attributes['public_service_type'], ['NodePort', 'LoadBalancer'], true)) {
-                throw new KubernetesException(ErrorCode::Invalid, 'Public service type must be NodePort or LoadBalancer.');
-            }
             $database->public_service_type = $attributes['public_service_type'];
         }
 
@@ -65,6 +67,10 @@ final class SaveDatabase
             $database->replicas = max(1, (int) $attributes['replicas']);
         }
 
+        DatabaseRenderer::assertValid($database);
+        if ($database->isDirty('operator_mode') && self::isDeployed($database)) {
+            throw new KubernetesException(ErrorCode::Refused, 'Operator mode cannot change after the first deployment, because the new pods would start with empty volumes.');
+        }
         $database->save();
 
         auditLog('kubernetes.database.updated', [
@@ -74,5 +80,24 @@ final class SaveDatabase
         ]);
 
         return $database->refresh();
+    }
+
+    /** Does the cluster run the database in the mode that it has now? A new database is 'stopped', so the status cannot tell. */
+    private static function isDeployed(KubernetesDatabase $database): bool
+    {
+        $ref = $database->getOriginal('operator_mode')
+            ? new ObjectRef('postgresql.cnpg.io/v1', 'Cluster', $database->object_name, $database->namespace)
+            : new ObjectRef('apps/v1', 'StatefulSet', $database->object_name, $database->namespace);
+        try {
+            app(KubernetesGateway::class)->read($database->cluster, $ref);
+
+            return true;
+        } catch (KubernetesException $exception) {
+            if ($exception->reason === ErrorCode::NotFound) {
+                return false;
+            }
+
+            throw $exception;
+        }
     }
 }

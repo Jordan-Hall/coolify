@@ -104,7 +104,8 @@ final class ClusterIngressService
             return [];
         }
 
-        $page = app(KubernetesGateway::class)->logs($cluster, new Container($pod->namespace, $pod->name, 'traefik'), $tail);
+        $containerName = (string) ($pod->status['containers'][0]['name'] ?? 'traefik');
+        $page = app(KubernetesGateway::class)->logs($cluster, new Container($pod->namespace, $pod->name, $pod->uid, $containerName, (int) $cluster->team_id), $tail);
 
         return array_map(fn ($line): string => $line->text, $page->lines);
     }

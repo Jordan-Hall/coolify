@@ -109,7 +109,7 @@ class KubernetesObservabilityController extends Controller
         $workload = $this->findWorkload($uuid, 'deploy');
 
         return $this->runAction(fn (): JsonResponse => response()->json(
-            SecurityScanService::scanWorkload($workload, (string) $request->input('image_digest', ''), $request->all()),
+            SecurityScanService::scanWorkload($workload, (string) $request->input('image_digest', '')),
             201,
         ));
     }
@@ -117,8 +117,12 @@ class KubernetesObservabilityController extends Controller
     public function workloadVulnerabilities(string $uuid): JsonResponse
     {
         $workload = $this->findWorkload($uuid, 'view');
+        $scans = KubernetesImageScan::query()->where('kubernetes_workload_id', $workload->id)->orderByDesc('id')->get();
+        $scans = $scans->map(fn (KubernetesImageScan $scan): KubernetesImageScan => $scan->status === 'running'
+            ? SecurityScanService::reconcileScan($scan)
+            : $scan);
 
-        return response()->json(KubernetesImageScan::query()->where('kubernetes_workload_id', $workload->id)->orderByDesc('id')->get());
+        return response()->json($scans);
     }
 
     public function imageInventory(string $cluster_uuid): JsonResponse

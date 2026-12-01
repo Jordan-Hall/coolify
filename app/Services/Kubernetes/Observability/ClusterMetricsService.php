@@ -5,6 +5,7 @@ namespace App\Services\Kubernetes\Observability;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesObject;
 use App\Services\Kubernetes\KubernetesGateway;
+use App\Services\Kubernetes\ObjectApplier;
 
 /** Reads Kubernetes Metrics API, Prometheus config, Traefik traffic stats, kubelink health/logs, and renders host metrics DaemonSet. */
 final class ClusterMetricsService
@@ -105,7 +106,7 @@ final class ClusterMetricsService
             ],
         ];
 
-        app(KubernetesGateway::class)->apply($cluster, $manifests, true);
+        ObjectApplier::applyOrFail($cluster, $manifests);
 
         $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
         $cfg['host_metrics_enabled'] = true;

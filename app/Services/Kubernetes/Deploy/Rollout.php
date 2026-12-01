@@ -151,9 +151,8 @@ final class Rollout
         if ($problems !== []) {
             return $this->stop(Status::Failed, implode(' ', $problems));
         }
-        if (str_contains($spec->image, '@sha256:')) {
-            SecurityScanService::enforceDeployGate($this->workload, Str::after($spec->image, '@'));
-        }
+        $digest = str_contains($spec->image, '@sha256:') ? Str::after($spec->image, '@') : '';
+        SecurityScanService::enforceDeployGate($this->workload, $digest, $spec->replicas);
         $taken = TakenDomains::of($this->workload, TakenDomains::inSpec($spec));
         if ($taken !== []) {
             return $this->stop(Status::Failed, 'Another application of this cluster has the domain '.implode(', ', $taken).'.');
@@ -173,8 +172,14 @@ final class Rollout
         }
         foreach ($this->deployment->workloadSpec()->volumes as $volume) {
             $claim = $volume->claim === null ? null : $this->read(new ObjectRef('v1', 'PersistentVolumeClaim', $volume->claim, $this->workload->namespace));
-            if ($volume->claim !== null && ($claim === null || ! in_array($claim['metadata']['labels'][WorkloadRenderer::WORKLOAD] ?? $this->workload->uuid, [$this->workload->uuid], true))) {
-                throw new KubernetesException(ErrorCode::Refused, $claim === null ? "There is no claim {$volume->claim}." : "The claim {$volume->claim} belongs to another application.");
+            if ($volume->claim !== null) {
+                $claimWorkload = $claim['metadata']['labels'][WorkloadRenderer::WORKLOAD] ?? null;
+                $claimStack = $claim['metadata']['labels']['coolify.io/stack'] ?? null;
+                $sameWorkload = $claimWorkload === null || $claimWorkload === $this->workload->uuid;
+                $sameStack = $this->workload->kubernetes_stack_id !== null && $claimStack !== null && $claimStack === $this->workload->stack?->uuid;
+                if ($claim === null || (! $sameWorkload && ! $sameStack)) {
+                    throw new KubernetesException(ErrorCode::Refused, $claim === null ? "There is no claim {$volume->claim}." : "The claim {$volume->claim} belongs to another application.");
+                }
             }
         }
         // Everything that the cluster would refuse, before anything changes.

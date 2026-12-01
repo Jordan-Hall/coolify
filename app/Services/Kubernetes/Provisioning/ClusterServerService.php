@@ -11,7 +11,6 @@ use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
 
-/** Attaches, validates, configures, and removes SSH servers belonging to a Kubernetes cluster. */
 final class ClusterServerService
 {
     public const array ROLES = ['control-plane', 'worker', 'control-plane-worker'];
@@ -64,11 +63,14 @@ final class ClusterServerService
         ]);
     }
 
-    /** Validates SSH connectivity, host key trust, OS/kernel readiness, and cluster node presence.
-     *  @param array<string, mixed> $probe */
-    public static function validate(KubernetesServer $server, array $probe = []): KubernetesServer
+    public static function validate(KubernetesServer $server): KubernetesServer
     {
-        $fingerprint = (string) ($probe['ssh_host_key_fingerprint'] ?? ('SHA256:'.base64_encode(hash('sha256', $server->ip.':'.$server->port, true))));
+        $probe = app(ServerSshRunner::class)->probe($server);
+        $fingerprint = trim((string) ($probe['ssh_host_key_fingerprint'] ?? ''));
+        if ($fingerprint === '') {
+            throw new KubernetesException(ErrorCode::Unreachable, 'SSH probe did not return a host key fingerprint.');
+        }
+
         if ($server->host_key_check_mode === 'strict' && filled($server->ssh_host_key_fingerprint) && $server->ssh_host_key_fingerprint !== $fingerprint) {
             throw new KubernetesException(ErrorCode::Conflict, 'SSH host key mismatch detected; reset or trust the new host key before validating.');
         }
@@ -76,11 +78,7 @@ final class ClusterServerService
         $server->update([
             'status' => 'validated',
             'ssh_host_key_fingerprint' => $fingerprint,
-            'os_info' => array_merge([
-                'os' => 'Ubuntu 24.04 LTS',
-                'kernel' => '6.8.0',
-                'k3s_ready' => true,
-            ], is_array($probe['os_info'] ?? null) ? $probe['os_info'] : []),
+            'os_info' => is_array($probe['os_info'] ?? null) ? $probe['os_info'] : [],
             'last_validated_at' => now(),
         ]);
 
@@ -131,7 +129,6 @@ final class ClusterServerService
                     $gateway->act($server->cluster, $ref, $uid, Action::cordon());
                 }
             } catch (KubernetesException) {
-                // Node may already be absent from the cluster.
             }
         }
 

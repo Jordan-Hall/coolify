@@ -168,14 +168,19 @@ final class KubernetesAccess
                 ->get()->contains(fn (KubernetesWorkload $workload): bool => $user->canAccess(AccessLevel::Write, $workload));
     }
 
-    /** Verifies the team and user may access or deploy into the given namespace, returning its model. */
-    public function requireNamespace(User $user, KubernetesCluster $cluster, string $namespace, Ability $ability = Ability::Deploy): KubernetesNamespace
+    /** Verifies the resource's team and user may access or deploy into the given namespace, returning its model. */
+    public function requireNamespace(User $user, KubernetesCluster $cluster, string $namespace, Ability $ability = Ability::Deploy, ?int $teamId = null): KubernetesNamespace
     {
         if (! kubernetesEnabled()) {
             throw new KubernetesException(ErrorCode::Refused, 'Kubernetes support is disabled.');
         }
-        $teamId = $cluster->team_id;
+        $effectiveTeamId = $teamId ?? (int) ($user->currentAccessToken()?->team_id ?? $user->currentTeam()?->id ?? $cluster->team_id);
+
         if ($ability === Ability::View || $ability === Ability::Logs) {
+            $visible = $this->namespaces($effectiveTeamId, $cluster);
+            if ($visible !== null && ! in_array($namespace, $visible, true)) {
+                throw new KubernetesException(ErrorCode::Forbidden, "Team does not have access to namespace {$namespace}.");
+            }
             $ns = $cluster->namespaces()->current()->where('name', $namespace)->first();
             if ($ns === null) {
                 throw new KubernetesException(ErrorCode::NotFound, "Namespace {$namespace} not found.");
@@ -183,11 +188,14 @@ final class KubernetesAccess
 
             return $ns;
         }
-        $allowed = $this->deployable($teamId, $cluster, $namespace);
+        if (self::isProtected($cluster, $namespace)) {
+            throw new KubernetesException(ErrorCode::Forbidden, "Namespace {$namespace} is protected.");
+        }
+        $allowed = $this->deployable($effectiveTeamId, $cluster, $namespace);
         if ($allowed === null) {
             throw new KubernetesException(ErrorCode::Refused, "Resources of this team may not run in the namespace {$namespace}.");
         }
-        if (! $this->mayPlace($user, $teamId, $allowed)) {
+        if (! $this->mayPlace($user, $effectiveTeamId, $allowed)) {
             throw new KubernetesException(ErrorCode::Forbidden, "You do not have write access in namespace {$namespace}.");
         }
 

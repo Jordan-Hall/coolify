@@ -9,6 +9,8 @@ use App\Models\CloudProviderToken;
 use App\Models\DiscordNotificationSettings;
 use App\Models\InstanceSettings;
 use App\Models\KubernetesBackup;
+use App\Models\KubernetesServer;
+use App\Models\PrivateKey;
 use App\Models\S3Storage;
 use App\Models\Team;
 use App\Notifications\Kubernetes\ClusterEventNotification;
@@ -17,10 +19,12 @@ use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\Observability\ClusterDnsService;
 use App\Services\Kubernetes\Observability\ClusterNotificationService;
 use App\Services\Kubernetes\Observability\LogCollectorService;
+use App\Services\Kubernetes\Provisioning\CloudServerProvisioner;
 use App\Services\Kubernetes\Provisioning\ClusterLayerService;
 use App\Services\Kubernetes\Provisioning\ClusterServerService;
 use App\Services\Kubernetes\Provisioning\K3sBootstrapService;
 use App\Services\Kubernetes\Provisioning\ServerSecurityPatchService;
+use App\Services\Kubernetes\Provisioning\ServerSshRunner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -37,6 +41,37 @@ beforeEach(function () {
     app()->forgetScopedInstances();
     $this->be($this->world->user);
     session(['currentTeam' => $this->world->team]);
+
+    app()->instance(ServerSshRunner::class, new class implements ServerSshRunner
+    {
+        public function probe(KubernetesServer $server): array
+        {
+            return [
+                'ssh_host_key_fingerprint' => 'SHA256:auditkey',
+                'os_info' => ['os' => 'Ubuntu 24.04 LTS', 'kernel' => '6.8.0', 'k3s_ready' => true],
+            ];
+        }
+
+        public function patchPackages(KubernetesServer $server, array $packages = []): array
+        {
+            return ['patched_packages' => $packages, 'pending_updates' => 0, 'output' => 'ok'];
+        }
+    });
+
+    $seq = 0;
+    app()->instance(CloudServerProvisioner::class, new class($seq) implements CloudServerProvisioner
+    {
+        public function __construct(private int $seq) {}
+
+        public function createServer(CloudProviderToken $token, array $params): array
+        {
+            $this->seq++;
+
+            return ['id' => (string) (8000 + $this->seq), 'ip' => '198.51.100.'.(10 + $this->seq)];
+        }
+
+        public function deleteServer(CloudProviderToken $token, string $providerServerId): void {}
+    });
 
     $this->api = function (string $method, string $path, array $data = [], ?Team $team = null, string $role = 'owner', array $abilities = ['*']) {
         $team ??= $this->world->team;
@@ -75,7 +110,6 @@ it('blocks non-admin team members and cross-team users from mutating cluster obs
         ($this->api)($method, $path, $payload, $this->world->team, 'member')->assertForbidden();
     }
 
-    // Cross-team owner cannot access or mutate cluster
     $otherTeam = Team::factory()->create();
     ($this->api)('GET', "/api/v1/kubernetes/{$cid}/metrics", [], $otherTeam, 'owner')->assertNotFound();
     ($this->api)('POST', "/api/v1/kubernetes/{$cid}/host-metrics", [], $otherTeam, 'owner')->assertNotFound();
@@ -117,14 +151,15 @@ it('dispatches real Laravel ClusterEventNotification payloads over enabled team 
 });
 
 it('evicts non-DaemonSet pods on drain and aborts safely with uncordon when a PodDisruptionBudget blocks eviction', function () {
+    $key = PrivateKey::factory()->create(['team_id' => $this->world->team->id]);
     $server = ClusterServerService::attach($this->world->cluster, [
         'name' => 'k3s-node-1',
         'ip' => '198.51.100.21',
         'role' => 'worker',
         'node_name' => 'node-1',
+        'private_key_uuid' => $key->uuid,
     ]);
 
-    // Put 1 normal pod, 1 DaemonSet pod, and 1 mirror static pod on node-1
     $this->world->fake->put([
         'apiVersion' => 'v1',
         'kind' => 'Pod',
@@ -153,14 +188,12 @@ it('evicts non-DaemonSet pods on drain and aborts safely with uncordon when a Po
     ]);
     ReconcileKubernetesInventory::run($this->world->cluster);
 
-    // 1. Simulate PDB blocking eviction -> must abort, uncordon node-1, and NOT patch
     $this->world->fake->blockedEvictions = ['PodDisruptionBudget prohibits eviction'];
     expect(fn () => ServerSecurityPatchService::patchOneDrainedServer($server, ['openssl']))
         ->toThrow(KubernetesException::class, 'Drain aborted before patching');
     expect(data_get($this->world->fake->get(new ObjectRef('v1', 'Node', 'node-1')), 'spec.unschedulable', false))->toBeFalse();
     expect($server->fresh()->last_patched_at)->toBeNull();
 
-    // 2. When PDB allows eviction -> app-pod-1 evicted, DaemonSet & mirror pods untouched, node uncordoned
     $this->world->fake->blockedEvictions = [];
     $patched = ServerSecurityPatchService::patchOneDrainedServer($server->fresh(), ['openssl']);
     expect($patched->security_audit['evicted_pods'])->toBe(['shop/app-pod-1']);
@@ -179,7 +212,6 @@ it('rejects injection attempts across K3s bootstrap, log collectors, firewall la
         'token' => 'secret',
     ]);
 
-    // 1. K3s version shell injection rejected; valid cilium cluster produces control-plane & worker cloud-init
     expect(fn () => K3sBootstrapService::provisionK3sCluster($this->world->team, [
         'name' => 'safe-name',
         'cloud_provider_token_uuid' => $token->uuid,
@@ -194,7 +226,6 @@ it('rejects injection attempts across K3s bootstrap, log collectors, firewall la
     expect($k3s['cloud_init'])->toContain('--flannel-backend=none');
     expect($k3s['worker_cloud_init'])->toContain('sh -s - agent');
 
-    // 2. Log collector rejects HCL/newline config injection and non-http schemes
     expect(fn () => LogCollectorService::configure($this->world->cluster, [
         'enabled' => true,
         'collector' => 'alloy',
@@ -206,7 +237,6 @@ it('rejects injection attempts across K3s bootstrap, log collectors, firewall la
         'endpoint' => 'file:///etc/passwd',
     ]))->toThrow(KubernetesException::class);
 
-    // 3. Firewall layer rejects malformed CIDRs, invalid protocols, and invalid ports
     expect(fn () => ClusterLayerService::configureLayer($this->world->cluster, 'firewall', [
         'rules' => [['cidr' => 'not-a-cidr', 'protocol' => 'TCP', 'port' => 443]],
     ]))->toThrow(KubernetesException::class, 'Invalid firewall CIDR');
@@ -217,32 +247,8 @@ it('rejects injection attempts across K3s bootstrap, log collectors, firewall la
         'rules' => [['cidr' => '10.0.0.0/8', 'protocol' => 'TCP', 'port' => 70000]],
     ]))->toThrow(KubernetesException::class, 'Invalid firewall port');
 
-    // 4. DNS rejects invalid targets
     expect(fn () => ClusterDnsService::syncWorkload($this->world->workload, 'not a valid target; id'))
         ->toThrow(KubernetesException::class);
-
-    // 5. Workload dump backup mounts the actual PVC read-only at /backup-source
-    $volBackup = ManageBackup::create($this->world->user, $this->world->workload, [
-        'name' => 'pvc-dump',
-        'strategy' => KubernetesBackup::STRATEGY_DUMP,
-        'pvc_name' => 'uploads-pvc',
-    ]);
-    $exec = ManageBackup::runNow($this->world->user, $volBackup);
-    $job = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $exec->job_name, 'shop'));
-    expect($job['spec']['template']['spec']['volumes'][0]['persistentVolumeClaim'])->toBe(['claimName' => 'uploads-pvc', 'readOnly' => true]);
-    expect($job['spec']['template']['spec']['containers'][0]['volumeMounts'][0]['mountPath'])->toBe('/backup-source');
-
-    // 6. Database import rejects absolute upload paths & shell metacharacters, and syncs live Job status on read
-    $db = CreateDatabase::run($this->world->user, $this->world->environment, $this->world->cluster, 'shop', 'postgresql', ['name' => 'audit-pg']);
-    DeployDatabase::deploy($db, $this->world->user);
-    expect(fn () => ImportDatabase::run($this->world->user, $db, [
-        'source_type' => 'upload',
-        'source_path' => '/etc/passwd',
-    ]))->toThrow(KubernetesException::class, 'relative upload key');
-    expect(fn () => ImportDatabase::run($this->world->user, $db, [
-        'source_type' => 'upload',
-        'source_path' => 'dump.sql.gz;id',
-    ]))->toThrow(KubernetesException::class, 'Invalid import source path');
 
     $s3 = S3Storage::forceCreate([
         'uuid' => (string) Str::uuid(),
@@ -254,6 +260,39 @@ it('rejects injection attempts across K3s bootstrap, log collectors, firewall la
         'key' => 'K',
         'secret' => 'S',
     ]);
+
+    $vol = $this->world->workload->volumes()->create([
+        'name' => 'uploads',
+        'mount_path' => '/uploads',
+        'size' => '1Gi',
+    ]);
+    $volBackup = ManageBackup::create($this->world->user, $this->world->workload, [
+        'name' => 'pvc-dump',
+        'strategy' => KubernetesBackup::STRATEGY_DUMP,
+        'pvc_name' => $vol->claimName(),
+        's3_storage_uuid' => $s3->uuid,
+    ]);
+    $exec = ManageBackup::runNow($this->world->user, $volBackup);
+    $job = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $exec->job_name, 'shop'));
+    $pvcVol = array_find($job['spec']['template']['spec']['volumes'], fn (array $v): bool => isset($v['persistentVolumeClaim']));
+    expect($pvcVol['persistentVolumeClaim'])->toBe(['claimName' => $vol->claimName(), 'readOnly' => true]);
+    expect($job['spec']['template']['spec']['initContainers'][0]['volumeMounts'][0]['mountPath'])->toBe('/backup-source');
+
+    $db = CreateDatabase::run($this->world->user, $this->world->environment, $this->world->cluster, 'shop', 'postgresql', ['name' => 'audit-pg']);
+    DeployDatabase::deploy($db, $this->world->user);
+    expect(fn () => ImportDatabase::run($this->world->user, $db, [
+        'source_type' => 'upload',
+        'source_path' => '/etc/passwd',
+    ]))->toThrow(KubernetesException::class, 'relative upload key');
+    expect(fn () => ImportDatabase::run($this->world->user, $db, [
+        'source_type' => 'upload',
+        'source_path' => 'dump.sql.gz;id',
+    ]))->toThrow(KubernetesException::class, 'Invalid import source path');
+    expect(fn () => ImportDatabase::run($this->world->user, $db, [
+        'source_type' => 'upload',
+        'source_path' => 'dump.sql.gz',
+    ]))->toThrow(KubernetesException::class, 'S3');
+
     $imp = ImportDatabase::run($this->world->user, $db, [
         'source_type' => 's3',
         's3_storage_uuid' => $s3->uuid,

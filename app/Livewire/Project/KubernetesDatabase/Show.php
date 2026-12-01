@@ -83,20 +83,24 @@ class Show extends Component
         $this->dispatch('success', 'Database stopped.');
     }
 
-    public function createBackup(string $strategy = 'dump', string $frequency = '0 2 * * *', ?string $s3Uuid = null): void
+    public function createBackup(string $strategy = 'dump', ?string $frequency = '0 2 * * *', ?string $s3Uuid = null): void
     {
-        ManageBackup::create(Auth::user(), $this->database, [
+        $payload = [
             'strategy' => $strategy,
-            'frequency' => $frequency,
             's3_storage_uuid' => $s3Uuid,
-        ]);
+            'enabled' => $strategy !== 'csi_snapshot',
+        ];
+        if ($strategy === 'dump' && filled($frequency)) {
+            $payload['frequency'] = $frequency;
+        }
+        ManageBackup::create(Auth::user(), $this->database, $payload);
         $this->dispatch('success', 'Backup schedule created.');
     }
 
-    public function startImport(string $sourcePath, ?string $targetDatabase = null, bool $overwrite = false, ?string $s3Uuid = null): void
+    public function startImport(string $sourcePath, string $s3Uuid, ?string $targetDatabase = null, bool $overwrite = false): void
     {
         ImportDatabase::run(Auth::user(), $this->database, [
-            'source_type' => $s3Uuid ? 's3' : 'upload',
+            'source_type' => 's3',
             's3_storage_uuid' => $s3Uuid,
             'source_path' => $sourcePath,
             'target_database' => $targetDatabase,

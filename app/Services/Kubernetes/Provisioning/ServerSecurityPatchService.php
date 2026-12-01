@@ -2,21 +2,28 @@
 
 namespace App\Services\Kubernetes\Provisioning;
 
+use App\Actions\Kubernetes\ReconcileKubernetesInventory;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesObject;
 use App\Models\KubernetesServer;
 use App\Services\Kubernetes\Action;
+use App\Services\Kubernetes\Data\Container;
+use App\Services\Kubernetes\Data\LogLine;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
+use App\Services\Kubernetes\ObjectApplier;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
-/** Deploys host security audit collector and safely patches one drained server at a time, evicting pods with PDB respect. */
 final class ServerSecurityPatchService
 {
     public const string NAMESPACE = 'coolify-security';
 
     public const string COLLECTOR_NAME = 'coolify-host-security-collector';
+
+    public const string KUBE_BENCH_IMAGE = 'aquasec/kube-bench:v0.9.2';
 
     /** @return list<array<string, mixed>> */
     public static function deployHostSecurityCollector(KubernetesCluster $cluster): array
@@ -41,133 +48,231 @@ final class ServerSecurityPatchService
                         'metadata' => ['labels' => ['app.kubernetes.io/name' => self::COLLECTOR_NAME]],
                         'spec' => [
                             'automountServiceAccountToken' => false,
+                            'hostPID' => true,
                             'containers' => [[
                                 'name' => 'security-collector',
-                                'image' => 'aquasec/kube-bench:latest',
-                                'securityContext' => ['allowPrivilegeEscalation' => false, 'readOnlyRootFilesystem' => true, 'capabilities' => ['drop' => ['ALL']]],
+                                'image' => self::KUBE_BENCH_IMAGE,
+                                'args' => ['run', '--json'],
+                                'volumeMounts' => [
+                                    ['name' => 'etc-kubernetes', 'mountPath' => '/etc/kubernetes', 'readOnly' => true],
+                                    ['name' => 'var-lib-kubelet', 'mountPath' => '/var/lib/kubelet', 'readOnly' => true],
+                                    ['name' => 'etc-systemd', 'mountPath' => '/etc/systemd', 'readOnly' => true],
+                                ],
+                                'securityContext' => [
+                                    'allowPrivilegeEscalation' => false,
+                                    'readOnlyRootFilesystem' => true,
+                                    'capabilities' => ['drop' => ['ALL']],
+                                ],
                             ]],
+                            'volumes' => [
+                                ['name' => 'etc-kubernetes', 'hostPath' => ['path' => '/etc/kubernetes']],
+                                ['name' => 'var-lib-kubelet', 'hostPath' => ['path' => '/var/lib/kubelet']],
+                                ['name' => 'etc-systemd', 'hostPath' => ['path' => '/etc/systemd']],
+                            ],
                         ],
                     ],
                 ],
             ],
         ];
 
-        app(KubernetesGateway::class)->apply($cluster, $manifests, true);
+        ObjectApplier::applyOrFail($cluster, $manifests);
 
         return $manifests;
     }
 
-    /**
-     * Patches a single server while draining it first:
-     * 1. Refuses if any other server in the cluster is currently draining or patching.
-     * 2. Cordons the Kubernetes Node.
-     * 3. Evicts all non-DaemonSet, non-mirror pods scheduled on the node (respecting PodDisruptionBudgets).
-     * 4. If any eviction is blocked by a PDB, uncordons cleanly and aborts without patching.
-     * 5. Records applied packages and uncordons the Node.
-     *
-     * @param  list<string>  $packages
-     */
+    /** @return list<array{pod: string, totals: array<string, int>, raw: ?array<string, mixed>}> */
+    public static function readHostSecurityAudit(KubernetesCluster $cluster): array
+    {
+        $gateway = app(KubernetesGateway::class);
+        $pods = KubernetesObject::query()
+            ->where('kubernetes_cluster_id', $cluster->id)
+            ->where('kind', 'Pod')
+            ->where('namespace', self::NAMESPACE)
+            ->where('labels->app.kubernetes.io/name', self::COLLECTOR_NAME)
+            ->get();
+
+        $results = [];
+        foreach ($pods as $pod) {
+            try {
+                $page = $gateway->logs($cluster, new Container($pod->namespace, $pod->name, $pod->uid, 'security-collector', (int) $cluster->team_id), 20000);
+                $decoded = json_decode(implode("\n", array_map(fn (LogLine $l): string => $l->text, $page->lines)), true);
+                $totals = is_array($decoded['Totals'] ?? null) ? $decoded['Totals'] : [];
+                $results[] = [
+                    'pod' => $pod->name,
+                    'totals' => [
+                        'pass' => (int) ($totals['total_pass'] ?? 0),
+                        'fail' => (int) ($totals['total_fail'] ?? 0),
+                        'warn' => (int) ($totals['total_warn'] ?? 0),
+                        'info' => (int) ($totals['total_info'] ?? 0),
+                    ],
+                    'raw' => is_array($decoded) ? $decoded : null,
+                ];
+            } catch (KubernetesException) {
+            }
+        }
+
+        return $results;
+    }
+
+    /** @param list<string> $packages */
     public static function patchOneDrainedServer(KubernetesServer $server, array $packages = []): KubernetesServer
     {
-        $busy = KubernetesServer::query()
-            ->where('kubernetes_cluster_id', $server->kubernetes_cluster_id)
-            ->where('id', '!=', $server->id)
-            ->whereIn('status', ['draining', 'patching'])
-            ->exists();
-
-        if ($busy) {
-            throw new KubernetesException(ErrorCode::Conflict, 'Another server in this cluster is currently draining or patching; only one server may be patched at a time.');
+        foreach ($packages as $pkg) {
+            if (! preg_match('/^[a-zA-Z0-9][a-zA-Z0-9.+_-]{0,127}$/', $pkg)) {
+                throw new KubernetesException(ErrorCode::Invalid, "Invalid package name '{$pkg}'.");
+            }
         }
 
-        $server->update(['status' => 'draining']);
+        $nodeName = trim((string) ($server->node_name ?? ''));
+        if ($nodeName === '') {
+            throw new KubernetesException(ErrorCode::Refused, 'Server has no linked Kubernetes node_name; cannot safely drain before patching.');
+        }
+
+        $previousStatus = in_array($server->status, ['draining', 'patching'], true) ? 'validated' : ($server->status ?: 'validated');
+
+        DB::transaction(function () use ($server): void {
+            $busy = KubernetesServer::query()
+                ->where('kubernetes_cluster_id', $server->kubernetes_cluster_id)
+                ->whereIn('status', ['draining', 'patching'])
+                ->lockForUpdate()
+                ->exists();
+
+            if ($busy) {
+                throw new KubernetesException(ErrorCode::Conflict, 'Another server in this cluster is currently draining or patching; only one server may be patched at a time.');
+            }
+
+            KubernetesServer::query()->whereKey($server->id)->update(['status' => 'draining']);
+        });
+
+        $server->refresh();
         $gateway = app(KubernetesGateway::class);
-        $nodeName = filled($server->node_name) ? (string) $server->node_name : null;
-        $nodeRef = $nodeName !== null ? new ObjectRef('v1', 'Node', $nodeName) : null;
-        $nodeUid = null;
+        $nodeRef = new ObjectRef('v1', 'Node', $nodeName);
+        $nodeUid = '';
+        $cordoned = false;
         $evictedPods = [];
 
-        if ($nodeRef !== null) {
+        try {
+            $liveNode = $gateway->read($server->cluster, $nodeRef);
+            $nodeUid = (string) ($liveNode['metadata']['uid'] ?? '');
+            if ($nodeUid === '') {
+                throw new KubernetesException(ErrorCode::NotFound, "Kubernetes node {$nodeName} was not found in the cluster.");
+            }
+
+            $gateway->act($server->cluster, $nodeRef, $nodeUid, Action::cordon());
+            $cordoned = true;
+
             try {
-                $live = $gateway->read($server->cluster, $nodeRef);
-                $nodeUid = (string) ($live['metadata']['uid'] ?? '');
-                if ($nodeUid !== '') {
-                    $gateway->act($server->cluster, $nodeRef, $nodeUid, Action::cordon());
-                }
-            } catch (KubernetesException $e) {
-                if ($e->reason !== ErrorCode::NotFound) {
-                    $server->update(['status' => 'error']);
+                ReconcileKubernetesInventory::run($server->cluster);
+            } catch (KubernetesException) {
+            }
+
+            $pods = KubernetesObject::query()
+                ->where('kubernetes_cluster_id', $server->kubernetes_cluster_id)
+                ->where('kind', 'Pod')
+                ->get();
+
+            foreach ($pods as $podObj) {
+                $podRef = new ObjectRef('v1', 'Pod', $podObj->name, $podObj->namespace);
+                try {
+                    $livePod = $gateway->read($server->cluster, $podRef);
+                } catch (KubernetesException $e) {
+                    if ($e->reason === ErrorCode::NotFound) {
+                        continue;
+                    }
                     throw $e;
                 }
+
+                if (($livePod['spec']['nodeName'] ?? null) !== $nodeName) {
+                    continue;
+                }
+                if (isset($livePod['metadata']['annotations']['kubernetes.io/config.mirror'])) {
+                    continue;
+                }
+                $owners = is_array($livePod['metadata']['ownerReferences'] ?? null) ? $livePod['metadata']['ownerReferences'] : [];
+                if (array_any($owners, fn (array $ref): bool => ($ref['kind'] ?? '') === 'DaemonSet')) {
+                    continue;
+                }
+
+                $podUid = (string) ($livePod['metadata']['uid'] ?? $podObj->uid);
+                try {
+                    $gateway->act($server->cluster, $podRef, $podUid, Action::evict());
+                } catch (KubernetesException $e) {
+                    throw new KubernetesException(ErrorCode::Conflict, "Drain aborted before patching: pod {$podObj->namespace}/{$podObj->name} could not be evicted ({$e->getMessage()}).");
+                }
+
+                self::verifyPodTerminated($gateway, $server->cluster, $podRef, $nodeName, $podUid);
+                $evictedPods[] = "{$podObj->namespace}/{$podObj->name}";
             }
 
-            if ($nodeUid !== null && $nodeUid !== '') {
-                $pods = KubernetesObject::query()
-                    ->where('kubernetes_cluster_id', $server->kubernetes_cluster_id)
-                    ->where('kind', 'Pod')
-                    ->get();
+            $server->update(['status' => 'patching']);
+            $patchResult = app(ServerSshRunner::class)->patchPackages($server, $packages);
 
-                foreach ($pods as $podObj) {
-                    $podRef = new ObjectRef('v1', 'Pod', $podObj->name, $podObj->namespace);
-                    try {
-                        $livePod = $gateway->read($server->cluster, $podRef);
-                    } catch (KubernetesException $e) {
-                        if ($e->reason === ErrorCode::NotFound) {
-                            continue;
-                        }
-                        throw $e;
-                    }
-                    if (($livePod['spec']['nodeName'] ?? null) !== $nodeName) {
-                        continue;
-                    }
-                    // Skip static/mirror pods and DaemonSet-owned pods (matching kubectl drain --ignore-daemonsets).
-                    if (isset($livePod['metadata']['annotations']['kubernetes.io/config.mirror'])) {
-                        continue;
-                    }
-                    $owners = is_array($livePod['metadata']['ownerReferences'] ?? null) ? $livePod['metadata']['ownerReferences'] : [];
-                    if (array_any($owners, fn (array $ref): bool => ($ref['kind'] ?? '') === 'DaemonSet')) {
-                        continue;
-                    }
+            $gateway->act($server->cluster, $nodeRef, $nodeUid, Action::uncordon());
+            $cordoned = false;
 
-                    $podUid = (string) ($livePod['metadata']['uid'] ?? $podObj->uid);
-                    try {
-                        $gateway->act($server->cluster, $podRef, $podUid, Action::evict());
-                        $evictedPods[] = "{$podObj->namespace}/{$podObj->name}";
-                    } catch (KubernetesException $e) {
-                        // Eviction blocked (e.g., PodDisruptionBudget): uncordon safely and abort patching.
-                        $gateway->act($server->cluster, $nodeRef, $nodeUid, Action::uncordon());
-                        $server->update(['status' => 'validated']);
-                        throw new KubernetesException(ErrorCode::Conflict, "Drain aborted before patching: pod {$podObj->namespace}/{$podObj->name} could not be evicted ({$e->getMessage()}).");
-                    }
+            $server->update([
+                'status' => 'validated',
+                'last_patched_at' => now(),
+                'security_audit' => array_merge(is_array($server->security_audit) ? $server->security_audit : [], [
+                    'last_patched_packages' => $patchResult['patched_packages'],
+                    'evicted_pods' => $evictedPods,
+                    'pending_updates' => $patchResult['pending_updates'],
+                    'patched_at' => now()->toIso8601String(),
+                ]),
+            ]);
+
+            auditLog('kubernetes.server.patched', [
+                'resource' => 'kubernetes_server',
+                'team_id' => $server->team_id,
+                'cluster_uuid' => $server->cluster?->uuid,
+                'server_uuid' => $server->uuid,
+                'evicted_pods' => $evictedPods,
+                'packages' => $patchResult['patched_packages'],
+                'pending_updates' => $patchResult['pending_updates'],
+            ]);
+
+            return $server->refresh();
+        } catch (Throwable $e) {
+            if ($cordoned && $nodeUid !== '') {
+                try {
+                    $gateway->act($server->cluster, $nodeRef, $nodeUid, Action::uncordon());
+                } catch (Throwable) {
                 }
             }
+            $server->update(['status' => $previousStatus]);
+
+            throw $e;
+        }
+    }
+
+    private static function verifyPodTerminated(
+        KubernetesGateway $gateway,
+        KubernetesCluster $cluster,
+        ObjectRef $podRef,
+        string $nodeName,
+        string $podUid,
+    ): void {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            try {
+                $current = $gateway->read($cluster, $podRef);
+            } catch (KubernetesException $e) {
+                if ($e->reason === ErrorCode::NotFound) {
+                    return;
+                }
+                throw $e;
+            }
+
+            $currentUid = (string) ($current['metadata']['uid'] ?? '');
+            $phase = (string) ($current['status']['phase'] ?? '');
+            $currentNode = (string) ($current['spec']['nodeName'] ?? '');
+            if ($currentUid !== $podUid || $currentNode !== $nodeName || in_array($phase, ['Succeeded', 'Failed'], true)) {
+                return;
+            }
+            if (filled($current['metadata']['deletionTimestamp'] ?? null)) {
+                return;
+            }
         }
 
-        $server->update(['status' => 'patching']);
-
-        if ($nodeRef !== null && $nodeUid !== null && $nodeUid !== '') {
-            $gateway->act($server->cluster, $nodeRef, $nodeUid, Action::uncordon());
-        }
-
-        $server->update([
-            'status' => 'validated',
-            'last_patched_at' => now(),
-            'security_audit' => array_merge(is_array($server->security_audit) ? $server->security_audit : [], [
-                'last_patched_packages' => $packages,
-                'evicted_pods' => $evictedPods,
-                'pending_updates' => 0,
-                'patched_at' => now()->toIso8601String(),
-            ]),
-        ]);
-
-        auditLog('kubernetes.server.patched', [
-            'resource' => 'kubernetes_server',
-            'team_id' => $server->team_id,
-            'cluster_uuid' => $server->cluster?->uuid,
-            'server_uuid' => $server->uuid,
-            'evicted_pods' => $evictedPods,
-            'packages' => $packages,
-        ]);
-
-        return $server->refresh();
+        throw new KubernetesException(ErrorCode::Conflict, "Drain aborted before patching: pod {$podRef->namespace}/{$podRef->name} remained active on node {$nodeName} after eviction.");
     }
 }

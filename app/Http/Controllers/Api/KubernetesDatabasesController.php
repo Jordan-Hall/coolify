@@ -80,7 +80,9 @@ class KubernetesDatabasesController extends Controller
                 'ssl_mode' => 'nullable|string|max:32',
                 'ssl_cert_issuer' => 'nullable|string|max:255',
                 'is_public' => 'boolean',
-                'public_port' => 'nullable|integer|min:1024|max:65535',
+                'public_port' => 'nullable|integer|min:1|max:65535',
+                'credentials' => 'nullable|array',
+                'credentials.*' => 'string|max:255',
                 'public_service_type' => 'nullable|in:NodePort,LoadBalancer',
                 'operator_mode' => 'boolean',
                 'instant_deploy' => 'boolean',
@@ -125,6 +127,7 @@ class KubernetesDatabasesController extends Controller
         $db = $this->findDatabase($uuid, 'update');
 
         return $this->runAction(function () use ($request, $db): JsonResponse {
+            $request->validate(['credentials' => 'sometimes|array', 'credentials.*' => 'string|max:255']);
             $db = SaveDatabase::run(Auth::user(), $db, $request->all());
 
             return response()->json($this->report($db));
@@ -175,7 +178,13 @@ class KubernetesDatabasesController extends Controller
 
     public function restart(string $uuid): JsonResponse
     {
-        return $this->start($uuid);
+        $db = $this->findDatabase($uuid, 'deploy');
+
+        return $this->runAction(function () use ($db): JsonResponse {
+            $applied = DeployDatabase::restart($db, Auth::user());
+
+            return response()->json(['status' => $db->refresh()->status, 'applied' => count($applied)]);
+        });
     }
 
     public function rotateSsl(string $uuid): JsonResponse
@@ -235,7 +244,7 @@ class KubernetesDatabasesController extends Controller
         $db = $this->findDatabase($uuid, 'view');
         $backup = $db->backups()->where('uuid', $backup_uuid)->firstOrFail();
 
-        return response()->json($backup->executions()->get());
+        return response()->json($backup->executions()->get()->map(fn (KubernetesBackupExecution $execution): KubernetesBackupExecution => ManageBackup::reconcileExecution($execution))->values());
     }
 
     public function destroyBackup(string $uuid, string $backup_uuid): JsonResponse
@@ -327,14 +336,14 @@ class KubernetesDatabasesController extends Controller
     {
         $db = $this->findDatabase($uuid, 'view');
 
-        return response()->json($db->external_secrets()->get());
+        return response()->json($db->external_secrets()->get()->map(fn (KubernetesExternalSecret $secret): array => $this->externalSecretReport($secret, $db))->values());
     }
 
     public function storeExternalSecret(Request $request, string $uuid): JsonResponse
     {
         $db = $this->findDatabase($uuid, 'update');
 
-        return $this->runAction(fn (): JsonResponse => response()->json(ManageExternalSecret::save(Auth::user(), $db, $request->all()), 201));
+        return $this->runAction(fn (): JsonResponse => response()->json($this->externalSecretReport(ManageExternalSecret::save(Auth::user(), $db, $request->all()), $db), 201));
     }
 
     public function destroyExternalSecret(string $uuid, string $secret_uuid): JsonResponse
@@ -375,7 +384,7 @@ class KubernetesDatabasesController extends Controller
     /** @return array<string, mixed> */
     private function report(KubernetesDatabase $db): array
     {
-        $sensitive = Gate::allows('viewSensitive', $db);
+        $sensitive = request()->attributes->get('can_read_sensitive', false) === true && Gate::allows('viewSensitive', $db);
 
         return [
             'uuid' => $db->uuid,
@@ -419,6 +428,22 @@ class KubernetesDatabasesController extends Controller
             'retention_count' => $b->retention_count,
             'retention_days' => $b->retention_days,
             'last_run_at' => $b->last_run_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * The remote keys are the paths of a secret store, so without the right to read secrets only the names stay.
+     *
+     * @return array<string, mixed>
+     */
+    private function externalSecretReport(KubernetesExternalSecret $secret, KubernetesDatabase $target): array
+    {
+        $refs = $secret->remote_refs ?? [];
+        $sensitive = request()->attributes->get('can_read_sensitive', false) === true && Gate::allows('viewSensitive', $target);
+
+        return [
+            ...$secret->withoutRelations()->toArray(),
+            'remote_refs' => $sensitive ? $refs : array_map(fn (array $ref): array => ['secretKey' => $ref['secretKey'] ?? null], $refs),
         ];
     }
 

@@ -117,7 +117,7 @@ return new class extends Migration
             $table->string('secret_store_name');
             $table->string('secret_store_kind')->default('SecretStore');
             $table->string('refresh_interval')->default('1h');
-            $table->json('remote_refs')->nullable();
+            $table->text('remote_refs')->nullable();
             $table->boolean('enabled')->default(true);
             $table->timestamp('last_synced_at')->nullable();
             $table->timestamps();

@@ -2,105 +2,65 @@
 
 namespace App\Mcp\Tools;
 
-use App\Actions\Kubernetes\CreateDatabase;
-use App\Actions\Kubernetes\DeleteDatabase;
-use App\Actions\Kubernetes\DeployDatabase;
-use App\Actions\Kubernetes\ImportDatabase;
-use App\Actions\Kubernetes\ManageBackup;
-use App\Actions\Kubernetes\ManageExternalSecret;
-use App\Actions\Kubernetes\ManageScheduledTask;
-use App\Actions\Kubernetes\SaveDatabase;
-use App\Models\KubernetesDatabase;
-use App\Models\Project;
-use App\Services\Kubernetes\Access\KubernetesAccess;
-use App\Services\Kubernetes\KubernetesException;
-use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Gate;
-use Laravel\Mcp\Request;
-use Laravel\Mcp\Response;
-use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-class ManageKubernetesDatabase extends Tool
+#[IsReadOnly(false)]
+#[IsDestructive]
+class ManageKubernetesDatabase extends RestActionTool
 {
-    protected string $description = 'Manage Kubernetes databases: list, get, create, update, deploy, stop, delete, rotate_ssl, backup, run_backup, import, scheduled_task, external_secret.';
+    protected string $name = 'manage_kubernetes_database';
 
-    public function schema(JsonSchema $schema): array
+    protected string $description = 'List, inspect, create, update, start, stop, restart, rotate SSL, back up, import, and delete Kubernetes databases.';
+
+    public function shouldRegister(): bool
+    {
+        return kubernetesEnabled() && parent::shouldRegister();
+    }
+
+    protected function actions(): array
     {
         return [
-            'action' => $schema->string()->required(),
-            'database_uuid' => $schema->string(),
-            'project_uuid' => $schema->string(),
-            'environment_uuid' => $schema->string(),
-            'cluster_uuid' => $schema->string(),
-            'namespace' => $schema->string(),
-            'engine' => $schema->string(),
-            'name' => $schema->string(),
-            'payload' => $schema->object(),
+            'list' => ['method' => 'GET', 'path' => 'kubernetes/databases', 'ability' => 'read', 'description' => 'list Kubernetes databases of the team'],
+            'get' => ['method' => 'GET', 'path' => 'kubernetes/databases/{uuid}', 'ability' => 'read', 'description' => 'get one Kubernetes database (internal_url needs read:sensitive)'],
+            'create' => ['method' => 'POST', 'path' => 'kubernetes/databases', 'ability' => 'write', 'description' => 'create a managed Kubernetes database'],
+            'update' => ['method' => 'PATCH', 'path' => 'kubernetes/databases/{uuid}', 'ability' => 'write', 'description' => 'update database settings, config, SSL, or public access'],
+            'delete' => ['method' => 'DELETE', 'path' => 'kubernetes/databases/{uuid}', 'ability' => 'delete', 'confirm' => true, 'description' => 'delete a database and optionally its PVCs'],
+            'start' => ['method' => 'POST', 'path' => 'kubernetes/databases/{uuid}/start', 'ability' => 'deploy', 'description' => 'deploy and start the database StatefulSet'],
+            'stop' => ['method' => 'POST', 'path' => 'kubernetes/databases/{uuid}/stop', 'ability' => 'deploy', 'confirm' => true, 'description' => 'scale the database StatefulSet to zero'],
+            'restart' => ['method' => 'POST', 'path' => 'kubernetes/databases/{uuid}/restart', 'ability' => 'deploy', 'confirm' => true, 'description' => 'rolling-restart the database StatefulSet'],
+            'rotate_ssl' => ['method' => 'POST', 'path' => 'kubernetes/databases/{uuid}/rotate-ssl', 'ability' => 'deploy', 'confirm' => true, 'description' => 'rotate the database TLS certificate'],
+            'logs' => ['method' => 'GET', 'path' => 'kubernetes/databases/{uuid}/logs', 'ability' => 'read:sensitive', 'description' => 'read logs of the database pod'],
+            'backups' => ['method' => 'GET', 'path' => 'kubernetes/databases/{uuid}/backups', 'ability' => 'read', 'description' => 'list backup schedules'],
+            'create_backup' => ['method' => 'POST', 'path' => 'kubernetes/databases/{uuid}/backups', 'ability' => 'write', 'description' => 'create a dump or CSI snapshot backup schedule'],
+            'run_backup' => ['method' => 'POST', 'path' => 'kubernetes/databases/{uuid}/backups/{backup_uuid}/run', 'ability' => 'deploy', 'description' => 'start an immediate backup Job or snapshot'],
+            'backup_executions' => ['method' => 'GET', 'path' => 'kubernetes/databases/{uuid}/backups/{backup_uuid}/executions', 'ability' => 'read', 'description' => 'list backup executions'],
+            'delete_backup' => ['method' => 'DELETE', 'path' => 'kubernetes/databases/{uuid}/backups/{backup_uuid}', 'ability' => 'write', 'confirm' => true, 'description' => 'delete a backup schedule'],
+            'imports' => ['method' => 'GET', 'path' => 'kubernetes/databases/{uuid}/imports', 'ability' => 'read', 'description' => 'list database imports'],
+            'start_import' => ['method' => 'POST', 'path' => 'kubernetes/databases/{uuid}/imports', 'ability' => 'deploy', 'confirm' => true, 'description' => 'start a database restore/import Job'],
+            'import_status' => ['method' => 'GET', 'path' => 'kubernetes/databases/{uuid}/imports/{import_uuid}', 'ability' => 'read', 'description' => 'read and reconcile a database import Job'],
+            'scheduled_tasks' => ['method' => 'GET', 'path' => 'kubernetes/databases/{uuid}/scheduled-tasks', 'ability' => 'read', 'description' => 'list scheduled tasks'],
+            'create_scheduled_task' => ['method' => 'POST', 'path' => 'kubernetes/databases/{uuid}/scheduled-tasks', 'ability' => 'write', 'description' => 'create a scheduled CronJob task'],
+            'execute_scheduled_task' => ['method' => 'POST', 'path' => 'kubernetes/databases/{uuid}/scheduled-tasks/{task_uuid}/execute', 'ability' => 'deploy', 'description' => 'execute a scheduled task now'],
+            'external_secrets' => ['method' => 'GET', 'path' => 'kubernetes/databases/{uuid}/external-secrets', 'ability' => 'read', 'description' => 'list external secret bindings'],
+            'save_external_secret' => ['method' => 'POST', 'path' => 'kubernetes/databases/{uuid}/external-secrets', 'ability' => 'write', 'description' => 'attach an ExternalSecret binding'],
+            'delete_external_secret' => ['method' => 'DELETE', 'path' => 'kubernetes/databases/{uuid}/external-secrets/{secret_uuid}', 'ability' => 'write', 'confirm' => true, 'description' => 'remove an ExternalSecret binding'],
         ];
     }
 
-    public function handle(Request $request): Response
+    protected function pathParams(): array
     {
-        $user = Auth::user();
-        $teamId = (int) ($user?->currentAccessToken()?->team_id ?? $user?->currentTeam()?->id);
-        $action = (string) $request->get('action');
-        $payload = is_array($request->get('payload')) ? $request->get('payload') : [];
-
-        try {
-            return match ($action) {
-                'list' => Response::text(json_encode(
-                    KubernetesDatabase::query()->where('team_id', $teamId)->get()
-                        ->filter(fn (KubernetesDatabase $db): bool => Gate::forUser($user)->allows('view', $db))
-                        ->map(fn (KubernetesDatabase $db): array => ['uuid' => $db->uuid, 'name' => $db->name, 'engine' => $db->engine, 'status' => $db->status, 'namespace' => $db->namespace])
-                        ->values()->all()
-                )),
-                'create' => $this->create($user, $teamId, $request, $payload),
-                default => $this->onDatabase($user, $teamId, $action, (string) $request->get('database_uuid'), $payload),
-            };
-        } catch (KubernetesException $e) {
-            return Response::error($e->getMessage());
-        }
+        return [
+            'uuid' => 'Database UUID (all except list and create).',
+            'backup_uuid' => 'Backup schedule UUID.',
+            'import_uuid' => 'Import record UUID.',
+            'task_uuid' => 'Scheduled task UUID.',
+            'secret_uuid' => 'External secret binding UUID.',
+        ];
     }
 
-    private function create($user, int $teamId, Request $request, array $payload): Response
+    protected function dataDescription(): string
     {
-        $project = Project::query()->where('team_id', $teamId)->where('uuid', (string) $request->get('project_uuid'))->firstOrFail();
-        $env = $project->environments()->where('uuid', (string) $request->get('environment_uuid'))->firstOrFail();
-        $cluster = app(KubernetesAccess::class)->clusters($teamId)->where('uuid', (string) $request->get('cluster_uuid'))->first();
-        if ($cluster === null) {
-            return Response::error('Cluster not found.');
-        }
-        $db = CreateDatabase::run($user, $env, $cluster, (string) $request->get('namespace'), (string) $request->get('engine'), [...$payload, 'name' => $request->get('name') ?? ($payload['name'] ?? null)]);
-
-        return Response::text(json_encode(['uuid' => $db->uuid, 'name' => $db->name, 'engine' => $db->engine, 'internal_host' => $db->internalHost()]));
-    }
-
-    private function onDatabase($user, int $teamId, string $action, string $uuid, array $payload): Response
-    {
-        $db = KubernetesDatabase::query()->where('team_id', $teamId)->where('uuid', $uuid)->firstOrFail();
-
-        return match ($action) {
-            'get' => (function () use ($db, $user): Response {
-                Gate::forUser($user)->authorize('view', $db);
-
-                return Response::text(json_encode(['uuid' => $db->uuid, 'name' => $db->name, 'engine' => $db->engine, 'status' => $db->status, 'ssl_enabled' => $db->ssl_enabled, 'is_public' => $db->is_public, 'internal_host' => $db->internalHost()]));
-            })(),
-            'update' => Response::text(json_encode(SaveDatabase::run($user, $db, $payload)->only(['uuid', 'name', 'image', 'ssl_enabled', 'is_public']))),
-            'deploy' => Response::text(json_encode(['applied' => count(DeployDatabase::deploy($db, $user)), 'status' => $db->refresh()->status])),
-            'stop' => Response::text(json_encode(['status' => DeployDatabase::stop($db, $user)->status])),
-            'rotate_ssl' => Response::text(json_encode(['applied' => count(DeployDatabase::rotateSsl($db, $user))])),
-            'backup' => Response::text(json_encode(ManageBackup::create($user, $db, $payload)->only(['uuid', 'name', 'strategy', 'frequency']))),
-            'run_backup' => Response::text(json_encode(ManageBackup::runNow($user, $db->backups()->where('uuid', (string) ($payload['backup_uuid'] ?? ''))->firstOrFail())->only(['uuid', 'status', 'job_name', 'snapshot_name', 's3_path']))),
-            'import' => Response::text(json_encode(ImportDatabase::run($user, $db, $payload)->only(['uuid', 'target_database', 'job_name', 'status']))),
-            'scheduled_task' => Response::text(json_encode(ManageScheduledTask::create($user, $db, $payload)->only(['uuid', 'name', 'frequency', 'execution_mode']))),
-            'external_secret' => Response::text(json_encode(ManageExternalSecret::save($user, $db, $payload)->only(['uuid', 'secret_store_name', 'provider']))),
-            'delete' => (function () use ($db, $user, $payload): Response {
-                DeleteDatabase::run($db, $user, (bool) ($payload['delete_volumes'] ?? false));
-
-                return Response::text(json_encode(['deleted' => true]));
-            })(),
-            default => Response::error("Unknown action: {$action}"),
-        };
+        return 'The request fields matching the Kubernetes Databases REST API.';
     }
 }

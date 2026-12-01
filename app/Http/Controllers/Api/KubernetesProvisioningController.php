@@ -36,15 +36,24 @@ class KubernetesProvisioningController extends Controller
             $team = Team::query()->findOrFail((int) getTeamIdFromToken());
             $result = K3sBootstrapService::provisionK3sCluster($team, $request->all());
 
-            return response()->json([
+            $canReadSensitive = $request->attributes->get('can_read_sensitive', false) === true;
+
+            $payload = [
                 'cluster_uuid' => $result['cluster']->uuid,
                 'name' => $result['cluster']->name,
                 'platform' => $result['cluster']->platform,
                 'version' => $result['cluster']->version,
-                'servers' => array_map(fn (KubernetesServer $s): array => $s->only(['uuid', 'name', 'ip', 'role', 'status']), $result['servers']),
-                'cloud_init' => $result['cloud_init'],
-                'worker_cloud_init' => $result['worker_cloud_init'],
-            ], 201);
+                'endpoint' => $result['cluster']->endpoint,
+                'servers' => array_map(fn (KubernetesServer $s): array => $s->only(['uuid', 'name', 'ip', 'role', 'status', 'provider_server_id']), $result['servers']),
+            ];
+
+            if ($canReadSensitive) {
+                $payload['cloud_init'] = $result['cloud_init'];
+                $payload['additional_control_plane_cloud_init'] = $result['additional_control_plane_cloud_init'];
+                $payload['worker_cloud_init'] = $result['worker_cloud_init'];
+            }
+
+            return response()->json($payload, 201);
         });
     }
 
@@ -62,12 +71,12 @@ class KubernetesProvisioningController extends Controller
         return $this->runAction(fn (): JsonResponse => response()->json(ClusterServerService::attach($cluster, $request->all()), 201));
     }
 
-    public function validateServer(Request $request, string $cluster_uuid, string $server_uuid): JsonResponse
+    public function validateServer(string $cluster_uuid, string $server_uuid): JsonResponse
     {
         $cluster = $this->findCluster($cluster_uuid, true);
         $server = KubernetesServer::query()->where('kubernetes_cluster_id', $cluster->id)->where('uuid', $server_uuid)->firstOrFail();
 
-        return $this->runAction(fn (): JsonResponse => response()->json(ClusterServerService::validate($server, $request->all())));
+        return $this->runAction(fn (): JsonResponse => response()->json(ClusterServerService::validate($server)));
     }
 
     public function updateServer(Request $request, string $cluster_uuid, string $server_uuid): JsonResponse

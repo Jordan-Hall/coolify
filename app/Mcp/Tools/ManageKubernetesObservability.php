@@ -2,76 +2,56 @@
 
 namespace App\Mcp\Tools;
 
-use App\Models\KubernetesCluster;
-use App\Services\Kubernetes\Access\KubernetesAccess;
-use App\Services\Kubernetes\KubernetesException;
-use App\Services\Kubernetes\Observability\CloudflareTunnelService;
-use App\Services\Kubernetes\Observability\ClusterIngressService;
-use App\Services\Kubernetes\Observability\ClusterMetricsService;
-use App\Services\Kubernetes\Observability\GithubRunnerService;
-use App\Services\Kubernetes\Observability\ImageInventoryService;
-use App\Services\Kubernetes\Observability\LogCollectorService;
-use App\Services\Kubernetes\Observability\SecurityScanService;
-use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Gate;
-use Laravel\Mcp\Request;
-use Laravel\Mcp\Response;
-use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-class ManageKubernetesObservability extends Tool
+#[IsReadOnly(false)]
+#[IsDestructive]
+class ManageKubernetesObservability extends RestActionTool
 {
-    protected string $description = 'Manage Kubernetes observability and security: metrics, kubelink, deploy_host_metrics, ingress, update_ingress, restart_ingress, log_drain, enable_tunnel, disable_tunnel, scan_policy, image_inventory, image_gc_policy, launch_runner.';
+    protected string $name = 'manage_kubernetes_observability';
 
-    public function schema(JsonSchema $schema): array
+    protected string $description = 'Inspect and manage Kubernetes cluster metrics, kubelink health, host collectors, Traefik ingress, log drains, Cloudflare tunnels, image scan policies, image inventory, ephemeral runners, and events.';
+
+    public function shouldRegister(): bool
+    {
+        return kubernetesEnabled() && parent::shouldRegister();
+    }
+
+    protected function actions(): array
     {
         return [
-            'action' => $schema->string()->required(),
-            'cluster_uuid' => $schema->string()->required(),
-            'payload' => $schema->object(),
+            'metrics' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/metrics', 'ability' => 'read', 'description' => 'read Metrics API, Prometheus config, and Traefik traffic summary'],
+            'kubelink' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/kubelink', 'ability' => 'read', 'description' => 'read kubelink health and cluster connectivity'],
+            'deploy_host_metrics' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/host-metrics', 'ability' => 'write', 'confirm' => true, 'description' => 'deploy the host metrics collector DaemonSet'],
+            'ingress' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/ingress', 'ability' => 'read', 'description' => 'inspect Traefik Ingresses, Middlewares, and Certificates'],
+            'update_ingress' => ['method' => 'PATCH', 'path' => 'kubernetes/{cluster_uuid}/ingress', 'ability' => 'write', 'confirm' => true, 'description' => 'update Traefik ingress or Helm values'],
+            'restart_ingress' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/ingress/restart', 'ability' => 'deploy', 'confirm' => true, 'description' => 'restart the Traefik ingress controller'],
+            'ingress_logs' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/ingress/logs', 'ability' => 'read:sensitive', 'description' => 'read Traefik pod logs'],
+            'log_drain' => ['method' => 'PATCH', 'path' => 'kubernetes/{cluster_uuid}/log-drains', 'ability' => 'write', 'confirm' => true, 'description' => 'configure Alloy or Fluent Bit log drain collector'],
+            'enable_tunnel' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/cloudflare-tunnel/enable', 'ability' => 'write', 'confirm' => true, 'description' => 'deploy cloudflared Deployment with a tunnel token'],
+            'disable_tunnel' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/cloudflare-tunnel/disable', 'ability' => 'write', 'confirm' => true, 'description' => 'remove cloudflared Deployment and token Secret'],
+            'scan_policy' => ['method' => 'PATCH', 'path' => 'kubernetes/{cluster_uuid}/image-scanning', 'ability' => 'write', 'description' => 'update Grype/Syft vulnerability scan policy and deploy gate'],
+            'image_inventory' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/image-inventory', 'ability' => 'read', 'description' => 'list cached container images and DiskPressure alerts per node'],
+            'image_gc_policy' => ['method' => 'PATCH', 'path' => 'kubernetes/{cluster_uuid}/image-inventory/policy', 'ability' => 'write', 'description' => 'update kubelet image GC and disk alert policy'],
+            'runners' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/runners', 'ability' => 'read', 'description' => 'list ephemeral GitHub Actions runner Jobs'],
+            'launch_runner' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/runners', 'ability' => 'write', 'confirm' => true, 'description' => 'launch an ephemeral GitHub Actions runner pod in an isolated namespace'],
+            'cancel_runner' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/runners/{runner_uuid}/cancel', 'ability' => 'write', 'confirm' => true, 'description' => 'cancel a running ephemeral GitHub runner'],
+            'events' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/events', 'ability' => 'read', 'description' => 'list recent Kubernetes cluster events'],
+            'emit_event' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/events', 'ability' => 'write', 'description' => 'emit a cluster notification event'],
         ];
     }
 
-    public function handle(Request $request): Response
+    protected function pathParams(): array
     {
-        $user = Auth::user();
-        $teamId = (int) ($user?->currentAccessToken()?->team_id ?? $user?->currentTeam()?->id);
-        $cluster = app(KubernetesAccess::class)->clusters($teamId)->where('uuid', (string) $request->get('cluster_uuid'))->first();
-        if (! $cluster instanceof KubernetesCluster) {
-            return Response::error('Cluster not found.');
-        }
+        return [
+            'cluster_uuid' => 'Kubernetes cluster UUID.',
+            'runner_uuid' => 'Ephemeral runner UUID (cancel_runner).',
+        ];
+    }
 
-        $action = (string) $request->get('action');
-        $readOnly = in_array($action, ['metrics', 'kubelink', 'ingress', 'image_inventory'], true);
-        if (! Gate::forUser($user)->allows($readOnly ? 'view' : 'update', $cluster)) {
-            return Response::error('Forbidden: insufficient cluster permissions.');
-        }
-        $payload = is_array($request->get('payload')) ? $request->get('payload') : [];
-
-        try {
-            $result = match ($action) {
-                'metrics' => ClusterMetricsService::metrics($cluster),
-                'kubelink' => ClusterMetricsService::kubelinkStatus($cluster),
-                'deploy_host_metrics' => ['applied' => count(ClusterMetricsService::deployHostMetricsCollector($cluster))],
-                'ingress' => ClusterIngressService::overview($cluster),
-                'update_ingress' => ClusterIngressService::updateConfiguration($cluster, $payload),
-                'restart_ingress' => ['restarted' => ClusterIngressService::restartTraefik($cluster)],
-                'log_drain' => LogCollectorService::configure($cluster, $payload),
-                'enable_tunnel' => CloudflareTunnelService::enable($cluster, (string) ($payload['token'] ?? ''), (int) ($payload['replicas'] ?? 2)),
-                'disable_tunnel' => CloudflareTunnelService::disable($cluster),
-                'scan_policy' => SecurityScanService::updatePolicy($cluster, $payload),
-                'image_inventory' => ImageInventoryService::inventory($cluster),
-                'image_gc_policy' => ImageInventoryService::updatePolicy($cluster, $payload),
-                'launch_runner' => GithubRunnerService::launch($cluster, $payload)->only(['uuid', 'job_name', 'namespace', 'status']),
-                default => null,
-            };
-            if ($result === null) {
-                return Response::error("Unknown action: {$action}");
-            }
-
-            return Response::text(json_encode($result));
-        } catch (KubernetesException $e) {
-            return Response::error($e->getMessage());
-        }
+    protected function dataDescription(): string
+    {
+        return 'The request fields matching the Kubernetes Observability REST API.';
     }
 }

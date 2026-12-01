@@ -34,14 +34,14 @@ final class MigrateWorkload
         Gate::forUser($user)->authorize('view', $source);
         Gate::forUser($user)->authorize('viewSensitive', $source);
         if ($deleteSource) {
-            Gate::forUser($user)->authorize('delete', $source);
+            throw new KubernetesException(ErrorCode::Refused, 'The source cannot be deleted by a migration: the target is not deployed, and its volumes have no data yet. Deploy and verify the target, then delete the source.');
         }
 
         if ($targetEnvironment->project->team_id !== $source->team_id || $targetCluster->team_id !== $source->team_id) {
             throw new KubernetesException(ErrorCode::Forbidden, 'Target environment and cluster must belong to the same team.');
         }
 
-        app(KubernetesAccess::class)->requireNamespace($user, $targetCluster, $targetNamespace, Ability::Deploy);
+        app(KubernetesAccess::class)->requireNamespace($user, $targetCluster, $targetNamespace, Ability::Deploy, $source->team_id);
 
         $sameNamespace = $targetCluster->id === $source->kubernetes_cluster_id && $targetNamespace === $source->namespace;
         $hasVolumes = $source->volumes()->attached()->exists();
@@ -55,10 +55,6 @@ final class MigrateWorkload
             $dataCopyMode = $copyVolumeData && $hasVolumes ? 'pvc-copy-job' : 'none';
         }
 
-        if ($deleteSource) {
-            DeleteWorkload::run($source, $user, false);
-        }
-
         auditLog('kubernetes.workload.migrated', [
             'resource' => 'kubernetes_workload',
             'team_id' => $source->team_id,
@@ -68,7 +64,7 @@ final class MigrateWorkload
             'target_namespace' => $targetNamespace,
             'copy_volume_data' => $copyVolumeData,
             'data_copy_mode' => $dataCopyMode,
-            'deleted_source' => $deleteSource,
+            'deleted_source' => false,
         ]);
 
         return ['workload' => $clone, 'data_copy_mode' => $dataCopyMode];

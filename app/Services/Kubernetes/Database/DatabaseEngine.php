@@ -2,6 +2,8 @@
 
 namespace App\Services\Kubernetes\Database;
 
+use App\Services\Kubernetes\ErrorCode;
+use App\Services\Kubernetes\KubernetesException;
 use Illuminate\Support\Str;
 
 /** Supported managed database engines on Kubernetes StatefulSets or operators. */
@@ -17,6 +19,18 @@ enum DatabaseEngine: string
     case Dragonfly = 'dragonfly';
     case Clickhouse = 'clickhouse';
     case Surrealdb = 'surrealdb';
+
+    /** The emptyDir that the two containers of a dump or restore Job share. */
+    public const string WORK = '/work';
+
+    public const string DUMP_PATH = self::WORK.'/dump.gz';
+
+    public const string IMPORT_PATH = self::WORK.'/import.gz';
+
+    private const string SQL_PATH = self::WORK.'/import.sql';
+
+    /** What can separate two SQL keywords on one line. */
+    private const string SQL_SPACE = '([[:space:]]|/\*[^*]*\*/)+';
 
     /** @return list<string> */
     public static function values(): array
@@ -178,6 +192,10 @@ enum DatabaseEngine: string
                 $hasConfig ? 'config_file='.$this->configMountPath() : null,
                 $sslEnabled ? '-c' : null,
                 $sslEnabled ? 'ssl=on' : null,
+                $sslEnabled ? '-c' : null,
+                $sslEnabled ? 'ssl_cert_file=/etc/coolify-tls/tls.crt' : null,
+                $sslEnabled ? '-c' : null,
+                $sslEnabled ? 'ssl_key_file=/etc/coolify-tls/tls.key' : null,
             ])),
             self::Redis, self::Valkey, self::Keydb => array_values(array_filter([
                 $hasConfig ? $this->configMountPath() : null,
@@ -203,34 +221,288 @@ enum DatabaseEngine: string
         ];
     }
 
-    public function dumpCommand(string $host, ?string $databases = null): string
+    /** The user of the official image. Every database pod runs as it, so that `restricted` pod security admits the pod. */
+    public function runAsUser(?string $image = null): int
     {
-        $h = escapeshellarg($host);
-        $db = $databases ? escapeshellarg($databases) : null;
-
         return match ($this) {
-            self::Postgresql => $db ? "PGPASSWORD=\"\$POSTGRES_PASSWORD\" pg_dump -h {$h} -U \"\$POSTGRES_USER\" {$db} | gzip" : "PGPASSWORD=\"\$POSTGRES_PASSWORD\" pg_dumpall -h {$h} -U \"\$POSTGRES_USER\" | gzip",
-            self::Mysql, self::Mariadb => $db ? "mysqldump -h {$h} -u root -p\"\$MYSQL_ROOT_PASSWORD\$MARIADB_ROOT_PASSWORD\" {$db} | gzip" : "mysqldump -h {$h} -u root -p\"\$MYSQL_ROOT_PASSWORD\$MARIADB_ROOT_PASSWORD\" --all-databases | gzip",
-            self::Mongodb => "mongodump --host {$h} --username \"\$MONGO_INITDB_ROOT_USERNAME\" --password \"\$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --archive --gzip",
-            self::Redis, self::Valkey, self::Keydb, self::Dragonfly => "redis-cli -h {$h} -a \"\$REDIS_PASSWORD\" --rdb - | gzip",
-            self::Clickhouse => "clickhouse-client --host {$h} --user \"\$CLICKHOUSE_USER\" --password \"\$CLICKHOUSE_PASSWORD\" --query 'SHOW DATABASES' | gzip",
-            self::Surrealdb => 'surreal export --conn '.escapeshellarg("http://{$host}:8000").' --user "$SURREAL_USER" --pass "$SURREAL_PASS" | gzip',
+            // Only the Alpine variant of the postgres image uses 70.
+            self::Postgresql => str_contains($image ?? $this->defaultImage(), 'alpine') ? 70 : 999,
+            self::Clickhouse => 101,
+            self::Surrealdb => 65532,
+            default => 999,
         };
     }
 
-    public function restoreCommand(string $host, string $targetDatabase): string
+    /**
+     * Every port a client or a dump Job connects to, keyed by its Service port name.
+     *
+     * @return array<string, int>
+     */
+    public function ports(): array
+    {
+        return [$this->value => $this->defaultPort(), ...($this === self::Clickhouse ? ['native' => 9000] : [])];
+    }
+
+    /** A shell that knows `set -o pipefail`: busybox in the Alpine images of Redis, otherwise bash. */
+    public function shell(string $image): string
+    {
+        return $this->isKeyValue() && str_contains($image, 'alpine') ? '/bin/sh' : '/bin/bash';
+    }
+
+    public function isKeyValue(): bool
+    {
+        return in_array($this, [self::Redis, self::Valkey, self::Keydb, self::Dragonfly], true);
+    }
+
+    /** SurrealDB images have no shell and Dragonfly does not stream an RDB file, so both need a volume snapshot. */
+    public function supportsDump(): bool
+    {
+        return ! in_array($this, [self::Surrealdb, self::Dragonfly], true);
+    }
+
+    public static function isIdentifier(string $name): bool
+    {
+        return preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,62}$/D', $name) === 1;
+    }
+
+    /** @param array<array-key, mixed> $credentials */
+    public function assertCredentials(array $credentials): void
+    {
+        $known = ['username', 'database', 'namespace', 'password', 'root_password'];
+        foreach ($credentials as $key => $value) {
+            if (! in_array($key, $known, true)) {
+                throw new KubernetesException(ErrorCode::Invalid, 'Database credentials only take '.implode(', ', $known).'.');
+            }
+            if (! is_string($value)) {
+                throw new KubernetesException(ErrorCode::Invalid, "Database credential {$key} must be text.");
+            }
+            if (in_array($key, ['password', 'root_password'], true)) {
+                if ($value === '' || strlen($value) > 255 || preg_match('/[\x00-\x1F\x7F]/', $value)) {
+                    throw new KubernetesException(ErrorCode::Invalid, "Database credential {$key} must have 1 to 255 characters and no control characters.");
+                }
+            } elseif (! self::isIdentifier($value)) {
+                throw new KubernetesException(ErrorCode::Invalid, "Database credential {$key} must be a safe identifier.");
+            }
+        }
+        if (in_array($this, [self::Mysql, self::Mariadb], true) && ($credentials['username'] ?? null) === 'root') {
+            throw new KubernetesException(ErrorCode::Invalid, 'Database credential username cannot be root, because the image already has that user.');
+        }
+    }
+
+    /**
+     * The databases of a comma-separated list, refused when this engine cannot dump them.
+     *
+     * @return list<string>
+     */
+    public function dumpDatabases(?string $databases): array
+    {
+        $names = array_values(array_filter(array_map(trim(...), explode(',', (string) $databases)), fn (string $name): bool => $name !== ''));
+        if (! array_all($names, self::isIdentifier(...))) {
+            throw new KubernetesException(ErrorCode::Invalid, 'databases_to_backup must be a comma-separated list of safe identifiers.');
+        }
+        if ($names !== [] && $this->isKeyValue()) {
+            throw new KubernetesException(ErrorCode::Invalid, 'This engine dumps the whole dataset, so databases_to_backup must be empty.');
+        }
+        if (count($names) > 1 && $this === self::Mongodb) {
+            throw new KubernetesException(ErrorCode::Invalid, 'A MongoDB dump takes one database, or all of them when databases_to_backup is empty.');
+        }
+
+        return $names;
+    }
+
+    /** A script that writes the compressed dump to DUMP_PATH, for the shell of shell(). */
+    public function dumpCommand(string $host, ?string $databases = null): string
     {
         $h = escapeshellarg($host);
-        $db = escapeshellarg($targetDatabase);
+        $names = $this->dumpDatabases($databases);
+        $to = ' | gzip > '.self::DUMP_PATH;
+        // A dump of one database has no statement that leaves it, so it also restores into a new one.
+        $pgDump = "pg_dump -h {$h} -U \"\$POSTGRES_USER\" --clean --if-exists --no-owner --no-privileges";
+        $mysqlDump = " -h {$h} -u root --single-transaction --routines --triggers --events ".match (count($names)) {
+            0 => '--all-databases',
+            1 => $names[0],
+            default => '--databases '.implode(' ', $names),
+        }.$to;
 
-        return match ($this) {
-            self::Postgresql => "PGPASSWORD=\"\$POSTGRES_PASSWORD\" createdb -h {$h} -U \"\$POSTGRES_USER\" {$db} || true; gunzip -c /tmp/import.gz | PGPASSWORD=\"\$POSTGRES_PASSWORD\" psql -h {$h} -U \"\$POSTGRES_USER\" -d {$db}",
-            self::Mysql, self::Mariadb => "mysql -h {$h} -u root -p\"\$MYSQL_ROOT_PASSWORD\$MARIADB_ROOT_PASSWORD\" -e \"CREATE DATABASE IF NOT EXISTS \`{$targetDatabase}\`\" && gunzip -c /tmp/import.gz | mysql -h {$h} -u root -p\"\$MYSQL_ROOT_PASSWORD\$MARIADB_ROOT_PASSWORD\" {$db}",
-            self::Mongodb => "mongorestore --host {$h} --username \"\$MONGO_INITDB_ROOT_USERNAME\" --password \"\$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --archive=/tmp/import.gz --gzip --nsTo={$db}.*",
-            self::Redis, self::Valkey, self::Keydb, self::Dragonfly => "gunzip -c /tmp/import.gz | redis-cli -h {$h} -a \"\$REDIS_PASSWORD\" --pipe",
-            self::Clickhouse => "gunzip -c /tmp/import.gz | clickhouse-client --host {$h} --user \"\$CLICKHOUSE_USER\" --password \"\$CLICKHOUSE_PASSWORD\" --database {$db}",
-            self::Surrealdb => 'gunzip -c /tmp/import.gz > /tmp/import.surql && surreal import --conn '.escapeshellarg("http://{$host}:8000")." --user \"\$SURREAL_USER\" --pass \"\$SURREAL_PASS\" --db {$db} /tmp/import.surql",
+        return "set -euo pipefail\n".match ($this) {
+            self::Postgresql => "export PGPASSWORD=\"\$POSTGRES_PASSWORD\"\n".match (count($names)) {
+                0 => "pg_dumpall -h {$h} -U \"\$POSTGRES_USER\"{$to}",
+                1 => "{$pgDump} {$names[0]}{$to}",
+                default => '{ '.implode(' && ', array_map(fn (string $name): string => "{$pgDump} --create {$name}", $names))."; }{$to}",
+            },
+            self::Mysql => "export MYSQL_PWD=\"\$MYSQL_ROOT_PASSWORD\"\nmysqldump{$mysqlDump}",
+            // MariaDB 11 has no mysqldump, and older images have no mariadb-dump.
+            self::Mariadb => "export MYSQL_PWD=\"\$MARIADB_ROOT_PASSWORD\"\ndump=\$(command -v mariadb-dump || command -v mysqldump)\n\"\$dump\"{$mysqlDump}",
+            self::Mongodb => "mongodump {$this->mongoAuth($h)}".($names === [] ? '' : " --db {$names[0]}").' --gzip --archive='.self::DUMP_PATH,
+            self::Redis, self::Valkey, self::Keydb => $this->redisCli($h).' --rdb '.self::WORK."/dump.rdb\ngzip -c ".self::WORK.'/dump.rdb > '.self::DUMP_PATH,
+            self::Clickhouse => $this->clickhouseDump($h, $names).$to,
+            self::Surrealdb, self::Dragonfly => throw new KubernetesException(ErrorCode::Refused, 'This engine cannot be dumped by a Job. Use the csi_snapshot strategy.'),
         };
+    }
+
+    /**
+     * A script that restores IMPORT_PATH into the target. Without $overwrite the target must not
+     * exist yet, and a dump with statements for another database is refused before anything runs.
+     */
+    public function restoreCommand(string $host, string $targetDatabase, bool $overwrite = false, ?string $sourceDatabase = null): string
+    {
+        if (! $this->supportsDump()) {
+            throw new KubernetesException(ErrorCode::Refused, 'This engine cannot be restored by a Job. Restore a volume snapshot instead.');
+        }
+        if ($this->isKeyValue() && ! $overwrite) {
+            throw new KubernetesException(ErrorCode::Refused, 'This engine has no separate database to restore into. Set overwrite_existing=true to import into the live data.');
+        }
+        if (! self::isIdentifier($targetDatabase)) {
+            throw new KubernetesException(ErrorCode::Invalid, 'Target database name must be a safe identifier.');
+        }
+        $h = escapeshellarg($host);
+
+        return "set -euo pipefail\n".match ($this) {
+            self::Mongodb => $this->mongoRestore($h, $targetDatabase, $overwrite, (string) $sourceDatabase),
+            self::Postgresql => $this->unpack().$this->postgresRestore($h, $targetDatabase, $overwrite),
+            self::Mysql, self::Mariadb => $this->unpack().$this->mysqlRestore($h, $targetDatabase, $overwrite),
+            self::Clickhouse => $this->unpack().$this->clickhouseRestore($h, $targetDatabase, $overwrite),
+            self::Redis, self::Valkey, self::Keydb, self::Dragonfly, self::Surrealdb => $this->unpack()
+                .$this->refuse('^REDIS[0-9]{4}', 'an RDB file cannot be loaded into a running server. Restore a volume snapshot, or import a file of Redis commands.')
+                .$this->redisCli($h).' --pipe < '.self::SQL_PATH,
+        };
+    }
+
+    private function unpack(): string
+    {
+        return 'gunzip -c '.self::IMPORT_PATH.' > '.self::SQL_PATH."\n";
+    }
+
+    /** Reads a whole file, never a pipe: a grep that stops early would fail the pipe and pass the check. */
+    private function refuse(string $pattern, string $why): string
+    {
+        return 'if LC_ALL=C grep -aiEq '.escapeshellarg($pattern).' '.self::SQL_PATH.'; then echo '.escapeshellarg("Refused: {$why}")." >&2; exit 1; fi\n";
+    }
+
+    /**
+     * A new target is restored by a temporary role that owns nothing else, so the server itself refuses
+     * a statement against another database. The patterns only give a clear refusal before that.
+     */
+    private function postgresRestore(string $host, string $target, bool $overwrite): string
+    {
+        $admin = "-h {$host} -U \"\$POSTGRES_USER\"";
+        $restore = " -X -v ON_ERROR_STOP=1 -d {$target} -f ".self::SQL_PATH;
+        $start = "export PGPASSWORD=\"\$POSTGRES_PASSWORD\"\n"
+            .$this->refuse('^-- PostgreSQL database cluster dump', 'a dump of all databases cannot be restored into one database.');
+
+        if ($overwrite) {
+            return $start."found=\$(psql {$admin} -X -d template1 -tAc \"SELECT 1 FROM pg_database WHERE datname = '{$target}'\")\n"
+                ."[ \"\$found\" = 1 ] || createdb {$admin} {$target}\npsql {$admin}{$restore}";
+        }
+
+        return $start
+            .$this->refuse('(^|[^\\\\])(\\\\\\\\)*\\\\(!|(c|connect|copy|g|gexec|gset|gx|i|ir|include|include_relative|o|out|write|e|edit|ef|ev|cd|setenv|set|unset|prompt|echo|qecho|warn|pset|if|elif|watch|lo_[a-z]+)([[:space:]\\\\(|"\'`]|$))', 'the dump connects to another database, or has client commands that can do so. Use overwrite_existing=true.')
+            .$this->refuse('(^|;)[[:space:]]*(CREATE|DROP|ALTER)'.self::SQL_SPACE.'DATABASE'.self::SQL_SPACE, 'the dump creates, drops or changes a database. Use overwrite_existing=true.')
+            ."random() { od -An -N16 -tx1 /dev/urandom | tr -d ' \\n'; }\n"
+            ."role=\"coolify_restore_\$(random)\"\npassword=\$(random)\n"
+            ."admin() { psql {$admin} -X -q -v ON_ERROR_STOP=1 \"\$@\"; }\n"
+            ."admin -d template1 -c \"CREATE ROLE \$role LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '\$password'\"\n"
+            ."if ! createdb {$admin} -O \"\$role\" {$target}; then admin -d template1 -c \"DROP ROLE \$role\"; exit 1; fi\n"
+            ."finish() { admin -d {$target} -c \"REASSIGN OWNED BY \$role TO CURRENT_USER\" -c \"DROP OWNED BY \$role\" -c \"DROP ROLE \$role\"; }\n"
+            ."trap 'code=\$?; finish || code=1; exit \"\$code\"' EXIT\n"
+            ."PGPASSWORD=\"\$password\" psql -h {$host} -U \"\$role\"{$restore}";
+    }
+
+    /** Only whole USE and CREATE DATABASE lines are dropped. Anything else that leaves the target is refused. */
+    private function mysqlRestore(string $host, string $target, bool $overwrite): string
+    {
+        $file = self::SQL_PATH;
+        $client = $this === self::Mysql
+            ? "client=mysql\nexport MYSQL_PWD=\"\$MYSQL_ROOT_PASSWORD\"\n"
+            : "client=\$(command -v mariadb || command -v mysql)\nexport MYSQL_PWD=\"\$MARIADB_ROOT_PASSWORD\"\n";
+        $use = escapeshellarg('s/^[[:space:]]*[Uu][Ss][Ee][[:space:]]+`?([^`;[:space:]]+).*/\1/p');
+        $drop = escapeshellarg('/^[[:space:]]*([Uu][Ss][Ee]|[Cc][Rr][Ee][Aa][Tt][Ee][[:space:]]+[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee])[[:space:]][^;]*;[[:space:]]*$/d');
+        $guard = $overwrite ? '' : "if [ \"\$(LC_ALL=C sed -nE {$use} {$file} | sort -u | wc -l)\" -gt 1 ]; then echo 'Refused: the dump has several databases, which cannot share one target.' >&2; exit 1; fi\n"
+            ."LC_ALL=C sed -E {$drop} {$file} > {$file}.safe\nmv {$file}.safe {$file}\n"
+            .$this->refuse('(^|;|\*/|/\*![0-9]*)[[:space:]]*(USE([[:space:]`]|/\*|$)|(CREATE|DROP|ALTER)('.self::SQL_SPACE.'(DATABASE|SCHEMA)([[:space:]`]|/\*|$)|[[:space:]]*(--.*|#.*)?$))', 'the dump switches, creates or drops a database. Use overwrite_existing=true.')
+            .$this->refuse('^[[:space:]]*(INSERT|REPLACE|UPDATE|DELETE|CREATE|DROP|ALTER|LOCK|TRUNCATE|RENAME)[[:space:]][^(]*`[^`]+`[[:space:]]*\.[[:space:]]*`', 'the dump names a table of another database. Use overwrite_existing=true.')
+            .$this->refuse('^[[:space:]]*(\\\\[u!.]|source[[:space:]]|system[[:space:]])', 'the dump has client commands. Use overwrite_existing=true.');
+        $create = escapeshellarg('CREATE DATABASE '.($overwrite ? 'IF NOT EXISTS ' : '')."`{$target}`");
+
+        return "{$client}{$guard}\"\$client\" -h {$host} -u root -e {$create}\n\"\$client\" -h {$host} -u root {$target} < {$file}";
+    }
+
+    private function clickhouseRestore(string $host, string $target, bool $overwrite): string
+    {
+        $guard = $overwrite ? '' : $this->refuse('(^|;|\*/)[[:space:]]*(USE([[:space:]`]|/\*|$)|(CREATE|DROP|ALTER|ATTACH|DETACH|RENAME)('.self::SQL_SPACE.'DATABASE([[:space:]`]|/\*|$)|[[:space:]]*(--.*)?$)|CREATE'.self::SQL_SPACE.'([A-Z ]+[[:space:]])?VIEW[[:space:]])', 'the dump has statements for another database, or views, which name their database. Use overwrite_existing=true.')
+            .$this->refuse('^[[:space:]]*(INSERT|CREATE|DROP|ALTER|ATTACH|TRUNCATE|RENAME)[[:space:]][^(]*[A-Za-z0-9_`"]\.[A-Za-z0-9_`"]', 'the dump names a table of another database. Use overwrite_existing=true.');
+        $create = escapeshellarg('CREATE DATABASE '.($overwrite ? 'IF NOT EXISTS ' : '').$target);
+
+        return "{$guard}{$this->clickhouse($host)} --query {$create}\n{$this->clickhouse($host)} --database {$target} --multiquery < ".self::SQL_PATH;
+    }
+
+    /** Only the namespaces of the source database are restored, renamed to the target. */
+    private function mongoRestore(string $host, string $target, bool $overwrite, string $source): string
+    {
+        if (! self::isIdentifier($source)) {
+            throw new KubernetesException(ErrorCode::Invalid, 'A MongoDB import needs source_database, the name of the database in the dump.');
+        }
+        $auth = $this->mongoAuth($host);
+        $check = $overwrite ? '' : "found=\$(mongosh {$auth} --quiet --eval \"db.getMongo().getDBNames().includes('{$target}') ? 'yes' : 'no'\")\n"
+            ."if [ \"\$found\" != no ]; then echo 'Refused: the target database already exists or could not be checked.' >&2; exit 1; fi\n";
+
+        return "{$check}mongorestore {$auth} --archive=".self::IMPORT_PATH.' --gzip'.($overwrite ? ' --drop' : '')
+            // The users of the server are in the admin database and are never restored.
+            ." --nsInclude='{$source}.*' --nsExclude='admin.system.*' --nsFrom='{$source}.*' --nsTo='{$target}.*'";
+    }
+
+    private function mongoAuth(string $host): string
+    {
+        return "--host {$host} --username \"\$MONGO_INITDB_ROOT_USERNAME\" --password \"\$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin";
+    }
+
+    private function redisCli(string $host): string
+    {
+        return "export REDISCLI_AUTH=\"\$REDIS_PASSWORD\"\ncli=\$(command -v redis-cli || command -v valkey-cli || command -v keydb-cli)\n\"\$cli\" -h {$host}";
+    }
+
+    /** A dump and a restore use the native protocol, which is not the HTTP port of the applications. */
+    private function clickhouse(string $host): string
+    {
+        return "clickhouse-client --host {$host} --port {$this->ports()['native']} --user \"\$CLICKHOUSE_USER\" --password \"\$CLICKHOUSE_PASSWORD\"";
+    }
+
+    /**
+     * Writes the schema and the rows of every table, then the views. One database is written without
+     * its name, so that it also restores into a new one.
+     *
+     * @param  list<string>  $names
+     */
+    private function clickhouseDump(string $host, array $names): string
+    {
+        $client = $this->clickhouse($host);
+        $databases = $names === []
+            ? "\$(query --query \"SELECT name FROM system.databases WHERE lower(name) NOT IN ('system', 'information_schema') ORDER BY name FORMAT TSVRaw\")"
+            : implode(' ', $names);
+        $many = count($names) === 1 ? '0' : '1';
+
+        return <<<SH
+            many={$many}
+            query() { {$client} "\$@" < /dev/null; }
+            databases="{$databases}"
+            dump() {
+              for db in \$databases; do
+                if [ "\$many" = 1 ]; then printf 'CREATE DATABASE IF NOT EXISTS %s;\\nUSE %s;\\n' "\$db" "\$db"; fi
+                tables=\$(query --param_db="\$db" --query "SELECT name FROM system.tables WHERE database = {db:String} AND engine NOT LIKE '%View' AND NOT startsWith(name, '.inner') ORDER BY name FORMAT TSVRaw")
+                while IFS= read -r table; do
+                  [ -n "\$table" ] || continue
+                  quoted=\$(query --param_table="\$table" --query "SELECT concat(char(96), {table:String}, char(96)) FORMAT TSVRaw")
+                  echo "DROP TABLE IF EXISTS \$quoted;"
+                  query --param_db="\$db" --param_table="\$table" --param_quoted="\$quoted" --query "SELECT concat('CREATE TABLE ', {quoted:String}, substring(create_table_query, position(create_table_query, ' (')), ';') FROM system.tables WHERE database = {db:String} AND name = {table:String} FORMAT TSVRaw"
+                  query --param_db="\$db" --param_table="\$table" --output_format_sql_insert_table_name="\$quoted" --query "SELECT * FROM {db:Identifier}.{table:Identifier} FORMAT SQLInsert"
+                done <<< "\$tables"
+              done
+              for db in \$databases; do
+                query --param_db="\$db" --query "SELECT concat(create_table_query, ';') FROM system.tables WHERE database = {db:String} AND engine LIKE '%View' ORDER BY name FORMAT TSVRaw"
+              done
+            }
+            dump
+            SH;
     }
 
     /** @param array<string, mixed> $creds */

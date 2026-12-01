@@ -17,18 +17,22 @@ final class StackRenderer
         'devices' => 'mounts host devices',
         'network_mode' => 'sets network_mode, which Kubernetes pods do not allow',
         'pid' => 'shares a host PID namespace',
+        'secrets' => 'uses Compose secrets, which are not supported. Set the value as an environment variable',
+        'configs' => 'uses Compose configs, which are not supported. Use a volume entry with inline content',
+        'env_file' => 'uses env_file, which is not supported. Set the variables under environment',
     ];
 
     /**
      * @param  array<string, string>  $existingVariables
      * @return array{parsed: array<string, mixed>, variables: array<string, string>, services: list<array<string, mixed>>}
      */
-    public static function plan(string $composeRaw, array $existingVariables = [], bool $fromGit = false): array
+    public static function plan(string $composeRaw, array $existingVariables = [], bool $fromGit = false, ?string $namespace = null): array
     {
         validateDockerComposeForInjection($composeRaw);
         $parsed = NodeStackCompose::parse($composeRaw);
         $services = $parsed['services'] ?? [];
-        $variables = $existingVariables;
+        $active = [];
+        self::assertStackSafe($parsed);
 
         // Track named volumes used by more than one service so their PVCs are marked shared (ReadWriteMany).
         $volumeUsers = [];
@@ -37,6 +41,7 @@ final class StackRenderer
                 continue;
             }
             self::assertServiceSafe((string) $svcName, $svc, $fromGit);
+            $active[(string) $svcName] = $svc;
             foreach (self::rawVolumes($svc) as $vol) {
                 if ($vol['kind'] === 'named') {
                     $volumeUsers[$vol['name']][] = (string) $svcName;
@@ -45,21 +50,33 @@ final class StackRenderer
         }
 
         // Resolve SERVICE_* magic variables once per stack.
-        $variables = self::resolveMagicVariables($composeRaw, $variables);
+        $variables = self::resolveMagicVariables($composeRaw, $existingVariables, $active, $namespace);
 
         $planned = [];
-        foreach ($services as $svcName => $svc) {
-            if (! is_array($svc) || filled($svc['profiles'] ?? null)) {
-                continue;
-            }
-            $name = (string) $svcName;
-            $planned[] = self::mapService($name, $svc, $variables, $volumeUsers, $fromGit);
+        foreach ($active as $name => $svc) {
+            $planned[] = self::mapService((string) $name, $svc, $variables, $volumeUsers, $fromGit);
         }
         if ($planned === []) {
             throw new RuntimeException('The Compose file has no active services.');
         }
 
         return ['parsed' => $parsed, 'variables' => $variables, 'services' => $planned];
+    }
+
+    /** @param array<string, mixed> $parsed */
+    private static function assertStackSafe(array $parsed): void
+    {
+        foreach (['secrets', 'configs'] as $key) {
+            if (! empty($parsed[$key])) {
+                throw new RuntimeException("The Compose file has top-level {$key}, which are not supported. Use environment variables, or volume entries with inline content.");
+            }
+        }
+        foreach ((array) ($parsed['volumes'] ?? []) as $name => $volume) {
+            $device = is_array($volume) ? (string) ($volume['driver_opts']['device'] ?? '') : '';
+            if ($device !== '') {
+                throw new RuntimeException("The volume {$name} is a mount of {$device} (driver_opts.device), which is not supported. Use a plain named volume.");
+            }
+        }
     }
 
     /** @param array<string, mixed> $svc */
@@ -83,6 +100,7 @@ final class StackRenderer
                         throw new RuntimeException("The service {$name} mounts host system path {$vol['source']}, which Kubernetes does not allow.");
                     }
                 }
+                throw new RuntimeException("The service {$name} mounts the host path {$vol['source']}, which Kubernetes does not allow. Use a named volume, or a volume entry with inline content.");
             }
         }
     }
@@ -97,7 +115,7 @@ final class StackRenderer
     {
         $sub = fn (string $v): string => self::substitute($v, $variables);
         $env = self::parseEnvironment($svc['environment'] ?? [], $variables);
-        $ports = self::parsePorts($svc);
+        $ports = self::servicePorts($name, $svc);
         $command = self::parseCommand($svc['entrypoint'] ?? null, $sub);
         $arguments = self::parseCommand($svc['command'] ?? null, $sub);
 
@@ -168,7 +186,7 @@ final class StackRenderer
                     if (array_key_exists($src, NodeStackCompose::IGNORED_HOST_PATHS)) {
                         continue;
                     }
-                    if (str_starts_with($src, '/') || str_starts_with($src, '.')) {
+                    if (! self::isVolumeName($src)) {
                         $out[] = ['kind' => 'host', 'source' => $src, 'target' => $dst, 'read_only' => $ro];
                     } else {
                         $out[] = ['kind' => 'named', 'name' => $src, 'target' => $dst, 'read_only' => $ro];
@@ -181,11 +199,12 @@ final class StackRenderer
                 }
                 if (isset($entry['content']) && is_string($entry['content'])) {
                     $out[] = ['kind' => 'inline', 'target' => $target, 'content' => $entry['content']];
-                } elseif (($entry['type'] ?? 'volume') === 'volume' && filled($entry['source'] ?? null)) {
-                    $out[] = ['kind' => 'named', 'name' => (string) $entry['source'], 'target' => $target, 'read_only' => (bool) ($entry['read_only'] ?? false)];
-                } elseif (($entry['type'] ?? '') === 'bind' && filled($entry['source'] ?? null)) {
+                } elseif (in_array($entry['type'] ?? 'volume', ['volume', 'bind'], true) && filled($entry['source'] ?? null)) {
                     $src = (string) $entry['source'];
-                    if (! array_key_exists($src, NodeStackCompose::IGNORED_HOST_PATHS)) {
+                    $isNamed = ($entry['type'] ?? 'volume') === 'volume' && self::isVolumeName($src);
+                    if ($isNamed) {
+                        $out[] = ['kind' => 'named', 'name' => $src, 'target' => $target, 'read_only' => (bool) ($entry['read_only'] ?? false)];
+                    } elseif (! array_key_exists($src, NodeStackCompose::IGNORED_HOST_PATHS)) {
                         $out[] = ['kind' => 'host', 'source' => $src, 'target' => $target, 'read_only' => (bool) ($entry['read_only'] ?? false)];
                     }
                 }
@@ -195,11 +214,18 @@ final class StackRenderer
         return $out;
     }
 
+    /** Everything else is a path of the host: absolute, relative, of a home directory, or in a variable. */
+    private static function isVolumeName(string $source): bool
+    {
+        return preg_match('/\A[A-Za-z0-9][A-Za-z0-9._-]*\z/', $source) === 1;
+    }
+
     /**
      * @param  array<string, string>  $existing
+     * @param  array<string, array<string, mixed>>  $services
      * @return array<string, string>
      */
-    private static function resolveMagicVariables(string $composeRaw, array $existing): array
+    private static function resolveMagicVariables(string $composeRaw, array $existing, array $services, ?string $namespace): array
     {
         $vars = $existing;
         preg_match_all('/\$\{?(SERVICE_[A-Z0-9_]+)(?:[:-][^}]*)?\}?/', $composeRaw, $matches);
@@ -217,7 +243,98 @@ final class StackRenderer
             };
         }
 
+        // These are also declared as a bare name in the environment of a service.
+        preg_match_all('/\bSERVICE_(?:URL|FQDN)_[A-Z0-9_]+/', $composeRaw, $matches);
+        foreach (array_unique($matches[0]) as $key) {
+            // An address that Coolify made follows the port and the namespace. One that a person set stays.
+            $known = $vars[$key] ?? '';
+            if ($known === '' || ($namespace !== null && str_contains($known, '.svc.cluster.local'))) {
+                $vars[$key] = self::serviceAddress($key, $services, $namespace);
+            }
+        }
+
         return $vars;
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $services
+     * @return string A URL, or for a FQDN only its host. Empty when no service has the name.
+     */
+    private static function serviceAddress(string $key, array $services, ?string $namespace): string
+    {
+        [$kind, $service, $port] = self::addressParts($key, array_keys($services));
+        if ($service === null) {
+            return '';
+        }
+        $domain = self::declaredDomain($services[$service]);
+        if ($domain !== null) {
+            return $kind === 'URL' ? "https://{$domain}" : $domain;
+        }
+        $host = self::k8sName($service).($namespace === null ? '' : ".{$namespace}.svc.cluster.local");
+        $urlPort = $port ?? self::servicePorts($service, $services[$service])[0] ?? null;
+
+        return $kind === 'URL'
+            ? "http://{$host}".($urlPort === null ? '' : ":{$urlPort}")
+            : $host.($port === null ? '' : ":{$port}");
+    }
+
+    /**
+     * Splits SERVICE_URL_<NAME> or SERVICE_FQDN_<NAME>. The name can end in _<PORT>.
+     *
+     * @param  list<int|string>  $services
+     * @return array{0: string, 1: ?string, 2: ?int}
+     */
+    private static function addressParts(string $key, array $services): array
+    {
+        if (preg_match('/\ASERVICE_(URL|FQDN)_([A-Z0-9_]+?)(?:_(\d{1,5}))?\z/', $key, $m) !== 1) {
+            return ['', null, null];
+        }
+        $port = isset($m[3]) && (int) $m[3] >= 1 && (int) $m[3] <= 65535 ? (int) $m[3] : null;
+        $whole = isset($m[3]) ? "{$m[2]}_{$m[3]}" : $m[2];
+        foreach ([[$whole, null], [$m[2], $port]] as [$wanted, $found]) {
+            foreach ($services as $service) {
+                if (strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '_', (string) $service)) === $wanted) {
+                    return [$m[1], (string) $service, $found];
+                }
+            }
+        }
+
+        return [$m[1], null, $port];
+    }
+
+    /** The first domain in the proxy labels of a service: a Host rule of Traefik, or a site of Caddy. */
+    private static function declaredDomain(array $svc): ?string
+    {
+        foreach ((array) ($svc['labels'] ?? []) as $key => $value) {
+            if (! is_scalar($value)) {
+                continue;
+            }
+            $label = is_int($key) ? (string) $value : "{$key}={$value}";
+            if (preg_match('/\A(?:traefik\.http\.routers\.[^=]+\.rule=.*?\bHost\(`|caddy(?:_\d+)?=(?:https?:\/\/)?)([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z0-9-]+)(?:`|:|\/|,|\s|\z)/i', $label, $m) === 1) {
+                return strtolower($m[1]);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The declared ports, then the ones that only a SERVICE_URL_<NAME>_<PORT> of the service declares.
+     *
+     * @return list<int>
+     */
+    private static function servicePorts(string $name, array $svc): array
+    {
+        $ports = self::parsePorts($svc);
+        foreach ((array) ($svc['environment'] ?? []) as $key => $value) {
+            $variable = is_int($key) ? explode('=', is_string($value) ? $value : '', 2)[0] : $key;
+            [, $service, $port] = self::addressParts(trim($variable), [$name]);
+            if ($service !== null && $port !== null) {
+                $ports[] = $port;
+            }
+        }
+
+        return array_values(array_unique($ports));
     }
 
     /**
@@ -245,6 +362,13 @@ final class StackRenderer
         } else {
             foreach ($raw as $k => $v) {
                 $env[(string) $k] = $v === null ? '' : self::substitute((string) $v, $variables);
+            }
+        }
+
+        // A declaration of an address has no value, or the path that its URL ends with.
+        foreach ($env as $k => $v) {
+            if (preg_match('/\ASERVICE_(URL|FQDN)_/', (string) $k) === 1 && filled($variables[$k] ?? null) && ($v === '' || str_starts_with($v, '/'))) {
+                $env[$k] = $variables[$k].($v === '/' ? '' : $v);
             }
         }
 
