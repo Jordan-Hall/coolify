@@ -54,6 +54,15 @@ final readonly class EditTarget
         return new self($asked, $root, $route);
     }
 
+    public static function isOpenTo(User $user, int $teamId, KubernetesObject $object): bool
+    {
+        try {
+            return self::resolve($user, $teamId, $object)->route !== EditRoute::Application;
+        } catch (KubernetesException) {
+            return false;
+        }
+    }
+
     public static function isStaticPod(KubernetesObject $object): bool
     {
         return $object->api_version === 'v1' && $object->kind === 'Pod' && ($object->owner['kind'] ?? null) === 'Node' && ($object->owner['api_version'] ?? null) === 'v1';

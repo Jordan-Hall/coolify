@@ -12,6 +12,7 @@ use App\Models\InstanceSettings;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesEvent;
 use App\Models\KubernetesOperation;
+use App\Models\KubernetesRevision;
 use App\Models\Team;
 use App\Services\Kubernetes\Data\Credential;
 use App\Services\Kubernetes\Data\ObjectRef;
@@ -186,7 +187,7 @@ it('needs the role, the grant and a namespace that Coolify may write in', functi
 it('shows nothing of another namespace or team on any path', function () {
     $operation = KubernetesOperation::create(['kubernetes_cluster_id' => $this->cluster->id, 'team_id' => $this->cluster->team_id, 'object_uid' => $this->foreign['metadata']['uid'], 'kind' => 'Deployment', 'namespace' => 'bank', 'name' => 'vault', 'action' => 'restart', 'options' => []]);
     $guest = ($this->guest)(['logs', 'operate', 'terminal']);
-    $paths = fn (array $live) => [['getJson', ($this->url)($live)], ['getJson', ($this->url)($live, '/logs')], ['postJson', ($this->url)($live, '/actions/restart')],
+    $paths = fn (array $live) => [['getJson', ($this->url)($live)], ['getJson', ($this->url)($live, '/logs')], ['postJson', ($this->url)($live, '/actions/restart')], ['getJson', ($this->url)($live, '/manifest')], ['postJson', ($this->url)($live, '/edit/review')], ['postJson', ($this->url)($live, '/edit')], ['getJson', ($this->url)($live, '/revisions')], ['postJson', ($this->url)($live, '/revisions/x/undo/review')], ['postJson', ($this->url)($live, '/revisions/x/undo')],
         ['getJson', ($this->url)($live, "/operations/$operation->uuid")], ['postJson', ($this->url)($live, "/operations/$operation->uuid/cancel")]];
     foreach ([[$guest, $this->foreign], [$guest, $this->node], [Team::factory()->create(), $this->foreign], [Team::factory()->create(), $this->web]] as [$team, $live]) {
         foreach ($paths($live) as [$method, $path]) {
@@ -222,7 +223,7 @@ it('shows nothing to a token or a member of one project', function (string $role
 
 it('asks for a token, and is not there while Kubernetes is off', function () {
     $paths = [['getJson', '/api/v1/kubernetes'], ['getJson', "/api/v1/kubernetes/{$this->cluster->uuid}/objects"], ['getJson', ($this->url)($this->web)], ['getJson', ($this->url)($this->web, '/logs')],
-        ['postJson', ($this->url)($this->web, '/actions/restart')], ['getJson', ($this->url)($this->web, '/operations/x')], ['postJson', ($this->url)($this->web, '/operations/x/cancel')]];
+        ['postJson', ($this->url)($this->web, '/actions/restart')], ['getJson', ($this->url)($this->web, '/operations/x')], ['getJson', ($this->url)($this->web, '/manifest')], ['postJson', ($this->url)($this->web, '/edit/review')], ['postJson', ($this->url)($this->web, '/edit')], ['getJson', ($this->url)($this->web, '/revisions')], ['postJson', ($this->url)($this->web, '/revisions/x/undo/review')], ['postJson', ($this->url)($this->web, '/revisions/x/undo')], ['postJson', ($this->url)($this->web, '/operations/x/cancel')]];
     foreach ($paths as [$method, $path]) {
         $this->$method($path)->assertUnauthorized();
     }
@@ -333,4 +334,69 @@ it('lets agents do nothing that their token or team may not', function () {
     agent($this, ['root'], Team::factory()->create())(ListKubernetesObjects::class, [])->assertDontSee('prod');
     expect(($this->acts)())->toBeEmpty()
         ->and(AuditEvent::query()->where('event', 'mcp.tool.called')->where('metadata', 'like', '%manage_kubernetes%')->exists())->toBeTrue();
+});
+
+it('reads, reviews, edits and undoes', function () {
+    $url = ($this->url)($this->web);
+    $seen = ($this->as)(['read:sensitive', 'write'])->getJson("$url/manifest")->assertOk()->json();
+    expect($seen)->toMatchArray(['object_uid' => $this->web['metadata']['uid'], 'route' => 'direct'])->and($seen['manifest'])->toContain('replicas: 1');
+    $body = ['manifest' => str_replace('replicas: 1', 'replicas: 0', $seen['manifest']), 'version' => $seen['version']];
+    $review = ($this->as)(['read:sensitive', 'write'])->postJson("$url/edit/review", $body)->assertOk()->json();
+    expect($review['changes'])->toBe([['path' => 'spec.replicas', 'lines' => ['- replicas: 1', '+ replicas: 0']]])->and($review['warnings'])->not->toBe([]);
+    expect(($this->as)(['write'])->postJson("$url/edit/review", $body)->json('changes'))->toBe([['path' => 'spec.replicas']]);
+    ($this->as)(['write'])->postJson("$url/edit", $body)->assertConflict();
+    expect(($this->live)($this->web)['spec']['replicas'])->toBe(1);
+    ($this->as)(['write'])->postJson("$url/edit", $body + ['consent' => $review['consent']])->assertOk()->assertJson(['action' => 'edit', 'status' => 'finished']);
+    expect(($this->live)($this->web)['spec']['replicas'])->toBe(0);
+    ($this->as)(['write'])->postJson("$url/edit/review", $body)->assertConflict();
+
+    $revision = ($this->as)(['write'])->getJson("$url/revisions")->assertOk()->assertJsonMissingPath('0.before')->json('0');
+    expect($revision)->toMatchArray(['paths' => ['spec.replicas'], 'can_undo' => true]);
+    $review = ($this->as)(['write'])->postJson("$url/revisions/{$revision['uuid']}/undo/review")->assertOk()->json();
+    ($this->as)(['write'])->postJson("$url/revisions/{$revision['uuid']}/undo", ['consent' => $review['consent']])->assertOk()->assertJson(['action' => 'undo']);
+    expect(($this->live)($this->web)['spec']['replicas'])->toBe(1);
+    // It is of this object only.
+    ($this->as)(['write'])->postJson(($this->url)($this->foreign, "/revisions/{$revision['uuid']}/undo"))->assertNotFound();
+});
+
+it('takes a manifest as JSON', function () {
+    $live = ($this->live)($this->web);
+    $live['spec']['replicas'] = 3;
+    $body = ['manifest' => json_encode(['apiVersion' => 'apps/v1', 'kind' => 'Deployment', 'metadata' => ['name' => 'web', 'namespace' => 'shop', 'labels' => ['tier' => 'front']], 'spec' => $live['spec']]), 'version' => $live['metadata']['resourceVersion']];
+    expect(($this->as)(['root'])->postJson(($this->url)($this->web, '/edit/review'), $body)->assertOk()->json('changes.0.path'))->toBe('spec.replicas');
+});
+
+it('refuses an edit that it cannot read', function (array $body) {
+    ($this->as)(['write'])->postJson(($this->url)($this->web, '/edit'), $body)->assertUnprocessable();
+})->with(['nothing' => [[]], 'an object' => [['manifest' => ['kind' => 'X'], 'version' => '1']], 'no version' => [['manifest' => 'a: b']], 'bad YAML' => [['manifest' => 'a: [', 'version' => '1']]]);
+
+it('needs the write permission for an edit, and more to see values', function () {
+    foreach ([['getJson', '/manifest'], ['postJson', '/edit/review'], ['postJson', '/edit'], ['getJson', '/revisions'], ['postJson', '/revisions/x/undo/review'], ['postJson', '/revisions/x/undo']] as [$method, $path]) {
+        ($this->as)(['read', 'deploy', 'delete', 'read:sensitive'])->$method(($this->url)($this->web, $path))->assertForbidden();
+        ($this->as)(['root'], ($this->guest)(['logs']))->$method(($this->url)($this->web, $path))->assertForbidden();
+        ($this->as)(['root'], null, 'member', [['scope' => 'team', 'levels' => ['read']]])->$method(($this->url)($this->web, $path))->assertForbidden();
+    }
+    ($this->as)(['write'])->getJson(($this->url)($this->web, '/manifest'))->assertForbidden();
+});
+
+it('lets agents edit and undo, with a confirmation', function () {
+    $agent = agent($this, ['root']);
+    $input = ['cluster_uuid' => $this->cluster->uuid, 'object_uid' => $this->web['metadata']['uid']];
+    $agent(ManageKubernetes::class, $input + ['action' => 'manifest'])->assertOk()->assertSee('replicas: 1');
+    $live = ($this->live)($this->web);
+    $data = ['manifest' => "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: web, namespace: shop, labels: {tier: front}}\nspec: {replicas: 2}\n", 'version' => $live['metadata']['resourceVersion']];
+    $agent(ManageKubernetes::class, $input + ['action' => 'review_edit', 'data' => $data])->assertOk()->assertSee('replicas');
+    $data['consent'] = ($this->as)(['root'])->postJson(($this->url)($this->web, '/edit/review'), $data)->json('consent');
+    $agent(ManageKubernetes::class, $input + ['action' => 'edit', 'data' => $data])->assertHasErrors();
+    $agent(ManageKubernetes::class, $input + ['action' => 'edit', 'data' => $data, 'confirm' => true])->assertOk();
+    expect(($this->live)($this->web)['spec']['replicas'])->toBe(2);
+    $agent(ManageKubernetes::class, $input + ['action' => 'revisions'])->assertOk()->assertSee('spec.replicas');
+    $input['revision_uuid'] = KubernetesRevision::sole()->uuid;
+    $agent(ManageKubernetes::class, $input + ['action' => 'review_undo'])->assertOk();
+    $consent = ($this->as)(['root'])->postJson(($this->url)($this->web, "/revisions/{$input['revision_uuid']}/undo/review"))->json('consent');
+    $agent(ManageKubernetes::class, $input + ['action' => 'undo', 'data' => ['consent' => $consent]])->assertHasErrors();
+    $agent(ManageKubernetes::class, $input + ['action' => 'undo', 'data' => ['consent' => $consent], 'confirm' => true])->assertOk();
+    expect(($this->live)($this->web)['spec']['replicas'])->toBe(1);
+    agent($this, ['read', 'read:sensitive', 'deploy'])(ManageKubernetes::class, $input + ['action' => 'manifest'])->assertHasErrors();
+    agent($this, ['root'], Team::factory()->create())(ManageKubernetes::class, $input + ['action' => 'manifest'])->assertHasErrors()->assertDontSee('replicas');
 });

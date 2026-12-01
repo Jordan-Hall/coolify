@@ -78,10 +78,10 @@ class FakeCluster
     }
 
     /** Adds a kind, as a CustomResourceDefinition does. */
-    public function kind(string $apiVersion, string $plural, string $kind): void
+    public function kind(string $apiVersion, string $plural, string $kind, bool $namespaced = true): void
     {
         [$group, $version] = explode('/', $apiVersion);
-        $this->resources[] = new ApiResource($group, $version, $plural, $kind, true, ['create', 'delete', 'get', 'list', 'patch', 'update', 'watch'], ['status'], true);
+        $this->resources[] = new ApiResource($group, $version, $plural, $kind, $namespaced, ['create', 'delete', 'get', 'list', 'patch', 'update', 'watch'], ['status'], true);
     }
 
     public function resource(string $apiVersion, string $kind): ApiResource

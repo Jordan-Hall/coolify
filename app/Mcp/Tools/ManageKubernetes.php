@@ -44,6 +44,12 @@ class ManageKubernetes extends RestActionTool
             'cordon' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/actions/cordon', 'ability' => 'deploy', 'description' => 'let a server take no new pods'],
             'uncordon' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/actions/uncordon', 'ability' => 'deploy', 'description' => 'let a server take pods again'],
             'drain' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/actions/drain', 'ability' => 'deploy', 'confirm' => true, 'description' => 'move every pod off a server. Goes on after the answer: read it with operation'],
+            'manifest' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/manifest', 'ability' => 'write', 'description' => 'what an edit of the object changes, often its parent, with its version'],
+            'review_edit' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/edit/review', 'ability' => 'write', 'description' => 'what an edit would do. data: manifest, version'],
+            'edit' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/edit', 'ability' => 'write', 'confirm' => true, 'description' => 'data: manifest, version and the consent of the review. Show a person the warnings first'],
+            'revisions' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/revisions', 'ability' => 'write', 'description' => 'what Coolify edited of the object'],
+            'review_undo' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo/review', 'ability' => 'write', 'description' => 'what an undo would do'],
+            'undo' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo', 'ability' => 'write', 'confirm' => true, 'description' => 'take back an edit. data: the consent of the review'],
             'operation' => ['method' => 'GET', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}', 'ability' => 'read', 'description' => 'how an action goes on or ended'],
             'cancel' => ['method' => 'POST', 'path' => 'kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}/cancel', 'ability' => 'deploy', 'description' => 'stop a drain that goes on. What it did until then stays'],
         ];
@@ -54,12 +60,13 @@ class ManageKubernetes extends RestActionTool
         return [
             'cluster_uuid' => 'Cluster UUID.',
             'object_uid' => 'The uid of the object.',
+            'revision_uuid' => 'The uuid of an edit (review_undo, undo).',
             'operation_uuid' => 'The uuid of the answer to an action (operation, cancel).',
         ];
     }
 
     protected function dataDescription(): string
     {
-        return 'replicas (scale), key and value (label), orphan (delete).';
+        return 'replicas (scale), key and value (label), orphan (delete), manifest and version (review_edit, edit), consent (edit, undo).';
     }
 }

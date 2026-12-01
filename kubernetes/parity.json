@@ -321,6 +321,11 @@
             "for": "pods",
             "phase": "8d",
             "text": "Failover, instead of the setting of a v5 cluster"
+        },
+        "owner-aware-edit-of-any-object": {
+            "for": "pods",
+            "phase": "3b",
+            "text": "Edit the parent of any object with a form or YAML, after a review, with a record and an undo"
         }
     },
     "items": {
@@ -493,7 +498,9 @@
         "API GET api/v1/kubernetes/{cluster_uuid}/objects": "cluster-actions-on-any-object",
         "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}": "cluster-actions-on-any-object",
         "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/logs": "live-pod-logs-previous-container-search-and-down",
+        "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/manifest": "owner-aware-edit-of-any-object",
         "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}": "cluster-actions-on-any-object",
+        "API GET api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/revisions": "owner-aware-edit-of-any-object",
         "API GET api/v1/nodes": "v5-nodes-unchanged-same-function-exists-for-kube",
         "API GET api/v1/nodes/{uuid}": "v5-nodes-unchanged-same-function-exists-for-kube",
         "API GET api/v1/notifications/discord": "existing-channels-with-new-cluster-events",
@@ -760,7 +767,11 @@
         "API POST api/v1/gitlab-apps": "existing-git-sources-and-webhooks-used-by-build",
         "API POST api/v1/internal/sentinel/control/events": "kubelink-health-version-and-logs-host-metrics-co",
         "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/actions/{action}": "cluster-actions-on-any-object",
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/edit": "owner-aware-edit-of-any-object",
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/edit/review": "owner-aware-edit-of-any-object",
         "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/operations/{operation_uuid}/cancel": "cluster-actions-on-any-object",
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo": "owner-aware-edit-of-any-object",
+        "API POST api/v1/kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo/review": "owner-aware-edit-of-any-object",
         "API POST api/v1/mcp/disable": "shared-instance-function-unchanged",
         "API POST api/v1/mcp/enable": "shared-instance-function-unchanged",
         "API POST api/v1/nodes/{uuid}/image-cleanup": "server-settings-and-agent-on-a-cluster-server",
@@ -1163,6 +1174,12 @@
         "Screen KubernetesCluster/Attach::connect": "attach-a-cluster-that-runs",
         "Screen KubernetesCluster/Attach::discover": "attach-a-cluster-that-runs",
         "Screen KubernetesCluster/Index": "attach-a-cluster-that-runs",
+        "Screen KubernetesCluster/ObjectEdit": "owner-aware-edit-of-any-object",
+        "Screen KubernetesCluster/ObjectEdit::apply": "owner-aware-edit-of-any-object",
+        "Screen KubernetesCluster/ObjectEdit::applyUndo": "owner-aware-edit-of-any-object",
+        "Screen KubernetesCluster/ObjectEdit::open": "owner-aware-edit-of-any-object",
+        "Screen KubernetesCluster/ObjectEdit::reload": "owner-aware-edit-of-any-object",
+        "Screen KubernetesCluster/ObjectEdit::reviewUndo": "owner-aware-edit-of-any-object",
         "Screen KubernetesCluster/ObjectFiles": "file-browser-through-exec-and-streaming-copy-rea",
         "Screen KubernetesCluster/ObjectFiles::_finishUpload": "file-browser-through-exec-and-streaming-copy-rea",
         "Screen KubernetesCluster/ObjectFiles::_removeUpload": "file-browser-through-exec-and-streaming-copy-rea",

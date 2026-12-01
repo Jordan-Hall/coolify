@@ -15428,6 +15428,293 @@ paths:
       security:
         -
           bearerAuth: []
+  '/kubernetes/{cluster_uuid}/objects/{object_uid}/manifest':
+    get:
+      tags:
+        - Kubernetes
+      summary: 'Get manifest'
+      description: 'Get the object that an edit of this object changes, which is often its parent. It needs the write and the read:sensitive permission. The values of a Secret are hidden, and stay when they are sent back like this.'
+      operationId: get-kubernetes-manifest
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: object_uid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'The manifest and its version.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          description: 'Not allowed for the token, the user or the team, or in this namespace.'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: 'The object changed, the cluster refused it, or the warnings were not agreed to.'
+        '422':
+          $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/{cluster_uuid}/objects/{object_uid}/edit/review':
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Review edit'
+      description: 'Ask the cluster what an edit would do. Nothing changes. Values are shown only with the read:sensitive permission.'
+      operationId: review-kubernetes-edit
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: object_uid
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              properties:
+                manifest:
+                  description: 'The whole object, as YAML or JSON.'
+                  type: string
+                version:
+                  description: 'The version that was read. An edit of another version is refused.'
+                  type: string
+              type: object
+      responses:
+        '200':
+          description: 'The changes, the warnings and the consent.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          description: 'Not allowed for the token, the user or the team, or in this namespace.'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: 'The object changed, the cluster refused it, or the warnings were not agreed to.'
+        '422':
+          $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/{cluster_uuid}/objects/{object_uid}/edit':
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Edit object'
+      description: 'Edit an object of a cluster. With warnings it needs the consent of the review that shows them. Coolify keeps the edit, so that it can be undone.'
+      operationId: edit-kubernetes-object
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: object_uid
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              properties:
+                manifest:
+                  description: 'The whole object, as YAML or JSON.'
+                  type: string
+                version:
+                  description: 'The version that was read. An edit of another version is refused.'
+                  type: string
+                consent:
+                  description: 'The consent of the review, when it has warnings.'
+                  type: string
+              type: object
+      responses:
+        '200':
+          description: 'It was done.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          description: 'Not allowed for the token, the user or the team, or in this namespace.'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: 'The object changed, the cluster refused it, or the warnings were not agreed to.'
+        '422':
+          $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/{cluster_uuid}/objects/{object_uid}/revisions':
+    get:
+      tags:
+        - Kubernetes
+      summary: 'List edits'
+      description: 'List what Coolify edited of the object, last first.'
+      operationId: list-kubernetes-revisions
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: object_uid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'The edits.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          description: 'Not allowed for the token, the user or the team, or in this namespace.'
+        '404':
+          $ref: '#/components/responses/404'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo/review':
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Review undo'
+      description: 'Ask the cluster what an undo would do. Nothing changes.'
+      operationId: review-kubernetes-undo
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: object_uid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: revision_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'The changes, the warnings and the consent.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          description: 'Not allowed for the token, the user or the team, or in this namespace.'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: 'The object changed, the cluster refused it, or the warnings were not agreed to.'
+        '422':
+          $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
+  '/kubernetes/{cluster_uuid}/objects/{object_uid}/revisions/{revision_uuid}/undo':
+    post:
+      tags:
+        - Kubernetes
+      summary: 'Undo edit'
+      description: 'Take back what an edit changed. What others changed since then stays.'
+      operationId: undo-kubernetes-edit
+      parameters:
+        -
+          name: cluster_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: object_uid
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: revision_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              properties:
+                consent:
+                  description: 'The consent of the review, when it has warnings.'
+                  type: string
+              type: object
+      responses:
+        '200':
+          description: 'It was undone.'
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          description: 'Not allowed for the token, the user or the team, or in this namespace.'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: 'The object changed, the cluster refused it, or the warnings were not agreed to.'
+        '422':
+          $ref: '#/components/responses/422'
+      security:
+        -
+          bearerAuth: []
   /notifications/email:
     get:
       tags:
