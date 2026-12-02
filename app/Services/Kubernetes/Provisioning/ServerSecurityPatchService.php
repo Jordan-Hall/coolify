@@ -264,11 +264,14 @@ final class ServerSecurityPatchService
                 }
             }
 
+            $audit = is_array($server->security_audit) ? $server->security_audit : [];
             $update = ['status' => $uncordonError !== null ? 'error' : $previousStatus];
             if ($uncordonError !== null) {
-                $update['security_audit'] = array_merge(is_array($server->security_audit) ? $server->security_audit : [], [
-                    'uncordon_error' => $uncordonError,
-                ]);
+                $audit['uncordon_error'] = $uncordonError;
+                $update['security_audit'] = $audit;
+            } elseif (array_key_exists('uncordon_error', $audit)) {
+                unset($audit['uncordon_error']);
+                $update['security_audit'] = $audit;
             }
             $server->update($update);
 

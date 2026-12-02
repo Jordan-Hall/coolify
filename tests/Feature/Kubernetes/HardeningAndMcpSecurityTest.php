@@ -21,6 +21,7 @@ use App\Services\Kubernetes\Access\Ability;
 use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\Database\DatabaseEngine;
+use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\Observability\GithubRunnerService;
 use App\Services\Kubernetes\Observability\LogCollectorService;
@@ -221,6 +222,25 @@ it('blocks SSH option injection, enforces host key pins, and preserves operator-
     ]);
     ServerSecurityPatchService::patchOneDrainedServer($server->fresh(), ['openssl']);
     expect(data_get($this->world->fake->get(new ObjectRef('v1', 'Node', 'node-1')), 'spec.unschedulable', false))->toBeTrue();
+
+    $server->update(['status' => 'error', 'security_audit' => ['uncordon_error' => 'prior transient failure']]);
+    app()->instance(ServerSshRunner::class, new class implements ServerSshRunner
+    {
+        public function probe(KubernetesServer $server): array
+        {
+            return ['ssh_host_key_fingerprint' => 'SHA256:pin1', 'os_info' => ['os' => 'Ubuntu', 'kernel' => '6.8', 'k3s_ready' => true]];
+        }
+
+        public function patchPackages(KubernetesServer $server, array $packages = []): array
+        {
+            throw new KubernetesException(ErrorCode::Unreachable, 'ssh timeout');
+        }
+    });
+    expect(fn () => ServerSecurityPatchService::patchOneDrainedServer($server->fresh(), ['openssl']))
+        ->toThrow(KubernetesException::class, 'ssh timeout');
+    expect($server->fresh()->status)->toBe('validated');
+    expect(array_key_exists('uncordon_error', $server->fresh()->security_audit ?? []))->toBeFalse();
+    expect(data_get($this->world->fake->get(new ObjectRef('v1', 'Node', 'node-1')), 'spec.unschedulable', false))->toBeFalse();
 });
 
 it('re-evaluates stale scans against current policy, prevents scan pod label forgery, isolates MySQL/ClickHouse imports, and fixes B6-B10', function () {
@@ -305,6 +325,8 @@ it('re-evaluates stale scans against current policy, prevents scan pod label for
     expect($chCmd)
         ->toContain('CREATE USER ${imp_user}')
         ->toContain('GRANT ALL ON new_ch.*')
+        ->toContain('--config-file "$ch_cfg"')
+        ->not->toContain('--password "$imp_pwd"')
         ->not->toContain('else');
     expect(DatabaseEngine::Clickhouse->secretEnv(['username' => 'u', 'password' => 'p', 'database' => 'd']))
         ->toHaveKey('CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT', '1');
@@ -402,6 +424,20 @@ it('re-evaluates stale scans against current policy, prevents scan pod label for
         ->toContain('echo ready')
         ->not->toContain('coolify-custom-init.sh');
 
+    $badYamlInit = CloudInitScript::forceCreate([
+        'uuid' => (string) Str::uuid(),
+        'team_id' => $this->world->team->id,
+        'name' => 'bad-yaml-init',
+        'script' => "#cloud-config\nusers:\n  - name: bob\n",
+    ]);
+    expect(fn () => K3sBootstrapService::provisionK3sCluster($this->world->team, [
+        'name' => 'bad-yaml-k3s',
+        'cloud_provider_token_uuid' => $token->uuid,
+        'cloud_init_script_uuid' => $badYamlInit->uuid,
+        'control_plane_count' => 1,
+        'worker_count' => 0,
+    ]))->toThrow(KubernetesException::class, 'unsupported key(s): users');
+
     ServerSecurityPatchService::deployHostSecurityCollector($this->world->cluster);
     $collectorPod = $this->world->fake->put([
         'apiVersion' => 'v1',
@@ -436,7 +472,10 @@ it('re-evaluates stale scans against current policy, prevents scan pod label for
     $privDigest = 'sha256:'.str_repeat('d', 64);
     $scanPriv = SecurityScanService::scanWorkload($this->world->workload->fresh(), $privDigest);
     $pullSecretName = 'coolify-scan-pull-'.substr($scanPriv->grype_job_name, strlen('coolify-grype-'));
-    expect($this->world->fake->get(new ObjectRef('v1', 'Secret', $pullSecretName, 'shop'))['type'])->toBe('kubernetes.io/dockerconfigjson');
+    $pullSecret = $this->world->fake->get(new ObjectRef('v1', 'Secret', $pullSecretName, 'shop'));
+    expect($pullSecret['type'])->toBe('kubernetes.io/dockerconfigjson');
+    expect($pullSecret['metadata']['ownerReferences'][0]['kind'])->toBe('Job');
+    expect($pullSecret['metadata']['ownerReferences'][0]['name'])->toBe($scanPriv->grype_job_name);
 
     $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $scanPriv->grype_job_name, 'shop'), fn (array $j): array => [
         ...$j,

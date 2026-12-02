@@ -266,6 +266,11 @@ final class K3sBootstrapService
                 if (! is_array($parsed)) {
                     throw new KubernetesException(ErrorCode::Invalid, 'Custom #cloud-config script must be a YAML mapping.');
                 }
+                $allowedKeys = ['package_update', 'packages', 'ssh_authorized_keys', 'write_files', 'runcmd'];
+                $unsupported = array_values(array_diff(array_keys($parsed), $allowedKeys));
+                if ($unsupported !== []) {
+                    throw new KubernetesException(ErrorCode::Invalid, 'Custom #cloud-config contains unsupported key(s): '.implode(', ', $unsupported).'. Allowed keys: '.implode(', ', $allowedKeys).'.');
+                }
                 if (isset($parsed['packages']) && is_array($parsed['packages'])) {
                     $config['packages'] = array_values($parsed['packages']);
                 }

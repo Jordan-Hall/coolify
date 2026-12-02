@@ -454,12 +454,15 @@ enum DatabaseEngine: string
 
         return "{$guard}random() { od -An -N12 -tx1 /dev/urandom | tr -d ' \\n'; }\n"
             ."imp_user=\"coolify_imp_\$(random)\"\nimp_pwd=\$(random)\n"
-            ."cleanup() { {$this->clickhouse($host)} --query \"DROP USER IF EXISTS \${imp_user}\" >/dev/null 2>&1 || true; }\n"
+            ."ch_cfg=/work/ch-restore.xml\n"
+            ."cleanup() { rm -f \"\$ch_cfg\"; {$this->clickhouse($host)} --query \"DROP USER IF EXISTS \${imp_user}\" >/dev/null 2>&1 || true; }\n"
             ."trap 'code=\$?; cleanup; exit \"\$code\"' EXIT\n"
             ."{$this->clickhouse($host)} --query {$create}\n"
             ."{$this->clickhouse($host)} --query \"CREATE USER \${imp_user} IDENTIFIED WITH plaintext_password BY '\${imp_pwd}'\"\n"
             ."{$this->clickhouse($host)} --query \"GRANT ALL ON {$target}.* TO \${imp_user}\"\n"
-            ."clickhouse-client --host {$host} --port {$this->ports()['native']} --user \"\$imp_user\" --password \"\$imp_pwd\" --database {$target} --multiquery < ".self::SQL_PATH;
+            ."umask 077\n"
+            ."printf '<config><user>%s</user><password>%s</password></config>\\n' \"\$imp_user\" \"\$imp_pwd\" > \"\$ch_cfg\"\n"
+            ."clickhouse-client --host {$host} --port {$this->ports()['native']} --config-file \"\$ch_cfg\" --database {$target} --multiquery < ".self::SQL_PATH;
     }
 
     /** Only the namespaces of the source database are restored, renamed to the target. */

@@ -71,6 +71,26 @@ final class SecurityScanService
 
         ObjectApplier::applyOrFail($workload->cluster, $manifests);
 
+        if ($pullSecretName !== null) {
+            try {
+                $liveGrype = app(KubernetesGateway::class)->read($workload->cluster, new ObjectRef('batch/v1', 'Job', $grypeJob, $ns));
+                $grypeUid = (string) ($liveGrype['metadata']['uid'] ?? '');
+                if ($grypeUid !== '') {
+                    $ownedSecret = $manifests[0];
+                    $ownedSecret['metadata']['ownerReferences'] = [[
+                        'apiVersion' => 'batch/v1',
+                        'kind' => 'Job',
+                        'name' => $grypeJob,
+                        'uid' => $grypeUid,
+                        'controller' => false,
+                        'blockOwnerDeletion' => false,
+                    ]];
+                    ObjectApplier::applyOrFail($workload->cluster, [$ownedSecret]);
+                }
+            } catch (KubernetesException) {
+            }
+        }
+
         $cluster = $workload->cluster()->firstOrFail();
         $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
         $policy = is_array($cfg['image_scanning'] ?? null) ? $cfg['image_scanning'] : [];
