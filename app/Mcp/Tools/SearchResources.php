@@ -6,8 +6,11 @@ use App\Mcp\Concerns\BuildsResponse;
 use App\Mcp\Concerns\ResolvesTeam;
 use App\Models\Application;
 use App\Models\Environment;
+use App\Models\KubernetesCluster;
+use App\Models\KubernetesObject;
 use App\Models\Project;
 use App\Models\Service;
+use App\Services\Kubernetes\Access\KubernetesAccess;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -45,7 +48,7 @@ class SearchResources extends Tool
         $limit = max(1, min(50, (int) ($request->get('limit') ?? 25)));
 
         $types = $request->get('types');
-        $allowed = ['application', 'service', 'database', 'server', 'project'];
+        $allowed = ['application', 'service', 'database', 'server', 'project', ...(kubernetesEnabled() ? ['kubernetes_cluster', 'kubernetes_workload', 'kubernetes_pod'] : [])];
         if ($types !== null) {
             if (! is_string($types) && ! is_array($types)) {
                 return $this->mcpError($request, 'types must be a comma-separated string or omitted.');
@@ -55,7 +58,7 @@ class SearchResources extends Tool
                 : array_filter(array_map('trim', explode(',', $types)));
             $typesList = array_values(array_intersect($typesList, $allowed));
             if ($typesList === []) {
-                return $this->mcpError($request, 'types must include application, service, database, server, and/or project.');
+                return $this->mcpError($request, 'types must include one or more of: '.implode(', ', $allowed).'.');
             }
         } else {
             $typesList = $allowed;
@@ -96,6 +99,34 @@ class SearchResources extends Tool
                     'ip' => $s->ip,
                     'match' => 'name_ip_or_uuid',
                 ]));
+        }
+
+        // The clusters of a team follow the same rule as its servers.
+        $access = app(KubernetesAccess::class);
+        $clusters = kubernetesEnabled() && $this->coversTeam($request, $teamId)
+            ? $access->clusters($teamId)->get()->keyBy('id') : collect();
+        $escaped = '%'.KubernetesObject::escapeLike(mb_strtolower($needle)).'%';
+        if (in_array('kubernetes_cluster', $typesList, true)) {
+            $clusters->filter(fn (KubernetesCluster $cluster): bool => $cluster->uuid === $needle || str_contains(mb_strtolower($cluster->name), mb_strtolower($needle)))
+                ->take($limit)->each(fn (KubernetesCluster $cluster) => $results->push([
+                    'type' => 'kubernetes_cluster', 'uuid' => $cluster->uuid, 'name' => $cluster->name,
+                    'status' => $cluster->statusBadge()[0], 'match' => 'name_or_uuid',
+                ]));
+        }
+        foreach (['kubernetes_workload', 'kubernetes_pod'] as $type) {
+            if ($clusters->isNotEmpty() && in_array($type, $typesList, true)) {
+                $access->objects($teamId, $clusters)
+                    ->when($type === 'kubernetes_pod', fn ($q) => $q->pods(), fn ($q) => $q->workloads()->whereNot('kind', 'Pod'))
+                    ->where(fn ($q) => $q->where('uid', $needle)->orWhereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$escaped]))
+                    ->orderBy('name')->limit($limit)->get()
+                    ->each(fn (KubernetesObject $object) => $results->push([
+                        'type' => $type, 'uuid' => $object->uid, 'name' => $object->name, 'kind' => $object->kind, 'namespace' => $object->namespace,
+                        'cluster_uuid' => $clusters[$object->kubernetes_cluster_id]->uuid, 'cluster_name' => $clusters[$object->kubernetes_cluster_id]->name,
+                        // While the cluster does not answer nobody knows how it is.
+                        'status' => $clusters[$object->kubernetes_cluster_id]->is_connected === false ? 'Unknown' : $object->statusLabel(),
+                        'ownership' => $object->ownership->value, 'owner' => $object->ownerLabel(), 'match' => 'name_or_uid',
+                    ]));
+            }
         }
 
         if (in_array('application', $typesList, true)) {

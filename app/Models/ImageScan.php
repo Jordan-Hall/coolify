@@ -19,6 +19,7 @@ class ImageScan extends BaseModel
 
     protected $fillable = [
         'server_id',
+        'kubernetes_cluster_id',
         'image_sbom_id',
         'image_id',
         'repo_digest',
@@ -29,6 +30,7 @@ class ImageScan extends BaseModel
         'status',
         'error_code',
         'error_context',
+        'scanner_metadata',
         'summary',
         'findings',
         'candidates',
@@ -45,6 +47,7 @@ class ImageScan extends BaseModel
             'status' => ImageScanStatus::class,
             'error_code' => ImageScanErrorCode::class,
             'error_context' => 'array',
+            'scanner_metadata' => 'array',
             'summary' => 'array',
             'findings' => 'array',
             'candidates' => 'array',
@@ -135,6 +138,11 @@ class ImageScan extends BaseModel
     public function server(): BelongsTo
     {
         return $this->belongsTo(Server::class);
+    }
+
+    public function kubernetesCluster(): BelongsTo
+    {
+        return $this->belongsTo(KubernetesCluster::class, 'kubernetes_cluster_id');
     }
 
     public function sbom(): BelongsTo

@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\InstanceSettings;
-use App\Models\Server;
 use App\Models\Team;
 use App\Notifications\Internal\GeneralNotification;
 use Carbon\CarbonInterface;
@@ -69,7 +68,7 @@ class AutoUpdateNotifier
         [$step, $message, $writtenAt] = array_pad(explode('|', trim($status)), 3, '');
         if ($step === 'error' && self::isWrittenDuringAttempt($writtenAt, $startedAt)) {
             if (self::claimAttempt($settings, $targetVersion)
-                && ! self::notifyFailure("the upgrade to {$targetVersion} stopped with this error: {$message}. Log: /data/coolify/source/upgrade-*.log")) {
+                && ! self::notifyFailure("the upgrade to {$targetVersion} stopped with this error: {$message}. Log: ".CoolifyUpgradeStatus::logLocation())) {
                 self::restoreAttempt($targetVersion, $startedAt);
             }
 
@@ -78,7 +77,7 @@ class AutoUpdateNotifier
 
         $timedOut = ! $startedAt || $startedAt->lt(now()->subMinutes(self::RESULT_TIMEOUT_MINUTES));
         if ($timedOut && ! CoolifyUpgradeStatus::isRunning($status) && self::claimAttempt($settings, $targetVersion)
-            && ! self::notifyFailure("Coolify {$targetVersion} did not start within ".self::RESULT_TIMEOUT_MINUTES." minutes. Coolify {$runningVersion} is still running. Log: /data/coolify/source/upgrade-*.log")) {
+            && ! self::notifyFailure("Coolify {$targetVersion} did not start within ".self::RESULT_TIMEOUT_MINUTES." minutes. Coolify {$runningVersion} is still running. Log: ".CoolifyUpgradeStatus::logLocation())) {
             self::restoreAttempt($targetVersion, $startedAt);
         }
     }
@@ -102,9 +101,7 @@ class AutoUpdateNotifier
     private static function readUpgradeStatus(): string
     {
         try {
-            $server = Server::find(0);
-
-            return $server ? (string) instant_remote_process(['cat '.CoolifyUpgradeStatus::FILE.' 2>/dev/null || true'], $server, false) : '';
+            return CoolifyUpgradeStatus::read();
         } catch (\Throwable $e) {
             Log::warning('Could not read the upgrade status', ['error' => $e->getMessage()]);
 

@@ -8,6 +8,7 @@ use App\Models\ScheduledDatabaseBackup;
 use App\Models\Server;
 use App\Models\StandaloneDocker;
 use App\Models\StandalonePostgresql;
+use App\Support\Kubernetes\CoreDatabase;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Validate;
@@ -19,7 +20,8 @@ class SettingsBackup extends Component
 
     public InstanceSettings $settings;
 
-    public Server $server;
+    /** Null on Kubernetes, where no server runs Coolify. */
+    public ?Server $server = null;
 
     public ?StandalonePostgresql $database = null;
 
@@ -39,7 +41,7 @@ class SettingsBackup extends Component
             return redirect()->route('dashboard');
         }
         $settings = instanceSettings();
-        $this->server = Server::findOrFail(0);
+        $this->server = config('constants.kubernetes.enabled') ? null : Server::findOrFail(0);
         // The instance database is always id 0; a team database can also be named coolify-db.
         $this->database = StandalonePostgresql::find(0);
         $s3s = S3Storage::whereTeamId(0)->get() ?? [];
@@ -51,7 +53,7 @@ class SettingsBackup extends Component
                 $this->database->save();
             }
             $this->backup = $this->database->scheduledBackups->first();
-            if ($this->backup && ! $this->server->isFunctional()) {
+            if ($this->backup && $this->server && ! $this->server->isFunctional()) {
                 $this->backup->enabled = false;
                 $this->backup->save();
             }
@@ -67,9 +69,9 @@ class SettingsBackup extends Component
             $this->authorize('update', $this->settings);
             $this->database = StandalonePostgresql::find(0);
             if (! $this->database) {
-                $server = Server::findOrFail(0);
-                $out = instant_remote_process(['docker inspect coolify-db'], $server);
-                $envs = format_docker_envs_to_json($out);
+                $envs = config('constants.kubernetes.enabled')
+                    ? (new CoreDatabase)->environment()
+                    : format_docker_envs_to_json(instant_remote_process(['docker inspect coolify-db'], Server::findOrFail(0)));
                 $this->database = new StandalonePostgresql;
                 $this->database->forceFill([
                     'id' => 0,

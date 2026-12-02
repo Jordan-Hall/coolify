@@ -1,0 +1,25 @@
+{{- if not .Values.storage.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "coolify.claimName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" (dict "root" . "component" "storage") | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: {{- toYaml .Values.storage.accessModes | nindent 4 }}
+  {{- with .Values.storage.className }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests: {storage: {{ .Values.storage.size }}}
+{{- end }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "coolify.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" (dict "root" . "component" "config") | nindent 4 }}
+automountServiceAccountToken: false

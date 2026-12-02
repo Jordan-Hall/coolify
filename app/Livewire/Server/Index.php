@@ -33,6 +33,7 @@ class Index extends Component
     {
         return view('livewire.server.index', [
             'clusterServersEnabled' => nodesEnabled(),
+            'kubernetesEnabled' => kubernetesEnabled(),
         ]);
     }
 }

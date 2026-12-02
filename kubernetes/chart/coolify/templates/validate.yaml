@@ -1,0 +1,8 @@
+{{- if not (has .Values.owner (list "helm" "coolifyctl")) }}{{ fail "owner must be helm or coolifyctl" }}{{ end }}
+{{- if and (not .Values.postgresql.enabled) (not .Values.postgresql.external.host) }}{{ fail "postgresql.external.host is required when postgresql.enabled is false" }}{{ end }}
+{{- if and (not .Values.redis.enabled) (not .Values.redis.external.host) }}{{ fail "redis.external.host is required when redis.enabled is false" }}{{ end }}
+{{- if and .Values.ingress.enabled (not .Values.domain) }}{{ fail "domain is required when ingress.enabled is true" }}{{ end }}
+{{- $replicas := list (int .Values.web.replicas) (int .Values.worker.replicas) (int .Values.realtime.replicas) }}
+{{- if and (gt (int (max (index $replicas 0) (index $replicas 1) (index $replicas 2))) 1) (not (has "ReadWriteMany" .Values.storage.accessModes)) (not .Values.storage.existingClaim) }}
+{{- fail "more than one replica needs storage.accessModes [ReadWriteMany] and a storage class that supports it" }}
+{{- end }}

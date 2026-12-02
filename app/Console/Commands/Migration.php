@@ -12,13 +12,15 @@ class Migration extends Command
 
     public function handle()
     {
-        if (config('constants.migration.is_migration_enabled')) {
+        if (config('constants.migration.is_migration_enabled') && ! config('constants.kubernetes.enabled')) {
             $this->info('Migration is enabled on this server.');
             $this->call('migrate', ['--force' => true, '--isolated' => true]);
-            exit(0);
+
+            return self::SUCCESS;
         } else {
             $this->info('Migration is disabled on this server.');
-            exit(0);
+
+            return self::SUCCESS;
         }
     }
 }

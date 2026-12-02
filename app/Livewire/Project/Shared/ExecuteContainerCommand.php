@@ -333,7 +333,7 @@ class ExecuteContainerCommand extends Component
     /**
      * Stop the terminal "connecting…" state and show why. The terminal also shows the toast.
      */
-    private function failTerminalSession(string $message): void
+    protected function failTerminalSession(string $message): void
     {
         $this->dispatch(Terminal::SESSION_FAILED_EVENT, message: $message)->to(Terminal::class);
     }

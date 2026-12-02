@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Mcp\Concerns\BuildsResponse;
+use App\Mcp\Concerns\CallsRestApi;
 use App\Mcp\Concerns\ChecksTokenAbilities;
 use App\Mcp\Concerns\ResolvesResource;
 use App\Mcp\Concerns\ResolvesTeam;
@@ -22,9 +23,10 @@ class GetLogs extends Tool
 {
     protected string $name = 'get_logs';
 
-    protected string $description = 'Fetch recent container logs for an application, database, service, or service child. Requires read:sensitive ability. Output is best-effort redacted (not a guarantee). Multi-container services require resource=service_application|service_database. Requires a running container on a reachable server. On failure returns structured reason + next_tools (DB-only follow-ups). Default 100 lines, max 500.';
+    protected string $description = 'Fetch recent container logs for an application, database, service, service child, or Kubernetes pod or workload (cluster_uuid + uuid). Requires read:sensitive ability. Output is best-effort redacted (not a guarantee). Multi-container services require resource=service_application|service_database. Requires a running container on a reachable server. On failure returns structured reason + next_tools (DB-only follow-ups). Default 100 lines, max 500.';
 
     use BuildsResponse;
+    use CallsRestApi;
     use ChecksTokenAbilities;
     use ResolvesResource;
     use ResolvesTeam;
@@ -49,8 +51,11 @@ class GetLogs extends Tool
         $uuid = $request->get('uuid');
         $parentUuid = $request->get('parent_uuid');
 
+        if (in_array($resourceType, ['kubernetes_pod', 'kubernetes_workload'], true)) {
+            return $this->kubernetesLogs($request, $resourceType, $uuid);
+        }
         if (! is_string($resourceType) || ! $this->isValidResourceType($resourceType, $this->logResourceTypes)) {
-            return $this->mcpError($request, 'resource must be one of: application, database, service, service_application, service_database.');
+            return $this->mcpError($request, 'resource must be one of: application, database, service, service_application, service_database, kubernetes_pod, kubernetes_workload.');
         }
         if (! is_string($uuid) || $uuid === '') {
             return $this->mcpError($request, 'uuid argument is required.');
@@ -115,6 +120,34 @@ class GetLogs extends Tool
             'logs' => $logs,
             'redacted' => true,
         ]), ['resource_uuid' => $uuid]);
+    }
+
+    private function kubernetesLogs(Request $request, string $resourceType, mixed $uuid): Response
+    {
+        $clusterUuid = $request->get('cluster_uuid');
+        $container = $request->get('container');
+        try {
+            $result = $this->callRestApi('GET', 'kubernetes/{cluster_uuid}/objects/{uuid}/logs', ['cluster_uuid' => $clusterUuid, 'uuid' => $uuid], [
+                'lines' => $this->normalizeMcpLogLines($request->get('lines')),
+                'show_timestamps' => parseLogTimestampFlag($request->get('show_timestamps')) ? 1 : 0,
+            ] + (is_string($container) ? ['container' => $container] : []));
+        } catch (\InvalidArgumentException $exception) {
+            return $this->mcpError($request, $exception->getMessage());
+        }
+        $body = $result['body'];
+        $context = ['resource_uuid' => $uuid, 'cluster_uuid' => $clusterUuid, 'status' => $result['status']];
+        if ($result['status'] >= 400) {
+            return $this->mcpError($request, (string) ($body['message'] ?? 'Request failed.'), $context);
+        }
+
+        return $this->mcpSuccess($request, $this->respond([
+            'ok' => true,
+            'resource' => $resourceType,
+            'uuid' => $uuid,
+            'logs' => $this->redactLogText($body['logs']),
+            'errors' => array_map(fn (string $error): string => $this->redactLogText($error), $body['errors']),
+            'redacted' => true,
+        ]), $context);
     }
 
     /**
@@ -341,9 +374,11 @@ class GetLogs extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'resource' => $schema->string()->description('application | database | service | service_application | service_database')->required(),
+            'resource' => $schema->string()->description('application | database | service | service_application | service_database | kubernetes_pod | kubernetes_workload')->required(),
             'uuid' => $schema->string()->description('Resource UUID.')->required(),
             'parent_uuid' => $schema->string()->description('Optional parent service UUID for service_application / service_database.'),
+            'cluster_uuid' => $schema->string()->description('Cluster UUID. Required for kubernetes_pod and kubernetes_workload.'),
+            'container' => $schema->string()->description('Container of a Kubernetes pod. The main one when it is left out.'),
             'lines' => $schema->integer()->description('Number of log lines (default 100, max 500).'),
             'show_timestamps' => $schema->boolean()->description('Include timestamps in log output.'),
         ];

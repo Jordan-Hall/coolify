@@ -3,6 +3,7 @@
 namespace App\Livewire\Destination;
 
 use App\Models\Server;
+use App\Services\Kubernetes\Access\KubernetesAccess;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -25,6 +26,6 @@ class Index extends Component
 
     public function render()
     {
-        return view('livewire.destination.index');
+        return view('livewire.destination.index', ['namespaces' => app(KubernetesAccess::class)->teamDestinations(auth()->user(), currentTeam()->id)]);
     }
 }

@@ -1,0 +1,41 @@
+{{- $name := include "coolify.name" . }}
+{{- $arg := dict "root" . "component" "kubelink" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-kubelink
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+spec:
+  # Every client must see the same copy of the cluster, so there is one. A new one is ready before the old one stops.
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {{- include "coolify.selector" $arg | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "coolify.labels" $arg | nindent 8 }}
+      annotations: {{- include "coolify.podAnnotations" $arg | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: 30
+      {{- include "coolify.podSettings" $arg | nindent 6 }}
+      initContainers: {{- include "coolify.awaitSchema" $arg | nindent 8 }}
+      containers:
+        - name: kubelink
+          {{- include "coolify.container" (dict "root" . "role" "kubelink") | nindent 10 }}
+          {{- include "coolify.run" (dict "run" (list "php" "artisan" "kubelink:run")) | nindent 10 }}
+          ports:
+            - {name: kubelink, containerPort: 7090}
+          readinessProbe:
+            httpGet: {path: /health, port: kubelink}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: kubelink}
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            failureThreshold: 4
+          resources: {{- toYaml .Values.kubelink.resources | nindent 12 }}
+      volumes: {{- include "coolify.volumes" $arg | nindent 8 }}

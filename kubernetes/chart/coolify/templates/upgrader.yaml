@@ -1,0 +1,141 @@
+{{- define "coolify.upgradeJob" }}
+{{- $arg := dict "root" . "component" "upgrade" "serviceAccount" (printf "%s-upgrade" (include "coolify.name" .)) }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "coolify.name" . }}-upgrade-__ID__
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+spec:
+  # A stopped upgrade needs a decision, so it never starts again by itself.
+  backoffLimit: 0
+  activeDeadlineSeconds: 5400
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata:
+      labels: {{- include "coolify.labels" $arg | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- include "coolify.podSettings" $arg | nindent 6 }}
+      initContainers:
+        {{- include "coolify.prepare" . | nindent 8 }}
+      containers:
+        - name: upgrade
+          {{- include "coolify.container" (dict "root" . "role" "upgrade") | nindent 10 }}
+          command: [php, artisan, "kubernetes:helm-upgrade", "__ID__", "__VERSION__", {{ .Values.image.repository | quote }}]
+          resources: {{- toYaml .Values.upgrader.resources | nindent 12 }}
+      volumes: {{- include "coolify.volumes" $arg | nindent 8 }}
+{{- end }}
+{{- if eq .Values.owner "coolifyctl" }}
+{{- $name := include "coolify.name" . }}
+{{- $account := printf "%s-upgrader" $name }}
+{{- $arg := dict "root" . "component" "upgrader" "serviceAccount" $account }}
+{{- $job := include "coolify.upgradeJob" . | fromYaml | toJson | replace (include "coolify.image" .) (printf "%s:__VERSION__" .Values.image.repository) }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $account }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+automountServiceAccountToken: false
+---
+# The pod that always runs only starts and watches the Job.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $account }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+rules:
+  - {apiGroups: [batch], resources: [jobs], verbs: [get, create, delete]}
+  - {apiGroups: [""], resources: [pods], verbs: [list]}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}-upgrade
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+automountServiceAccountToken: false
+---
+# What the chart contains, in this namespace only, while an upgrade runs.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}-upgrade
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+rules:
+{{- range $group, $resources := dict
+  "" (list "secrets" "configmaps" "services" "serviceaccounts" "persistentvolumeclaims" "pods" "events")
+  "apps" (list "deployments" "statefulsets" "replicasets")
+  "batch" (list "jobs")
+  "networking.k8s.io" (list "ingresses" "networkpolicies")
+  "rbac.authorization.k8s.io" (list "roles" "rolebindings")
+}}
+  - apiGroups: [{{ $group | quote }}]
+    resources: {{ toJson $resources }}
+    verbs: [get, list, watch, create, update, patch, delete]
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $account }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $account }}}
+subjects:
+  - {kind: ServiceAccount, name: {{ $account }}, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}-upgrade
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name }}-upgrade}
+subjects:
+  - {kind: ServiceAccount, name: {{ $name }}-upgrade, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-upgrade-job
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+data:
+  job.json: {{ $job | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-upgrader
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {{- include "coolify.selector" $arg | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "coolify.labels" $arg | nindent 8 }}
+      annotations:
+        {{- include "coolify.podAnnotations" $arg | nindent 8 }}
+        checksum/job: {{ $job | sha256sum }}
+    spec:
+      {{- include "coolify.podSettings" $arg | nindent 6 }}
+      initContainers: {{- include "coolify.awaitSchema" $arg | nindent 8 }}
+      containers:
+        - name: upgrader
+          {{- include "coolify.container" (dict "root" . "role" "upgrader") | nindent 10 }}
+            - {name: upgrade-job, mountPath: /etc/coolify/upgrade, readOnly: true}
+          {{- include "coolify.run" (dict "run" (list "php" "artisan" "kubernetes:upgrader")) | nindent 10 }}
+          resources: {{- toYaml .Values.upgrader.resources | nindent 12 }}
+      volumes:
+        {{- include "coolify.volumes" $arg | nindent 8 }}
+        - name: upgrade-job
+          configMap: {name: {{ $name }}-upgrade-job}
+{{- end }}

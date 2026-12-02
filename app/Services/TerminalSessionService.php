@@ -4,11 +4,15 @@ namespace App\Services;
 
 use App\Actions\Node\OpenNodeWorkloadTerminal;
 use App\Helpers\SshMultiplexingHelper;
+use App\Models\KubernetesCluster;
 use App\Models\Node;
 use App\Models\NodeContainer;
 use App\Models\NodeWorkload;
 use App\Models\Server;
 use App\Models\User;
+use App\Services\Kubernetes\KubernetesException;
+use App\Services\Kubernetes\KubernetesGateway;
+use App\Services\Kubernetes\TerminalTarget;
 use App\Support\ValidationPatterns;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -28,11 +32,15 @@ class TerminalSessionService
      * @param  string|null  $clientIp  Browser IP. Later requests come from the terminal server, not the browser.
      * @param  string|null  $userAgent  Browser user agent, for the same reason.
      */
-    public function issue(User $user, Server|Node $server, ?string $container = null, string $mode = 'shell', ?string $clientIp = null, ?string $userAgent = null): string
+    public function issue(User $user, Server|Node|KubernetesCluster $server, ?string $container = null, string $mode = 'shell', ?string $clientIp = null, ?string $userAgent = null): string
     {
         if ($server instanceof Node && $container !== null) {
             // Only containers of cluster applications, never other containers of the Node.
             $this->clusterWorkload($user, $server, $container);
+            $mode = 'shell';
+        }
+        if ($server instanceof KubernetesCluster) {
+            $this->kubernetesTarget($user, $user->currentTeam()->id, $server->uuid, (string) $container);
             $mode = 'shell';
         }
         $token = Str::random(64);
@@ -41,7 +49,11 @@ class TerminalSessionService
             'user_id' => $user->id,
             'team_id' => $user->currentTeam()->id,
             'server_uuid' => $server->uuid,
-            'target_type' => $server instanceof Node ? 'node' : 'server',
+            'target_type' => match (true) {
+                $server instanceof KubernetesCluster => 'kubernetes',
+                $server instanceof Node => 'node',
+                default => 'server',
+            },
             'container' => $container,
             'mode' => $mode === 'attach' ? 'attach' : 'shell',
             'client_ip' => $clientIp,
@@ -72,6 +84,9 @@ class TerminalSessionService
 
         if (data_get($payload, 'target_type') === 'node') {
             return $this->redeemNode($user, $payload);
+        }
+        if (data_get($payload, 'target_type') === 'kubernetes') {
+            return $this->redeemKubernetes($user, $payload);
         }
 
         $server = Server::ownedByCurrentTeam()
@@ -168,6 +183,12 @@ class TerminalSessionService
             throw new AccessDeniedHttpException('Terminal session is not active.');
         }
 
+        if (data_get($session, 'target_type') === 'kubernetes') {
+            $this->kubernetesTarget($user, (int) $session['for_team_id'], $session['server_uuid'], $session['identifier']);
+
+            return;
+        }
+
         if (data_get($session, 'target_type') === 'node') {
             $node = Node::query()
                 ->where('team_id', data_get($session, 'team_id'))
@@ -248,7 +269,8 @@ class TerminalSessionService
         $target = $session['container'] ?? 'host';
 
         return [
-            'resource' => 'server',
+            'resource' => data_get($session, 'target_type') === 'kubernetes' ? 'kubernetes_object' : 'server',
+            ...array_intersect_key($session, array_flip(['for_team_id', 'namespace', 'object_name', 'object_uid'])),
             'team_id' => $session['team_id'],
             'user_id' => $session['user_id'],
             'server_uuid' => $session['server_uuid'],
@@ -258,6 +280,60 @@ class TerminalSessionService
             'actor_ip' => $session['client_ip'],
             'actor_user_agent' => $session['user_agent'] ?? null,
             'audit_description' => "Terminal session {$action} on {$session['server_name']} ({$target})",
+        ];
+    }
+
+    private function kubernetesTarget(User $user, int $teamId, string $cluster, string $identifier): TerminalTarget
+    {
+        try {
+            return TerminalTarget::find($user, $teamId, $cluster, $identifier);
+        } catch (KubernetesException $exception) {
+            throw new AccessDeniedHttpException($exception->getMessage(), $exception);
+        }
+    }
+
+    /**
+     * Opens the shell through kubelink. The terminal server attaches with the one-time ticket, as it does for Flux.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{flux: array{url: string, ticket: string}, session_id: string}
+     */
+    private function redeemKubernetes(User $user, array $payload): array
+    {
+        $target = $this->kubernetesTarget($user, $user->currentTeam()->id, $payload['server_uuid'], (string) $payload['container']);
+        try {
+            $target->requireRunning();
+            $ticket = app(KubernetesGateway::class)->openExec($target->pod->cluster, $target->container, ['sh', '-c', $this->shellCommand()]);
+        } catch (KubernetesException $exception) {
+            throw new AccessDeniedHttpException($exception->getMessage(), $exception);
+        }
+        $cluster = $target->pod->cluster;
+        $sessionId = Str::random(64);
+        $session = [
+            'user_id' => $user->id,
+            // The team of the cluster answers for it, also when another team was let in.
+            'team_id' => $cluster->team_id,
+            'for_team_id' => $user->currentTeam()->id,
+            'server_uuid' => $cluster->uuid,
+            'server_name' => $cluster->name,
+            'target_type' => 'kubernetes',
+            'identifier' => $payload['container'],
+            'namespace' => $target->pod->namespace,
+            'object_name' => $target->pod->name,
+            'object_uid' => $target->pod->uid,
+            'container' => "{$target->pod->namespace}/{$target->pod->name}/{$target->container->container}",
+            'mode' => 'shell',
+            'client_ip' => data_get($payload, 'client_ip'),
+            'user_agent' => data_get($payload, 'user_agent'),
+            'started_at' => now()->getTimestamp(),
+        ];
+        Cache::put($this->liveSessionKey($sessionId), $session, now()->addSeconds(self::LIVE_SESSION_TTL_SECONDS));
+
+        auditLog('terminal.session.started', $this->auditContext($session, 'started'));
+
+        return [
+            'flux' => ['url' => preg_replace('/^http/', 'ws', rtrim((string) config('constants.kubelink.url'), '/')).'/v1/exec/'.$ticket, 'ticket' => $ticket],
+            'session_id' => $sessionId,
         ];
     }
 

@@ -16,6 +16,8 @@ class GithubRunnerConfig extends BaseModel
 
     protected $fillable = [
         'server_id',
+        'kubernetes_cluster_id',
+        'kubernetes_namespace',
         'github_app_id',
         'labels',
         'is_enabled',
@@ -49,6 +51,11 @@ class GithubRunnerConfig extends BaseModel
     public function server(): BelongsTo
     {
         return $this->belongsTo(Server::class);
+    }
+
+    public function kubernetesCluster(): BelongsTo
+    {
+        return $this->belongsTo(KubernetesCluster::class, 'kubernetes_cluster_id');
     }
 
     public function githubApp(): BelongsTo

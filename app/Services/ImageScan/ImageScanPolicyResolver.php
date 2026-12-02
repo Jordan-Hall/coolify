@@ -6,6 +6,8 @@ use App\Enums\ImageScanGateMode;
 use App\Enums\ImageScanOnError;
 use App\Models\Application;
 use App\Models\ImageScanPolicy;
+use App\Models\KubernetesCluster;
+use App\Models\KubernetesWorkload;
 use App\Models\Server;
 use App\Models\Service;
 use App\Models\ServiceApplication;
@@ -31,7 +33,7 @@ class ImageScanPolicyResolver
      */
     public static function for(Model $resource, ?Server $server = null): ResolvedImageScanPolicy
     {
-        $isApplication = $resource instanceof Application;
+        $isApplication = $resource instanceof Application || $resource instanceof KubernetesWorkload;
         $mainServer = self::mainServer($resource);
         $scanServer = $server ?? $mainServer;
 
@@ -119,7 +121,10 @@ class ImageScanPolicyResolver
         if ($mainServer instanceof Server) {
             $levels[] = ['server', self::scopeRow($mainServer)];
         }
-        if ($resource instanceof Application) {
+        if ($resource instanceof KubernetesWorkload && $resource->cluster instanceof KubernetesCluster) {
+            $levels[] = ['cluster', self::scopeRow($resource->cluster)];
+        }
+        if ($resource instanceof Application || $resource instanceof KubernetesWorkload) {
             $levels[] = ['app', self::scopeRow($resource)];
         }
 
@@ -220,6 +225,13 @@ class ImageScanPolicyResolver
      */
     public static function offState(Model $resource, ?Server $scanServer = null): ?string
     {
+        if ($resource instanceof KubernetesWorkload) {
+            $cfg = is_array($resource->cluster?->observability_config) ? $resource->cluster->observability_config : [];
+            $enabled = (bool) data_get($cfg, 'image_scanning.enabled', true);
+
+            return $enabled ? null : 'cluster';
+        }
+
         $scanServer ??= self::mainServer($resource);
 
         return match (true) {

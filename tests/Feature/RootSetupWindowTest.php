@@ -61,6 +61,19 @@ it('shows how to open the setup window again when it is closed', function () {
         ->assertDontSee('Create account');
 });
 
+it('names the Kubernetes command when Coolify runs on Kubernetes', function (bool $opened) {
+    config(['constants.kubernetes.enabled' => true, 'constants.kubernetes.namespace' => 'coolify-system', 'constants.kubernetes.release' => 'main']);
+    if ($opened) {
+        RootSetupWindow::openIfNoUserExists();
+        $this->travel(RootSetupWindow::MINUTES + 1)->minutes();
+    }
+    $command = 'kubectl -n coolify-system rollout restart deployment -l app.kubernetes.io/instance=main,app.kubernetes.io/component=worker';
+
+    $this->get('/register')->assertSee($command)->assertDontSee('docker restart');
+    $message = collect(registerRootAccount()->getSession()->get('errors')->get('email'))->implode(' ');
+    expect($message)->not->toContain('docker')->and(str_contains($message, $command))->toBe($opened);
+})->with(['closed' => true, 'not started' => false]);
+
 it('does not open the setup window when a user exists', function () {
     User::factory()->create(['id' => 0]);
 

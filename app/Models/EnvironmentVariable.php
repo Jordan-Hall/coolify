@@ -583,13 +583,13 @@ class EnvironmentVariable extends BaseModel
      *
      * @return array{known: array<int, string>, locked: array<int, string>}
      */
-    public static function logRedactionSecretsFor(Application|Service|StandalonePostgresql|StandaloneRedis|StandaloneMongodb|StandaloneMysql|StandaloneMariadb|StandaloneKeydb|StandaloneDragonfly|StandaloneClickhouse|StandaloneSqlite|NodeWorkload|null $resource, bool $includePreview = false, bool $resolveRemoteSecrets = true): array
+    public static function logRedactionSecretsFor(Application|Service|StandalonePostgresql|StandaloneRedis|StandaloneMongodb|StandaloneMysql|StandaloneMariadb|StandaloneKeydb|StandaloneDragonfly|StandaloneClickhouse|StandaloneSqlite|NodeWorkload|KubernetesWorkload|null $resource, bool $includePreview = false, bool $resolveRemoteSecrets = true): array
     {
         if ($resource === null) {
             return ['known' => [], 'locked' => []];
         }
 
-        $isDatabase = ! $resource instanceof Application && ! $resource instanceof Service && ! $resource instanceof NodeWorkload;
+        $isDatabase = ! $resource instanceof Application && ! $resource instanceof Service && ! $resource instanceof NodeWorkload && ! $resource instanceof KubernetesWorkload;
         $secrets = ['known' => [], 'locked' => []];
         if ($isDatabase) {
             foreach (array_keys($resource->getAttributes()) as $attribute) {
@@ -632,7 +632,7 @@ class EnvironmentVariable extends BaseModel
         $remoteSecretFailure = null;
         foreach ($variables as $variable) {
             // Cluster applications do not resolve secret manager references.
-            if ($resolveRemoteSecrets && ! $resource instanceof NodeWorkload) {
+            if ($resolveRemoteSecrets && ! $resource instanceof NodeWorkload && ! $resource instanceof KubernetesWorkload) {
                 $secrets['locked'] = array_merge(
                     $secrets['locked'],
                     self::remoteSecretLogRedactionValuesFor($resource, $variable, $sharedVariables, $remoteSecretFailure, $unresolvedKeys),

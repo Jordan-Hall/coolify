@@ -23,7 +23,7 @@
         <x-application.settings-section id="task-configuration-section" title="Task configuration"
             helper="Configure when this task runs and which command Coolify executes.">
             <x-slot:actions>
-                @if ($resource->isRunning())
+                @if ($resource instanceof \App\Models\KubernetesWorkload ? str_starts_with($resource->status(), 'running') : $resource->isRunning())
                     @can('update', $resource)
                         <x-forms.button type="button" wire:click="executeNow">
                             Execute now
@@ -47,7 +47,7 @@
                 <x-forms.input canGate="update" :canResource="$resource" :disabled="!auth()->user()->can('update', $resource)" type="number"
                     placeholder="300" id="timeout" helper="Maximum execution time from 60 to 36,000 seconds."
                     label="Timeout (seconds)" required />
-                @unless ($type === 'cluster-application')
+                @unless (in_array($type, ['cluster-application', 'kubernetes-application'], true))
                     <x-forms.input canGate="update" :canResource="$resource" :disabled="!auth()->user()->can('update', $resource)" placeholder="php"
                         helper="Leave empty when the resource only has one container." id="container"
                         label="{{ $type === 'service' ? 'Service' : 'Container' }}" />

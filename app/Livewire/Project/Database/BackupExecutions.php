@@ -104,7 +104,7 @@ class BackupExecutions extends Component
 
             if ($execution->filename && ! $execution->local_storage_deleted) {
                 $server = $this->backup->server();
-                if (! $server) {
+                if (! $server && ! $this->backup->isKubernetesCore()) {
                     throw new \RuntimeException('The backup server is unavailable.');
                 }
 

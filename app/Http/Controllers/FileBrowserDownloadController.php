@@ -35,16 +35,23 @@ class FileBrowserDownloadController extends Controller
 
         $filesystem = new ContainerFilesystemService(Server::findOrFail($download['server_id']), $download['container'], $download['use_helper'] ?? false);
 
-        return response()->streamDownload(function () use ($filesystem, $download) {
+        return $this->stream($download['name'], fn (callable $write) => $filesystem->streamDownload($download['path'], $download['is_dir'], $write));
+    }
+
+    /** @param callable(callable(string): void): void $source */
+    protected function stream(string $name, callable $source, array $headers = []): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($source) {
             set_time_limit(0);
-            $filesystem->streamDownload($download['path'], $download['is_dir'], function (string $chunk) {
+            $source(function (string $chunk) {
                 echo $chunk;
                 if (ob_get_level() > 0) {
                     ob_flush();
                 }
                 flush();
             });
-        }, $download['name'], [
+        }, $name, [
+            ...$headers,
             'Content-Type' => 'application/octet-stream',
             // Stop nginx from buffering the response to a temp file on the Coolify host.
             'X-Accel-Buffering' => 'no',

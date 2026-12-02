@@ -161,7 +161,7 @@ class Index extends Component
 
     public function explanation()
     {
-        if (isCloud()) {
+        if (! hasLocalServer()) {
             return $this->setServerType('remote');
         }
         $this->currentState = 'select-server-type';
@@ -206,6 +206,8 @@ class Index extends Component
             }
             // Onboarding always creates new servers, skip existing server selection
             $this->currentState = 'private-key';
+        } elseif ($this->selectedServerType === 'kubernetes' && kubernetesEnabled()) {
+            return redirect()->route('kubernetes-cluster.attach');
         }
     }
 

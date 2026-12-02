@@ -31,6 +31,7 @@ use App\Services\Security\SensitiveDataRedactor;
 use App\Support\BackupCompression;
 use App\Support\ClickhouseBackupCommand;
 use App\Support\DatabaseOperationReservation;
+use App\Support\Kubernetes\CoreDatabase;
 use App\Support\PostgresUser;
 use App\Support\ResourceStartActivity;
 use App\Support\ValidationPatterns;
@@ -128,6 +129,12 @@ class DatabaseBackupJob implements ShouldBeEncrypted, ShouldQueue
 
         if ($this->backup->isNodeDatabase()) {
             $this->handleNodeDatabase();
+
+            return;
+        }
+
+        if ($this->backup->isKubernetesCore()) {
+            $this->handleKubernetesCore();
 
             return;
         }
@@ -646,6 +653,122 @@ class DatabaseBackupJob implements ShouldBeEncrypted, ShouldQueue
     }
 
     /**
+     * Coolify's own database on Kubernetes: the pod dumps it over the network into the backups
+     * directory of the storage volume and uploads the file itself.
+     */
+    private function handleKubernetesCore(): void
+    {
+        $failed = false;
+        $core = new CoreDatabase;
+        $this->deadline = Carbon::now()->getTimestamp() + (int) ($this->backup->timeout ?? 3600);
+        $this->team = Team::find($this->backup->team_id);
+        try {
+            $this->database = $this->backup->database;
+            $this->postgres_password = $core->password();
+            if (! $this->team) {
+                throw new \RuntimeException('The team of the backup no longer exists.');
+            }
+            $this->markStaleExecutionsAsFailed();
+            $runHadProblem = false;
+            foreach ($this->coreDatabasesToBackup($core) as $database) {
+                $runHadProblem = ! $this->backupCoreDatabase($core, $database) || $runHadProblem;
+            }
+            if ($this->backup_log?->status === 'success') {
+                $this->removeExpiredBackups();
+            }
+            if (! $runHadProblem) {
+                $this->notifyIfRecovered();
+            }
+        } catch (Throwable $exception) {
+            $failed = true;
+
+            throw $exception;
+        } finally {
+            if (! $failed && $this->occurrenceUuid) {
+                app(ScheduledJobDeliveryService::class)->complete($this->occurrenceUuid, $this->job?->uuid() ?? $this->occurrenceUuid);
+            }
+            if ($this->team) {
+                BackupCreated::dispatch($this->team->id);
+            }
+        }
+    }
+
+    /** @return list<string> */
+    private function coreDatabasesToBackup(CoreDatabase $core): array
+    {
+        if ($this->backup->dump_all) {
+            return ['all'];
+        }
+        $names = collect(explode(',', (string) $this->backup->databases_to_backup))->map(fn (string $name): string => trim($name))->filter();
+
+        return $names->isEmpty() ? [$core->database()] : $names->unique()->values()->all();
+    }
+
+    /** Returns false when the dump or an upload failed. */
+    private function backupCoreDatabase(CoreDatabase $core, string $database): bool
+    {
+        $this->error_output = null;
+        $this->backup_log_uuid = $this->executionUuidPrefix.new_public_id(8);
+        $this->backup_dir = backup_dir().CoreDatabase::DIRECTORY;
+        $this->backup_file = '/pg-dump-'.$this->backupFilenamePart($database).'-'.Carbon::now()->timestamp."-{$this->backup_log_uuid}".($this->backup->dump_all ? '.gz' : '.dmp');
+        $this->backup_location = $this->backup_dir.$this->backup_file;
+        $this->backup_log = $this->backup->executions()->create([
+            'uuid' => $this->backup_log_uuid,
+            'database_name' => $database,
+            'filename' => $this->backup_location,
+            'local_storage_deleted' => false,
+        ]);
+        BackupCreated::dispatch($this->team->id);
+        try {
+            $path = CoreDatabase::path($this->backup_location);
+            if ($this->backup->dump_all) {
+                $core->dumpAll($path, $this->remainingSeconds());
+            } else {
+                $core->dump($path, $database, $this->remainingSeconds());
+            }
+            $this->size = (int) filesize($path);
+        } catch (Throwable $exception) {
+            $message = $this->redact($exception->getMessage());
+            $this->backup_log->update(['status' => 'failed', 'message' => $message, 'size' => 0, 'filename' => null, 'finished_at' => now()]);
+            $this->notifyTeam(new BackupFailed($this->backup, $this->database, $message, $database));
+
+            return false;
+        }
+
+        $uploadError = null;
+        $localDeleted = false;
+        if ($this->backup->save_s3) {
+            try {
+                $uploadError = $this->uploadToS3Destinations();
+                if ($uploadError === null && $this->backup->disable_local_backup) {
+                    CoreDatabase::delete([$this->backup_location]);
+                    $localDeleted = true;
+                }
+            } catch (Throwable $exception) {
+                $uploadError = $this->redact($exception->getMessage());
+            }
+        }
+        $this->backup_log->update([
+            'status' => 'success',
+            'message' => $uploadError === null ? null : "Warning: Storage upload failed: {$uploadError}",
+            'size' => $this->size,
+            's3_uploaded' => $this->backup->save_s3 ? $this->s3_uploaded : null,
+            'local_storage_deleted' => $localDeleted,
+            'finished_at' => now(),
+        ]);
+        $this->notifyTeam($uploadError === null
+            ? new BackupSuccess($this->backup, $this->database, $database)
+            : new BackupSuccessWithS3Warning($this->backup, $this->database, $database, $uploadError));
+
+        return $uploadError === null;
+    }
+
+    private function remainingSeconds(): int
+    {
+        return max(1, (int) $this->deadline - Carbon::now()->getTimestamp());
+    }
+
+    /**
      * The databases of a cluster database that the schedule dumps: `all` for the whole instance,
      * otherwise the configured list or the initial database of the container.
      *
@@ -1049,6 +1172,13 @@ class DatabaseBackupJob implements ShouldBeEncrypted, ShouldQueue
 
     protected function upload_to_s3(S3Storage $s3): void
     {
+        if ($this->backup->isKubernetesCore()) {
+            $s3->testConnection(shouldSave: true);
+            $s3->uploadFile(CoreDatabase::path($this->backup_location), $this->backup_location, $this->remainingSeconds());
+
+            return;
+        }
+
         try {
             $bucket = $s3->bucket;
             $endpoint = $s3->endpoint;

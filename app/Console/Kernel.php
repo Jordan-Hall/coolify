@@ -2,6 +2,7 @@
 
 namespace App\Console;
 
+use App\Actions\Application\CleanupPreviewDeployment;
 use App\Actions\Node\CleanupOperations;
 use App\Jobs\ApiTokenExpirationWarningJob;
 use App\Jobs\CheckForUpdatesJob;
@@ -15,6 +16,10 @@ use App\Jobs\CleanupUnusedSshKeys;
 use App\Jobs\DeleteExpiredNodeVolumeCopiesJob;
 use App\Jobs\DistributeFluxTrustBundleJob;
 use App\Jobs\InspectNodeClusterNetworksJob;
+use App\Jobs\Kubernetes\DeleteKubernetesWorkloadJob;
+use App\Jobs\Kubernetes\DeployKubernetesWorkloadJob;
+use App\Jobs\Kubernetes\ReconcileKubernetesInventoryJob;
+use App\Jobs\Kubernetes\RefreshKubernetesClusterJob;
 use App\Jobs\NotifyNodeHealthJob;
 use App\Jobs\ProcessNodeBuildQueueJob;
 use App\Jobs\PullChangelog;
@@ -30,6 +35,7 @@ use App\Jobs\ScheduledJobManager;
 use App\Jobs\ServerManagerJob;
 use App\Jobs\UpdateCoolifyJob;
 use App\Models\InstanceSettings;
+use App\Models\KubernetesCluster;
 use App\Services\ScheduledJobDeliveryService;
 use Cron\CronExpression;
 use Illuminate\Console\Scheduling\Schedule;
@@ -84,6 +90,27 @@ class Kernel extends ConsoleKernel
             ->everyMinute()
             ->onOneServer()
             ->when(fn () => nodesInUse());
+        $this->scheduleInstance->call(fn () => KubernetesCluster::query()->each(fn (KubernetesCluster $cluster) => ReconcileKubernetesInventoryJob::dispatch($cluster)))
+            ->name('kubernetes:reconcile-inventory')
+            ->everyTenSeconds()
+            ->onOneServer()
+            ->when(fn () => kubernetesEnabled());
+        $this->scheduleInstance->call(fn () => KubernetesCluster::query()->each(fn (KubernetesCluster $cluster) => RefreshKubernetesClusterJob::dispatch($cluster)))
+            ->name('kubernetes:refresh-clusters')
+            ->everyMinute()
+            ->onOneServer()
+            ->when(fn () => kubernetesEnabled());
+        $this->scheduleInstance->call(fn () => [DeployKubernetesWorkloadJob::resume(), DeleteKubernetesWorkloadJob::resume()])
+            ->name('kubernetes:resume-deployments')
+            ->everyMinute()
+            ->onOneServer()
+            ->when(fn () => kubernetesEnabled());
+        $this->scheduleInstance->call(fn () => CleanupPreviewDeployment::cleanupExpiredKubernetesPreviews())
+            ->name('kubernetes:cleanup-expired-previews')
+            ->hourly()
+            ->onOneServer()
+            ->withoutOverlapping(30)
+            ->when(fn () => kubernetesEnabled());
         $this->scheduleInstance->job(new NotifyNodeHealthJob)
             ->everyMinute()
             ->onOneServer()

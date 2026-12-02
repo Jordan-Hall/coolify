@@ -83,7 +83,7 @@ class ContainerFilesystemService
     public function list(string $path): array
     {
         try {
-            $raw = instant_remote_process([$this->buildListCommand($path)], $this->server);
+            $raw = $this->execute($this->buildListCommand($path));
         } catch (\RuntimeException $e) {
             if ($this->useHelper || in_array($e->getCode(), [126, 127], true)) {
                 throw new ContainerShellUnavailableException($e->getMessage(), (int) $e->getCode(), $e);
@@ -117,10 +117,7 @@ class ContainerFilesystemService
             .'if [ -s '.$escaped.' ] && ! grep -qI \'\' -- '.$escaped.'; then echo BINARY; exit 0; fi; '
             .'echo OK; base64 -- '.$escaped.' || exit 1';
 
-        $raw = (string) instant_remote_process(
-            [$this->dockerExecShell($cmd)],
-            $this->server,
-        );
+        $raw = (string) $this->execute($this->dockerExecShell($cmd));
 
         $newline = strpos($raw, "\n");
         $status = $newline === false ? trim($raw) : substr($raw, 0, $newline);
@@ -195,7 +192,7 @@ class ContainerFilesystemService
 
             return;
         }
-        instant_remote_process([$this->buildWriteCommand($path, $content)], $this->server);
+        $this->execute($this->buildWriteCommand($path, $content));
     }
 
     /**
@@ -217,17 +214,17 @@ class ContainerFilesystemService
 
     public function makeDirectory(string $path): void
     {
-        instant_remote_process([$this->buildMkdirCommand($path)], $this->server);
+        $this->execute($this->buildMkdirCommand($path));
     }
 
     public function createFile(string $path): void
     {
-        instant_remote_process([$this->buildCreateFileCommand($path)], $this->server);
+        $this->execute($this->buildCreateFileCommand($path));
     }
 
     public function chmod(string $path, string $mode): void
     {
-        instant_remote_process([$this->buildChmodCommand($path, $mode)], $this->server);
+        $this->execute($this->buildChmodCommand($path, $mode));
     }
 
     protected function normalizeMode(string $mode): string
@@ -242,12 +239,12 @@ class ContainerFilesystemService
 
     public function rename(string $from, string $to): void
     {
-        instant_remote_process([$this->buildRenameCommand($from, $to)], $this->server);
+        $this->execute($this->buildRenameCommand($from, $to));
     }
 
     public function delete(string $path): void
     {
-        instant_remote_process([$this->buildDeleteCommand($path)], $this->server);
+        $this->execute($this->buildDeleteCommand($path));
     }
 
     public function defaultRoot(): string
@@ -364,7 +361,7 @@ class ContainerFilesystemService
         $cmd = 'if [ -d '.$escaped.' ]; then echo "dir $(du -sk '.$escaped.' | cut -f1)"; '
             .'elif [ -e '.$escaped.' ]; then echo "file $(stat -L -c %s '.$escaped.')"; fi';
 
-        $raw = trim((string) instant_remote_process([$this->dockerExecShell($cmd)], $this->server));
+        $raw = trim((string) $this->execute($this->dockerExecShell($cmd)));
         [$kind, $size] = array_pad(explode(' ', $raw, 2), 2, '');
         if (! in_array($kind, ['dir', 'file'], true) || ! ctype_digit($size)) {
             throw new \RuntimeException('File not found.');
@@ -451,6 +448,12 @@ class ContainerFilesystemService
     public function uploadToS3(string $path, bool $isDir, string $url, array $headers): void
     {
         instant_remote_process([$this->buildS3UploadCommand($path, $isDir, $url, $headers)], $this->server, timeout: 3600);
+    }
+
+    /** Runs a command that a build function made. */
+    protected function execute(string $command): ?string
+    {
+        return instant_remote_process([$command], $this->server);
     }
 
     protected function sshCommand(): string

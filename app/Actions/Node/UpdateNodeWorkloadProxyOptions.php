@@ -2,6 +2,7 @@
 
 namespace App\Actions\Node;
 
+use App\Models\KubernetesWorkload;
 use App\Models\NodeCluster;
 use App\Models\NodeWorkload;
 use App\Models\User;
@@ -67,7 +68,7 @@ class UpdateNodeWorkloadProxyOptions
      *
      * @throws ValidationException with the key of each field.
      */
-    public static function validated(NodeWorkload $workload, array $input, User $user): array
+    public static function validated(NodeWorkload|KubernetesWorkload $workload, array $input, User $user): array
     {
         Gate::forUser($user)->authorize('update', $workload);
         if ($workload->isDatabase()) {

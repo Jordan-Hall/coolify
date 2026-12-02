@@ -10,14 +10,46 @@
 ## DOCKER_POOL_FORCE_OVERRIDE - Force override Docker address pool configuration, also when Docker must restart with running containers (default: false)
 ## AUTOUPDATE - Set to "false" to disable auto-updates
 ## REGISTRY_URL - Custom registry URL for Docker images (default: docker.io)
+## COOLIFY_CDN - Custom https:// CDN base URL for release files (default: https://cdn.coollabs.io/coolify)
+## COOLIFY_IMAGE - Custom image repository for the Coolify image (default: the upstream image)
+## COOLIFY_RUNTIME - Same as --runtime (default: docker)
 
 ## Arguments that can be passed:
 ## --preview or --nightly - Install the newest version of the preview or nightly channel and switch the instance to that update channel
+## --runtime docker|k3s - What runs Coolify: Docker, or K3s without Docker (default: docker)
+## --runtime k3s also accepts the options of `coolifyctl install --help`, such as --domain and --plan
 
 set -e # Exit immediately if a command exits with a non-zero status
 ## $1 could be empty, so we need to disable this check
 #set -u # Treat unset variables as an error and exit
 set -o pipefail # Cause a pipeline to return the status of the last command that exited with a non-zero status
+
+# Removes --runtime from the arguments and puts the others in ARGS
+RUNTIME="${COOLIFY_RUNTIME:-docker}"
+ARGS=()
+select_runtime() {
+    while [ $# -gt 0 ]; do
+        case "$1" in
+        --runtime)
+            RUNTIME="${2:-}"
+            shift
+            ;;
+        --runtime=*) RUNTIME="${1#*=}" ;;
+        *) ARGS+=("$1") ;;
+        esac
+        [ $# -eq 0 ] || shift
+    done
+    case "$RUNTIME" in
+    docker | k3s) ;;
+    *)
+        echo "Unknown runtime \"$RUNTIME\". Use docker or k3s" >&2
+        exit 1
+        ;;
+    esac
+}
+select_runtime "$@"
+set -- "${ARGS[@]}"
+
 CDN="https://cdn.coollabs.io/coolify"
 CHANNEL="stable"
 case "$1" in
@@ -31,12 +63,95 @@ DATE=$(date +"%Y%m%d-%H%M%S")
 
 OS_TYPE=$(grep -w "ID" /etc/os-release | cut -d "=" -f 2 | tr -d '"')
 ENV_FILE="/data/coolify/source/.env"
+K3S_STATE="/etc/coolify/install.json"
+
+# Use COOLIFY_CDN and COOLIFY_IMAGE from the environment, else from the saved $ENV_FILE
+resolve_install_source() {
+    local saved="$ENV_FILE"
+    if [ "${RUNTIME:-docker}" = k3s ]; then
+        # The .env file belongs to the container user. Only a file of root may say where a program of root comes from.
+        saved=/dev/null
+        if [ -z "${COOLIFY_CDN:-}" ] && [ "$(stat -c %u "${K3S_STATE:-}" 2>/dev/null)" = 0 ]; then
+            COOLIFY_CDN=$(sed -n 's/^ *"cdn": *"\([^"]*\)".*/\1/p' "$K3S_STATE" 2>/dev/null | head -n 1 || true)
+        fi
+    fi
+    if [ -z "${COOLIFY_CDN:-}" ]; then
+        COOLIFY_CDN=$(grep -m1 '^COOLIFY_CDN=' "$saved" 2>/dev/null | cut -d= -f2- | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" || true)
+    fi
+    if [ -z "${COOLIFY_IMAGE:-}" ]; then
+        COOLIFY_IMAGE=$(grep -m1 '^COOLIFY_IMAGE=' "$saved" 2>/dev/null | cut -d= -f2- | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" || true)
+    fi
+    if [ -n "$COOLIFY_CDN" ]; then
+        if [[ ! "$COOLIFY_CDN" =~ ^https://[A-Za-z0-9._~:/-]+$ ]]; then
+            echo "COOLIFY_CDN must be an https:// URL using only letters, digits and . _ ~ : / -" >&2
+            exit 1
+        fi
+        CDN="${COOLIFY_CDN%/}"
+        VERSIONS_SOURCE="$CDN/versions.json"
+    else
+        VERSIONS_SOURCE="https://cdn.coollabs.io/coolify/versions.json"
+    fi
+    if [ -n "$COOLIFY_IMAGE" ] && [[ ! "$COOLIFY_IMAGE" =~ ^[a-z0-9._:/-]+$ ]]; then
+        echo "COOLIFY_IMAGE may only use lowercase letters, digits and . _ : / -" >&2
+        exit 1
+    fi
+}
+resolve_install_source
+
 DOCKER_VERSION="latest"
 # TODO: Ask for a user
 CURRENT_USER=$USER
 
 if [ $EUID != 0 ]; then
     echo "Please run this script as root or with sudo"
+    exit 1
+fi
+
+# Runs the verified installer of Coolify on K3s. It needs no Docker and does not use /data/coolify.
+install_on_k3s() {
+    local arch url="$CDN" arg
+    case "$(uname -m)" in
+    x86_64 | amd64) arch=amd64 ;;
+    aarch64 | arm64) arch=arm64 ;;
+    *)
+        echo "Coolify on K3s does not run on $(uname -m). Use a server with amd64 or arm64" >&2
+        exit 1
+        ;;
+    esac
+    for arg in "${ARGS[@]}"; do
+        if [[ "$arg" =~ ^[vV]?([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$ ]] && [[ "$url" == */releases/latest/download ]]; then
+            url="${url%/latest/download}/download/v${BASH_REMATCH[1]}"
+        fi
+    done
+    # Not in /tmp: many servers do not allow programs there
+    K3S_DOWNLOAD=$(mktemp -d "${K3S_DOWNLOAD_ROOT:-/var/lib}/coolify-install.XXXXXX")
+    trap 'rm -rf "$K3S_DOWNLOAD"' EXIT
+    if ! (
+        cd "$K3S_DOWNLOAD"
+        curl -fsSL --proto '=https' --retry 3 -o "coolifyctl-linux-$arch" "$url/coolifyctl-linux-$arch" &&
+            curl -fsSL --proto '=https' --retry 3 -o SHA256SUMS "$url/SHA256SUMS"
+    ); then
+        echo "The installer for K3s cannot be downloaded from $url" >&2
+        exit 1
+    fi
+    if ! (
+        cd "$K3S_DOWNLOAD"
+        grep -E "^[0-9a-f]{64} [ *]coolifyctl-linux-$arch\$" SHA256SUMS >expected && sha256sum -c expected >/dev/null 2>&1
+    ); then
+        echo "The installer for K3s does not match its checksum. Nothing was installed" >&2
+        exit 1
+    fi
+    chmod 700 "$K3S_DOWNLOAD/coolifyctl-linux-$arch"
+    # This script can come through stdin, so the installer must not read it
+    COOLIFY_RUNTIME=k3s "$K3S_DOWNLOAD/coolifyctl-linux-$arch" install "${ARGS[@]}" </dev/null
+}
+
+if [ "$RUNTIME" = k3s ]; then
+    install_on_k3s
+    exit 0
+fi
+if [ -f "$K3S_STATE" ]; then
+    echo "Coolify runs on K3s on this server. Add --runtime k3s to upgrade or repair it" >&2
     exit 1
 fi
 
@@ -529,7 +644,7 @@ if [ "$OS_TYPE" = 'amzn' ]; then
 fi
 
 # Fetch versions.json once and parse all values from it
-VERSIONS_JSON=$(curl -L --silent https://cdn.coollabs.io/coolify/versions.json)
+VERSIONS_JSON=$(curl -L --silent "$VERSIONS_SOURCE")
 CHANNEL_VERSIONS=$(echo "$VERSIONS_JSON" | sed -n "/^    \"$CHANNEL\": {/,/^    }/p")
 LATEST_VERSION=$(echo "$CHANNEL_VERSIONS" | sed -n '/"coolify"/,/}/s/.*"version": *"\([^"]*\)".*/\1/p' | head -n 1)
 LATEST_HELPER_VERSION=$(echo "$CHANNEL_VERSIONS" | sed -n '/"helper"/,/}/s/.*"version": *"\([^"]*\)".*/\1/p' | head -n 1)
@@ -951,6 +1066,19 @@ update_env_var() {
     fi
 }
 
+# Set KEY to VALUE, replacing an existing line for KEY or appending one
+set_env_var() {
+    local key="$1"
+    local value="$2"
+
+    if grep -q "^${key}=" "$ENV_FILE"; then
+        # awk reads the value from the environment, so characters such as | & \ in it stay literal
+        KEY="$key" VALUE="$value" awk 'index($0, ENVIRON["KEY"] "=") == 1 { $0 = ENVIRON["KEY"] "=" ENVIRON["VALUE"] } { print }' "$ENV_FILE" >"$ENV_FILE.tmp" && mv "$ENV_FILE.tmp" "$ENV_FILE"
+    else
+        printf '%s=%s\n' "$key" "$value" >>"$ENV_FILE"
+    fi
+}
+
 # Quote a user-supplied value so that Docker Compose and phpdotenv both read it back unchanged
 # (spaces, #, $ and quotes otherwise break parsing or change the value).
 quote_env_value() {
@@ -993,6 +1121,17 @@ fi
 if [ -n "${REGISTRY_URL+x}" ]; then
     # Only update if REGISTRY_URL was explicitly provided
     update_env_var "REGISTRY_URL" "$REGISTRY_URL"
+fi
+
+if [ -n "$COOLIFY_CDN" ]; then
+    set_env_var "COOLIFY_CDN" "$COOLIFY_CDN"
+    set_env_var "VERSIONS_URL" "$CDN/versions.json"
+    set_env_var "UPGRADE_SCRIPT_URL" "$CDN/upgrade.sh"
+    set_env_var "RELEASES_URL" "$CDN/releases.json"
+fi
+
+if [ -n "$COOLIFY_IMAGE" ]; then
+    set_env_var "COOLIFY_IMAGE" "$COOLIFY_IMAGE"
 fi
 
 if [ "$AUTOUPDATE" = "false" ]; then

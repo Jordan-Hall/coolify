@@ -17,6 +17,10 @@ use App\Models\GithubApp;
 use App\Models\GitlabApp;
 use App\Models\InstanceSettings;
 use App\Models\IntegrationToken;
+use App\Models\KubernetesCluster;
+use App\Models\KubernetesDatabase;
+use App\Models\KubernetesStack;
+use App\Models\KubernetesWorkload;
 use App\Models\Node;
 use App\Models\NodeCluster;
 use App\Models\NodeContainer;
@@ -64,6 +68,10 @@ use App\Policies\GithubAppPolicy;
 use App\Policies\GitlabAppPolicy;
 use App\Policies\InstanceSettingsPolicy;
 use App\Policies\IntegrationTokenPolicy;
+use App\Policies\KubernetesClusterPolicy;
+use App\Policies\KubernetesDatabasePolicy;
+use App\Policies\KubernetesStackPolicy;
+use App\Policies\KubernetesWorkloadPolicy;
 use App\Policies\NodeClusterPolicy;
 use App\Policies\NodeContainerPolicy;
 use App\Policies\NodeOperationPolicy;
@@ -101,7 +109,11 @@ class AuthServiceProvider extends ServiceProvider
         Server::class => ServerPolicy::class,
         Node::class => NodePolicy::class,
         NodeCluster::class => NodeClusterPolicy::class,
+        KubernetesCluster::class => KubernetesClusterPolicy::class,
         NodeWorkload::class => NodeWorkloadPolicy::class,
+        KubernetesWorkload::class => KubernetesWorkloadPolicy::class,
+        KubernetesStack::class => KubernetesStackPolicy::class,
+        KubernetesDatabase::class => KubernetesDatabasePolicy::class,
         NodeStack::class => NodeStackPolicy::class,
         NodeContainer::class => NodeContainerPolicy::class,
         NodeOperation::class => NodeOperationPolicy::class,

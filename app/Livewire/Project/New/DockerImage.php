@@ -2,16 +2,22 @@
 
 namespace App\Livewire\Project\New;
 
+use App\Actions\Kubernetes\CreateWorkload;
 use App\Actions\Node\CreateClusterDockerImageWorkload;
 use App\Models\Application;
+use App\Models\KubernetesNamespace;
+use App\Models\KubernetesWorkload;
 use App\Models\Node;
 use App\Models\NodeCluster;
 use App\Models\NodeWorkload;
 use App\Models\Project;
 use App\Services\DockerImageParser;
+use App\Services\Kubernetes\Access\KubernetesAccess;
+use App\Services\Kubernetes\KubernetesException;
 use App\Support\ValidationPatterns;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 class DockerImage extends Component
@@ -53,7 +59,11 @@ class DockerImage extends Component
                 ? 'cluster:'.$clusterUuid
                 : (is_string($destinationUuid) && $destinationUuid !== '' ? 'destination:'.$destinationUuid : ''));
 
-        $this->deploymentTargets = self::clusterDeploymentTargets();
+        $this->deploymentTargets = [...self::clusterDeploymentTargets(), ...self::kubernetesDeploymentTargets()];
+        $kubernetes = kubernetesEnabled() ? [$this->query['kubernetes'] ?? null, $this->query['namespace'] ?? null] : [];
+        if ($kubernetes !== [] && array_all($kubernetes, fn (mixed $part): bool => is_string($part) && $part !== '')) {
+            $this->deploymentTarget = 'kubernetes:'.implode('/', $kubernetes);
+        }
 
         if (is_string($destinationUuid) && $destinationUuid !== '') {
             $destination = find_resource_destination_for_current_team($destinationUuid);
@@ -117,6 +127,16 @@ class DockerImage extends Component
             })
             ->values()
             ->all();
+    }
+
+    /** @return list<array{value: string, label: string, disabled: bool}> The namespaces of Kubernetes clusters where the team may run applications. */
+    public static function kubernetesDeploymentTargets(): array
+    {
+        return app(KubernetesAccess::class)->destinations(auth()->user(), currentTeam()->id)->map(fn (KubernetesNamespace $namespace): array => [
+            'value' => "kubernetes:{$namespace->cluster->uuid}/{$namespace->name}",
+            'label' => "{$namespace->cluster->name} · Namespace: {$namespace->name}",
+            'disabled' => false,
+        ])->all();
     }
 
     /**
@@ -196,7 +216,7 @@ class DockerImage extends Component
     public function submit()
     {
         $this->validate([
-            'deploymentTarget' => ['required', 'string', 'regex:/^(cluster|node|destination):.+$/'],
+            'deploymentTarget' => ['required', 'string', 'regex:/^(cluster|node|destination|kubernetes):.+$/'],
             'imageName' => ValidationPatterns::dockerImageNameRules(required: true),
             'imageTag' => ValidationPatterns::dockerImageTagRules(),
             'imageSha256' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/i'],
@@ -227,6 +247,9 @@ class DockerImage extends Component
         $parser->parse($dockerImage);
 
         [$targetType, $targetUuid] = explode(':', $this->deploymentTarget, 2);
+        if ($targetType === 'kubernetes') {
+            return $this->createOnKubernetes($targetUuid, $dockerImage, $parser);
+        }
         if (in_array($targetType, ['cluster', 'node'], true)) {
             abort_unless(nodesEnabled(), 404);
             $project = Project::ownedByCurrentTeam()->where('uuid', $this->parameters['project_uuid'])->firstOrFail();
@@ -295,6 +318,36 @@ class DockerImage extends Component
             'application_uuid' => $application->uuid,
             'environment_uuid' => $environment->uuid,
             'project_uuid' => $project->uuid,
+        ]);
+    }
+
+    private function createOnKubernetes(string $target, string $image, DockerImageParser $parser)
+    {
+        abort_unless(kubernetesEnabled(), 404);
+        $project = Project::ownedByCurrentTeam()->where('uuid', $this->parameters['project_uuid'])->firstOrFail();
+        $environment = $project->environments()->where('uuid', $this->parameters['environment_uuid'])->firstOrFail();
+        $this->authorize('create', [KubernetesWorkload::class, $environment]);
+        $namespace = app(KubernetesAccess::class)->destinations(auth()->user(), $project->team_id)
+            ->first(fn (KubernetesNamespace $namespace): bool => "{$namespace->cluster->uuid}/{$namespace->name}" === $target);
+        abort_if($namespace === null, 404);
+        try {
+            $workload = CreateWorkload::run(auth()->user(), $environment, $namespace->cluster, $namespace->name, [
+                'name' => filled($this->name) ? $this->name : basename($parser->getFullImageNameWithoutTag()), 'image' => $image, 'ports' => [80],
+            ]);
+        } catch (ValidationException $exception) {
+            $this->addError('imageName', collect($exception->errors())->flatten()->first());
+
+            return;
+        } catch (KubernetesException $exception) {
+            $this->addError('deploymentTarget', $exception->getMessage());
+
+            return;
+        }
+
+        return redirectRoute($this, 'project.kubernetes-application.show', [
+            'environment_uuid' => $environment->uuid,
+            'project_uuid' => $project->uuid,
+            'workload_uuid' => $workload->uuid,
         ]);
     }
 

@@ -1,0 +1,185 @@
+name: Fork release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to release, such as 5.0.1
+        required: true
+        type: string
+
+permissions: {}
+
+cache-mode: none
+
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check the version
+    if: ${{ github.repository != 'coollabsio/coolify' }}
+    permissions:
+      actions: read # find the suite run of this commit
+      contents: read
+    runs-on: ubuntu-26.04 # https://github.com/actions/runner-images
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the version and that it is not released yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          scripts/fork-assets.sh "$VERSION" "https://github.com/$GITHUB_REPOSITORY/releases/latest/download" "$image" "$RUNNER_TEMP/assets"
+          refs="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" --jq '.[].ref')"
+          if grep -qxF "refs/tags/v$VERSION" <<< "$refs"; then
+            echo "::error::v$VERSION is already released"
+            exit 1
+          fi
+
+      - name: Check that the suite passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check-suite-run.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+
+  build:
+    name: Build
+    needs: check
+    permissions:
+      contents: read
+    uses: $/.github/workflows/build.yaml
+    with:
+      ref: ${{ github.sha }}
+      coolify: ${{ inputs.version }}
+
+  kubernetes:
+    name: Build the installer and the chart
+    needs: build
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04 # https://github.com/actions/runner-images
+    timeout-minutes: 30
+    outputs:
+      digest: ${{ steps.assets.outputs.digest }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the installer and the chart
+        id: assets
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          (cd kubernetes/coolifyctl && rustup toolchain install)
+          scripts/kubernetes-assets.sh "$VERSION" "https://github.com/$GITHUB_REPOSITORY/releases/latest/download" \
+            "ghcr.io/${GITHUB_REPOSITORY,,}" "oci://ghcr.io/${GITHUB_REPOSITORY,,}/charts" "$RUNNER_TEMP/kubernetes"
+          cd "$RUNNER_TEMP/kubernetes"
+          echo "digest=$(sha256sum -- * | sha256sum | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the installer and the chart
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: kubernetes
+          path: ${{ runner.temp }}/kubernetes
+          if-no-files-found: error
+
+  publish:
+    name: Publish the fork release
+    needs: [build, kubernetes]
+    permissions:
+      contents: write # create the GitHub release and its tag
+      packages: write # push the built images to ghcr.io
+    runs-on: ubuntu-26.04 # https://github.com/actions/runner-images
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the built images
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: image-*
+          path: ${{ runner.temp }}/images
+
+      - name: Download the installer and the chart
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: kubernetes
+          path: ${{ runner.temp }}/kubernetes
+
+      - name: Check the installer and the chart
+        env:
+          DIGEST: ${{ needs.kubernetes.outputs.digest }}
+        run: |
+          cd "$RUNNER_TEMP/kubernetes"
+          [ -n "$DIGEST" ] && [ "$(sha256sum -- * | sha256sum | cut -d ' ' -f 1)" = "$DIGEST" ]
+
+      - name: Check the built images
+        run: |
+          # Every blob must be the content that its name says, because the push does not check that
+          for arch in amd64 arm64; do
+            cd "$RUNNER_TEMP/images/image-$arch/blobs"
+            [ -z "$(find . -mindepth 1 ! -type f ! -path ./sha256)" ]
+            [ ! -L sha256 ]
+            cd sha256
+            [ -n "$(ls)" ]
+            for blob in *; do
+              [ "$(sha256sum < "$blob" | cut -d ' ' -f 1)" = "$blob" ]
+            done
+          done
+
+      - name: Log in to ghcr.io
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+
+      - name: Log in to ghcr.io for the chart
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+
+      - name: Push the built images
+        env:
+          VERSION: ${{ inputs.version }}
+          AMD64: ${{ needs.build.outputs.digest-amd64 }}
+          ARM64: ${{ needs.build.outputs.digest-arm64 }}
+        run: |
+          # The digests come from the jobs that built the images, so nothing can put another image in their place
+          sources=()
+          for image in "amd64@$AMD64" "arm64@$ARM64"; do
+            [[ "$image" =~ ^[a-z0-9]+@sha256:[0-9a-f]{64}$ ]] || exit 1
+            sources+=("oci-layout://$RUNNER_TEMP/images/image-$image")
+          done
+          docker buildx imagetools create --annotation "index:org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --tag "ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION" "${sources[@]}"
+
+      - name: Push the chart
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [ "$(helm show chart "$RUNNER_TEMP/kubernetes/coolify-chart-$VERSION.tgz" | grep -cxE "name: coolify|version: ${VERSION//./\.}|appVersion: ${VERSION//./\.}")" = 3 ]
+          helm push "$RUNNER_TEMP/kubernetes/coolify-chart-$VERSION.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY,,}/charts"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          scripts/fork-assets.sh "$VERSION" "https://github.com/$GITHUB_REPOSITORY/releases/latest/download" "ghcr.io/${GITHUB_REPOSITORY,,}" "$RUNNER_TEMP/assets" "$RUNNER_TEMP/kubernetes"
+          gh release create "v$VERSION" "$RUNNER_TEMP"/assets/* --draft --title "v$VERSION" --target "$GITHUB_SHA" --notes "Coolify $VERSION"
+          gh release edit "v$VERSION" --draft=false --latest

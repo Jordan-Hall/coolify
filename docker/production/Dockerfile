@@ -10,8 +10,14 @@ ARG POSTGRES_VERSION=18
 ARG NGINX_VERSION=1.31.8-r1
 # https://nodejs.org/en/about/previous-releases
 ARG NODE_VERSION=24.22.1
+# https://github.com/helm/helm/releases, the same as kubernetes/coolifyctl/src/release.rs
+ARG HELM_VERSION=v4.3.2
+ARG HELM_SHA256_AMD64=d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+ARG HELM_SHA256_ARM64=df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0
 # https://pecl.php.net/package/uv
 ARG PHP_UV_VERSION=0.3.0
+# https://hub.docker.com/_/rust/tags
+ARG RUST_VERSION=1.100.1
 # Flux, the Node connection broker (decision 0021). Pin a published ghcr.io/coollabsio/flux tag with its multi-arch digest:
 # docker buildx imagetools inspect ghcr.io/coollabsio/flux:<tag> --format '{{json .Manifest.Digest}}'
 ARG FLUX_IMAGE=ghcr.io/coollabsio/flux:main-19ae457@sha256:1f04d877bd72612da8dea2fc5e9c278fa93b9c83e50eec9ee5ecf62ecde45ba8
@@ -62,6 +68,15 @@ USER www-data
 FROM node:${NODE_VERSION}-alpine3.24 AS nodejs
 
 FROM ${FLUX_IMAGE} AS flux
+
+# kubelink connects Coolify to Kubernetes clusters. The version of Rust is the one of kubelink/rust-toolchain.toml.
+FROM rust:${RUST_VERSION}-alpine AS kubelink
+
+RUN apk add --no-cache musl-dev
+WORKDIR /src
+COPY kubelink/Cargo.toml kubelink/Cargo.lock ./
+COPY kubelink/src ./src
+RUN cargo build --release --locked && install -s target/release/kubelink /kubelink
 
 # =================================================================
 # Stage 2: Frontend assets compilation
@@ -169,6 +184,21 @@ RUN mkdir -p /usr/local/bin && \
     fi && \
     chmod +x /usr/local/bin/cloudflared
 
+# Install Helm, with which Coolify on Kubernetes upgrades itself
+ARG HELM_VERSION
+ARG HELM_SHA256_AMD64
+ARG HELM_SHA256_ARM64
+RUN set -eux; \
+    case "${TARGETPLATFORM}" in \
+    linux/arm64) HELM_ARCH=arm64; HELM_SHA256="${HELM_SHA256_ARM64}" ;; \
+    *) HELM_ARCH=amd64; HELM_SHA256="${HELM_SHA256_AMD64}" ;; \
+    esac; \
+    curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-${HELM_ARCH}.tar.gz" -o /tmp/helm.tar.gz; \
+    echo "${HELM_SHA256}  /tmp/helm.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/helm.tar.gz -C /usr/local/bin --no-same-owner --strip-components=1 "linux-${HELM_ARCH}/helm"; \
+    rm /tmp/helm.tar.gz; \
+    helm version --short
+
 # Configure PHP
 COPY docker/production/etc/php/conf.d/zzz-custom-php.ini /usr/local/etc/php/conf.d/zzz-custom-php.ini
 ENV PHP_OPCACHE_ENABLE=1
@@ -202,6 +232,9 @@ COPY --chown=www-data:www-data artisan artisan
 COPY --chown=www-data:www-data openapi.yaml ./openapi.yaml
 COPY --chown=www-data:www-data changelogs/ ./changelogs/
 COPY --chown=www-data:www-data release.json upstream.json ./
+COPY --chown=www-data:www-data kubernetes/chart ./kubernetes/chart
+ARG COOLIFY_VERSION
+RUN sed -i -e "s/^version: .*/version: ${COOLIFY_VERSION:-0.0.0}/" -e "s/^appVersion: .*/appVersion: \"${COOLIFY_VERSION:-0.0.0}\"/" kubernetes/chart/coolify/Chart.yaml
 
 RUN composer dump-autoload
 
@@ -212,6 +245,7 @@ COPY --from=terminal-dependencies --chown=www-data:www-data /terminal /terminal
 # Flux runs as www-data (s6 service flux) and reads its certificate from /data/coolify/flux/pki.
 # Coolify writes the certificate from the database at each start of Flux, so the directory needs no volume.
 COPY --from=flux /usr/local/bin/flux /usr/local/bin/flux
+COPY --from=kubelink /kubelink /usr/local/bin/kubelink
 RUN install -d -o www-data -g www-data -m 0700 /data/coolify/flux
 ENV FLUX_RUNTIME_UID=${USER_ID}
 

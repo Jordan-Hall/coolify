@@ -96,11 +96,16 @@ trait ResolvesTeam
     protected function visibleServers(Request $request, int $teamId): Builder
     {
         $query = Server::whereTeamId($teamId);
-        if (! app(AccessResolver::class)->coversWholeTeam($request->user(), $teamId)) {
+        if (! $this->coversTeam($request, $teamId)) {
             $query->whereRaw('1 = 0');
         }
 
         return $query;
+    }
+
+    protected function coversTeam(Request $request, int $teamId): bool
+    {
+        return app(AccessResolver::class)->coversWholeTeam($request->user(), $teamId);
     }
 
     protected function mcpSuccess(Request $request, Response $response, array $context = []): Response

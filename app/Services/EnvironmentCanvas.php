@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Application;
 use App\Models\Environment;
+use App\Models\KubernetesWorkload;
 use App\Models\Project;
 use App\Models\ResourceLink;
 use App\Models\Server;
@@ -103,12 +104,13 @@ class EnvironmentCanvas
     {
         $startingServiceUuids = $this->startingServiceUuids($resources->filter(fn (Model $resource) => $resource instanceof Service));
 
-        $markers = VulnerabilityMarkers::for($resources->values());
+        $markers = VulnerabilityMarkers::for($resources->reject(fn (Model $resource): bool => $resource instanceof KubernetesWorkload)->values());
 
         $servers = collect();
         $nodes = $resources->map(function (Model $resource) use (&$servers, $startingServiceUuids, $markers) {
             $node = match (true) {
                 $resource instanceof Application => $this->applicationNode($resource),
+                $resource instanceof KubernetesWorkload => $this->kubernetesNode($resource),
                 $resource instanceof Service => $this->serviceNode($resource, in_array($resource->uuid, $startingServiceUuids, true)),
                 default => $this->databaseNode($resource),
             };
@@ -257,6 +259,7 @@ class EnvironmentCanvas
 
         return collect()
             ->concat($applications)
+            ->concat(kubernetesEnabled() ? $environment->kubernetesWorkloads()->with('cluster')->get() : [])
             ->concat($services)
             ->concat($databases)
             ->each(fn (Model $resource) => $resource->setRelation('environment', $environment))
@@ -270,7 +273,7 @@ class EnvironmentCanvas
      */
     public function resourceIndex(Environment $environment): Collection
     {
-        return collect(['applications', 'services', ...self::DATABASE_RELATIONS])
+        return collect(['applications', ...(kubernetesEnabled() ? ['kubernetesWorkloads'] : []), 'services', ...self::DATABASE_RELATIONS])
             ->flatMap(function (string $relation) use ($environment) {
                 $query = $environment->{$relation}();
                 $type = $query->getRelated()->getMorphClass();
@@ -337,6 +340,30 @@ class EnvironmentCanvas
             'link' => $application->link(),
             'logo' => resource_logo($application),
             'servers' => collect([$server])->concat($extraServers)->filter()->all(),
+        ];
+    }
+
+    /**
+     * An application on Kubernetes: no Server holds it, so its card is outside the zones.
+     *
+     * @return array<string, mixed>
+     */
+    private function kubernetesNode(KubernetesWorkload $workload): array
+    {
+        return [
+            'id' => $workload->uuid,
+            'type' => 'application',
+            'name' => $workload->name,
+            'status' => $workload->status(),
+            'zone' => null,
+            'extra_zones' => [],
+            'urls' => $workload->urls(),
+            'kind' => 'kubernetes',
+            'subtitle' => $this->subtitle(['Kubernetes', "{$workload->cluster->name} · {$workload->namespace}"]),
+            'children' => [],
+            'link' => $workload->link(),
+            'logo' => resource_logo($workload),
+            'servers' => [],
         ];
     }
 

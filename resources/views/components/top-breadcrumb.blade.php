@@ -25,6 +25,9 @@
     $currentWorkload = $currentEnvironment && $workloadUuid
         ? \App\Models\NodeWorkload::query()->where('environment_id', $currentEnvironment->id)->where('uuid', $workloadUuid)->first()
         : null;
+    if ($currentEnvironment && $workloadUuid && kubernetesEnabled() && request()->routeIs('project.kubernetes-application.*')) {
+        $currentWorkload = $currentEnvironment->kubernetesWorkloads()->where('uuid', $workloadUuid)->first();
+    }
     // A stack is the resource of its pages and of the pages of its services, like a v4 service.
     $stackUuid = request()->route('stack_uuid');
     $currentStack = match (true) {
@@ -55,6 +58,10 @@
                 'type' => 'cluster-stack',
                 'resource' => $stack,
             ]))
+            ->concat((kubernetesEnabled() ? $currentEnvironment->kubernetesWorkloads : collect())->map(fn ($workload) => [
+                'type' => 'kubernetes-application',
+                'resource' => $workload,
+            ]))
             ->sortBy(fn ($item) => strtolower($item['resource']->name))
             ->map(fn ($item) => [
                 'label' => $item['resource']->name,
@@ -80,6 +87,7 @@
                         'environment_uuid' => $currentEnvironment->uuid,
                         'workload_uuid' => $item['resource']->uuid,
                     ]),
+                    'kubernetes-application' => $item['resource']->link(),
                     'cluster-stack' => route('project.cluster-stack.show', [
                         'project_uuid' => $currentProject->uuid,
                         'environment_uuid' => $currentEnvironment->uuid,

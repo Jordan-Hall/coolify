@@ -1,0 +1,126 @@
+# Every value has a default. A plain "helm install" gives one server with everything included.
+image:
+  repository: docker.io/coollabsio/coolify
+  # Empty uses the version of the chart.
+  tag: ""
+  # Preferred over the tag when set, for example sha256:...
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Who upgrades this installation: helm (Helm, Argo CD or Flux) or coolifyctl (the install script).
+owner: helm
+# Where the dashboard says new versions of this chart are.
+chart: oci://ghcr.io/coollabsio/charts/coolify
+
+# The Secret with APP_ID, APP_KEY, DB_PASSWORD, REDIS_PASSWORD, PUSHER_APP_ID, PUSHER_APP_KEY, PUSHER_APP_SECRET.
+# Empty: Helm generates it once and never changes or deletes it. GitOps tools must give an existing Secret.
+existingSecret: ""
+
+# First user, created when no user exists. The Secret has the keys username, email and password.
+rootUser:
+  existingSecret: ""
+
+# Extra environment variables of every Coolify pod.
+env: {}
+# Extra Secrets with environment variables.
+envFrom: []
+
+# PEM certificates to trust besides the public ones, from a ConfigMap key.
+extraCa:
+  configMap: ""
+  key: ca.crt
+
+# Address of the dashboard. Without ingress, the dashboard is on the LoadBalancer port.
+domain: ""
+service:
+  # LoadBalancer, NodePort or ClusterIP
+  type: LoadBalancer
+  annotations: {}
+  # Also publish the dashboard, realtime and terminal ports when an ingress is enabled. These ports have no TLS.
+  besideIngress: false
+  # Address of the dashboard, realtime, terminal and Node ports, the same as a Docker install.
+  port: 8000
+  realtimePort: 6001
+  terminalPort: 6002
+  fluxPort: 7443
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  tls:
+    enabled: false
+    secretName: ""
+
+# Files of Coolify: SSH keys, backups, uploads and images.
+storage:
+  existingClaim: ""
+  className: ""
+  accessModes: [ReadWriteOnce]
+  size: 10Gi
+
+postgresql:
+  enabled: true
+  image: docker.io/library/postgres:15-alpine
+  className: ""
+  size: 10Gi
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 1Gi}
+  # Used when enabled is false. The password is DB_PASSWORD of the Secret.
+  external: {host: "", port: 5432, database: coolify, username: coolify}
+
+redis:
+  enabled: true
+  image: docker.io/library/redis:7-alpine
+  className: ""
+  size: 1Gi
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {memory: 512Mi}
+  # Used when enabled is false. The password is REDIS_PASSWORD of the Secret.
+  external: {host: "", port: 6379}
+
+web:
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 2Gi}
+worker:
+  replicas: 1
+  # Time for running jobs to finish when the pod stops. A longer job is started again by the next worker.
+  terminationGracePeriodSeconds: 600
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 4Gi}
+scheduler:
+  resources:
+    requests: {cpu: 20m, memory: 96Mi}
+    limits: {memory: 1Gi}
+realtime:
+  replicas: 1
+  resources:
+    requests: {cpu: 20m, memory: 96Mi}
+    limits: {memory: 1Gi}
+flux:
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 512Mi}
+kubelink:
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 2Gi}
+migration:
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {memory: 1Gi}
+upgrader:
+  resources:
+    requests: {cpu: 10m, memory: 96Mi}
+    limits: {memory: 512Mi}
+
+networkPolicy:
+  enabled: true
+nodeSelector: {}
+tolerations: []
+affinity: {}

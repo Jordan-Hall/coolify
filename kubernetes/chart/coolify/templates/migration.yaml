@@ -1,0 +1,43 @@
+{{- $name := include "coolify.name" . }}
+{{- $arg := dict "root" . "component" "migration" }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  # A new name for each release, because a Job cannot change.
+  name: {{ $name }}-migrate-{{ printf "%v %s %s" .Release.Revision (include "coolify.image" .) (toJson .Values) | sha256sum | trunc 10 }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+spec:
+  # The database can be away for a while. Exit code 65 tells that another try cannot help.
+  backoffLimit: 20
+  podFailurePolicy:
+    rules:
+      - action: FailJob
+        onExitCodes: {containerName: migrate, operator: In, values: [65]}
+  template:
+    metadata:
+      labels: {{- include "coolify.labels" $arg | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- include "coolify.podSettings" $arg | nindent 6 }}
+      initContainers:
+        {{- include "coolify.prepare" . | nindent 8 }}
+        - name: await-database
+          {{- include "coolify.container" (dict "root" . "role" "init") | nindent 10 }}
+          command: [sh, -c]
+          args:
+            - |
+              trap "exit 143" TERM QUIT
+              for _ in $(seq 300); do
+                pg_isready --quiet --host "$DB_HOST" --port "$DB_PORT" --username "$DB_USERNAME" && exit 0
+                sleep 2
+              done
+              echo "The database does not answer at $DB_HOST:$DB_PORT." >&2
+              exit 1
+          resources: {{- toYaml .Values.migration.resources | nindent 12 }}
+      containers:
+        - name: migrate
+          {{- include "coolify.container" (dict "root" . "role" "migration") | nindent 10 }}
+          command: [php, artisan, "kubernetes:migrate"]
+          resources: {{- toYaml .Values.migration.resources | nindent 12 }}
+      volumes: {{- include "coolify.volumes" $arg | nindent 8 }}

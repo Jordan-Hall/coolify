@@ -23,6 +23,7 @@ class ServerHostScan extends Model
 
     protected $fillable = [
         'server_id',
+        'kubernetes_server_id',
         'error_code',
         'error_context',
         'eol',
@@ -50,6 +51,11 @@ class ServerHostScan extends Model
     public function server(): BelongsTo
     {
         return $this->belongsTo(Server::class);
+    }
+
+    public function kubernetesServer(): BelongsTo
+    {
+        return $this->belongsTo(KubernetesServer::class, 'kubernetes_server_id');
     }
 
     /**

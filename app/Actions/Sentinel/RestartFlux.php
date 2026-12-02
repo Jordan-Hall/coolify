@@ -20,6 +20,11 @@ class RestartFlux
      */
     public function handle(bool $restart = true): void
     {
+        if (config('constants.kubernetes.enabled')) {
+            SuperviseFlux::request($restart ? SuperviseFlux::RESTART : SuperviseFlux::START);
+
+            return;
+        }
         if (! is_dir(self::SERVICE_DIRECTORY)) {
             throw new RuntimeException('Flux does not run as a service in this container.');
         }

@@ -14,6 +14,13 @@ on:
         description: The Coolify version to build, the version release.json sets for the branch when empty
         type: string
         default: ""
+    outputs:
+      digest-amd64:
+        description: The digest of the image for amd64
+        value: ${{ jobs.build.outputs.digest-amd64 }}
+      digest-arm64:
+        description: The digest of the image for arm64
+        value: ${{ jobs.build.outputs.digest-arm64 }}
 
 permissions: {}
 
@@ -59,6 +66,9 @@ jobs:
       contents: read
     runs-on: ${{ matrix.runner }} # https://github.com/actions/runner-images
     timeout-minutes: 60
+    outputs:
+      digest-amd64: ${{ steps.digest.outputs.amd64 }}
+      digest-arm64: ${{ steps.digest.outputs.arm64 }}
     strategy:
       matrix:
         platform: [linux/amd64, linux/arm64]
@@ -105,6 +115,12 @@ jobs:
             GIT_SHA=${{ steps.args.outputs.sha }}
           provenance: mode=max
           sbom: true
+
+      - name: Read the digest of the image
+        id: digest
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: echo "$ARCH=$(jq -er '.manifests[0].digest' "$RUNNER_TEMP/image/index.json")" >> "$GITHUB_OUTPUT"
 
       - name: Upload the image
         uses: actions/upload-artifact@v7.0.2

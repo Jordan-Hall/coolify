@@ -48,7 +48,7 @@ return [
     ],
 
     'services' => [
-        'official' => 'https://cdn.coollabs.io/coolify/service-templates-latest.json',
+        'official' => rtrim(env('COOLIFY_CDN') ?: 'https://cdn.coollabs.io/coolify', '/').'/service-templates-latest.json',
         'file_name' => 'service-templates-latest.json',
         // Shared across HTTP/Horizon nodes when CACHE_DRIVER is redis (default).
         'cache_key' => 'coolify:service-templates-bundle',
@@ -71,6 +71,36 @@ return [
         'host' => env('PUSHER_HOST'),
         'port' => env('PUSHER_PORT'),
         'app_key' => env('PUSHER_APP_KEY'),
+    ],
+
+    // Set by the Helm chart. Every other install runs in Docker.
+    'kubernetes' => [
+        'enabled' => env('COOLIFY_RUNTIME') === 'kubernetes',
+
+        // Serves the maintenance page of an application in a cluster.
+        'maintenance_image' => env('KUBERNETES_MAINTENANCE_IMAGE', 'docker.io/nginxinc/nginx-unprivileged:1.29-alpine'),
+        // What an image build in a cluster runs.
+        'builder_image' => env('KUBERNETES_BUILDER_IMAGE', 'ghcr.io/coollabsio/coolify-builder:1.0.0'),
+        'buildkit_image' => env('KUBERNETES_BUILDKIT_IMAGE', 'docker.io/moby/buildkit:v0.34.1-rootless'),
+        'railpack_frontend' => env('KUBERNETES_RAILPACK_FRONTEND', 'ghcr.io/railwayapp/railpack-frontend:v0.43.0'),
+        'role' => env('COOLIFY_POD_ROLE'),
+        // Who upgrades this installation: helm or coolifyctl.
+        'owner' => env('COOLIFY_OWNER', 'helm'),
+        'release' => env('COOLIFY_RELEASE', 'coolify'),
+        'namespace' => env('COOLIFY_NAMESPACE', 'coolify-system'),
+        'chart' => env('COOLIFY_CHART'),
+        'chart_version' => env('COOLIFY_CHART_VERSION'),
+        // The chart of this version, the programs and the API that the upgrade uses.
+        'chart_path' => dirname(__DIR__).'/kubernetes/chart/coolify',
+        'helm' => 'helm',
+        'api_url' => 'https://kubernetes.default.svc',
+        // The migration Job. Its tries share one backup.
+        'migration_run' => env('KUBERNETES_MIGRATION_RUN', ''),
+        'token_file' => '/var/run/secrets/kubernetes.io/serviceaccount/token',
+        'ca_file' => '/var/run/secrets/kubernetes.io/serviceaccount/ca.crt',
+        'upgrade_job_file' => '/etc/coolify/upgrade/job.json',
+        // The chart has a root user secret: without a user, nobody else may register as the root user.
+        'root_user_required' => (bool) env('ROOT_USER_REQUIRED', false),
     ],
 
     'migration' => [
@@ -151,6 +181,16 @@ return [
 
     ],
 
+    'kubelink' => [
+        'binary' => env('KUBELINK_BINARY', '/usr/local/bin/kubelink'),
+        'service_directory' => '/run/service/kubelink',
+        // On Kubernetes, kubelink has its own pod: these are its address and its Service.
+        'listen' => env('KUBELINK_LISTEN', '127.0.0.1:7090'),
+        'url' => env('KUBELINK_URL', 'http://127.0.0.1:7090'),
+        // The tools for a pod whose image has no shell. A cluster without internet access needs its own copy.
+        'debug_image' => env('KUBERNETES_DEBUG_IMAGE', 'docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec'),
+    ],
+
     'flux' => [
         'renew_before_days' => 30,
         // The user that runs Flux (www-data of the Coolify image) owns the certificate files.
@@ -160,6 +200,10 @@ return [
         'port' => (int) env('FLUX_PORT', 7443),
         // The gRPC port of Flux inside the Coolify container. The compose file publishes it, so it has no environment variable.
         'listen_port' => 7443,
+        // On Kubernetes, Flux has its own pod: these are its Service and the Service of the web pods.
+        'host' => env('FLUX_HOST', '127.0.0.1'),
+        'internal_listen_address' => env('FLUX_INTERNAL_LISTEN_ADDRESS', '127.0.0.1:7080'),
+        'events_url' => env('FLUX_EVENTS_URL', 'http://127.0.0.1:8080/api/v1/internal/sentinel/control/events'),
         'public_url' => env('FLUX_PUBLIC_URL'),
         'issuer' => env('FLUX_ISSUER', env('APP_ID')),
         // Without these variables, Coolify uses the values that it generated and stored in the instance settings.

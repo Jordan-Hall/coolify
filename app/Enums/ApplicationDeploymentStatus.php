@@ -9,4 +9,9 @@ enum ApplicationDeploymentStatus: string
     case FINISHED = 'finished';
     case FAILED = 'failed';
     case CANCELLED_BY_USER = 'cancelled-by-user';
+
+    public function isActive(): bool
+    {
+        return $this === self::QUEUED || $this === self::IN_PROGRESS;
+    }
 }

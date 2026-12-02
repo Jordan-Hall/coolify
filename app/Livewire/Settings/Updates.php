@@ -42,7 +42,7 @@ class Updates extends Component
         if (! isInstanceAdmin()) {
             return redirect()->route('dashboard');
         }
-        if (! isCloud()) {
+        if (hasLocalServer()) {
             $this->server = Server::findOrFail(0);
         }
 

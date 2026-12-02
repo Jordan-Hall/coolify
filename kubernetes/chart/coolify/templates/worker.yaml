@@ -1,0 +1,63 @@
+{{- $name := include "coolify.name" . }}
+{{- $arg := dict "root" . "component" "worker" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-worker
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  revisionHistoryLimit: 3
+  # One worker set at a time: app:init marks interrupted jobs as failed.
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {{- include "coolify.selector" $arg | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "coolify.labels" $arg | nindent 8 }}
+      annotations: {{- include "coolify.podAnnotations" $arg | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
+      {{- include "coolify.podSettings" $arg | nindent 6 }}
+      initContainers: {{- include "coolify.awaitSchema" $arg | nindent 8 }}
+      containers:
+        - name: worker
+          {{- include "coolify.container" (dict "root" . "role" "worker") | nindent 10 }}
+          {{- include "coolify.run" (dict "run" (list "sh" "-c" "php artisan app:init && exec php artisan horizon")) | nindent 10 }}
+          livenessProbe:
+            exec: {command: [php, artisan, "horizon:status"]}
+            initialDelaySeconds: 60
+            periodSeconds: 60
+            timeoutSeconds: 30
+            failureThreshold: 3
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+      volumes: {{- include "coolify.volumes" $arg | nindent 8 }}
+---
+{{- $arg := dict "root" . "component" "scheduler" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-scheduler
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {{- include "coolify.selector" $arg | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "coolify.labels" $arg | nindent 8 }}
+      annotations: {{- include "coolify.podAnnotations" $arg | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: 60
+      {{- include "coolify.podSettings" $arg | nindent 6 }}
+      initContainers: {{- include "coolify.awaitSchema" $arg | nindent 8 }}
+      containers:
+        - name: scheduler
+          {{- include "coolify.container" (dict "root" . "role" "scheduler") | nindent 10 }}
+          {{- include "coolify.run" (dict "run" (list "sh" "-c" "php artisan optimize && exec php artisan schedule:work")) | nindent 10 }}
+          resources: {{- toYaml .Values.scheduler.resources | nindent 12 }}
+      volumes: {{- include "coolify.volumes" $arg | nindent 8 }}

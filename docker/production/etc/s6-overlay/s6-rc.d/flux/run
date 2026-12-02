@@ -1,5 +1,10 @@
 #!/bin/sh
 
+# On Kubernetes, this service has its own pod.
+if [ "$COOLIFY_POD_ROLE" = "web" ]; then
+    exec sleep infinity
+fi
+
 # php artisan flux:run replaces itself with Flux (decision 0021), or exits with 125 when Nodes are not in use.
 service_directory="$(pwd)"
 cd /var/www/html || exit 1

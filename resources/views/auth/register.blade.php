@@ -20,7 +20,7 @@ $email = getOldOrLocal('email', 'test3@example.com');
                     <p class="mt-0.5 text-black/70 dark:text-white/70">Coolify has not finished its start-up tasks.
                         Wait a few seconds, then reload this page. If this message stays, run this command on the
                         server:</p>
-                    <code class="mt-2 block font-mono text-xs">docker restart coolify</code>
+                    <code class="mt-2 block font-mono text-xs">{{ \App\Support\RootSetupWindow::restartCommand() }}</code>
                 </x-auth.alert>
             @elseif ($isRootSetupWindowClosed)
                 <x-auth.alert type="warning">
@@ -28,7 +28,7 @@ $email = getOldOrLocal('email', 'test3@example.com');
                     <p class="mt-0.5 text-black/70 dark:text-white/70">You can create the root account only in the
                         first {{ \App\Support\RootSetupWindow::MINUTES }} minutes after Coolify
                         starts. To open the window again, run this command on the server, then reload this page:</p>
-                    <code class="mt-2 block font-mono text-xs">docker restart coolify</code>
+                    <code class="mt-2 block font-mono text-xs">{{ \App\Support\RootSetupWindow::restartCommand() }}</code>
                 </x-auth.alert>
             @elseif ($isFirstUser)
                 <x-auth.alert type="warning">

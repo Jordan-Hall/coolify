@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Settings;
 
+use App\Actions\Kubernetes\RestartKubelink;
 use App\Actions\Sentinel\FluxRuntime;
 use App\Actions\Sentinel\RenewFluxCertificate;
 use App\Actions\Sentinel\ResolveFluxPublicUrl;
@@ -57,6 +58,8 @@ class Advanced extends Component
     public bool $is_mcp_server_enabled;
 
     public bool $is_nodes_enabled = false;
+
+    public bool $is_kubernetes_enabled = false;
 
     public ?string $flux_host = null;
 
@@ -127,6 +130,7 @@ class Advanced extends Component
         $this->is_wire_navigate_enabled = $this->settings->is_wire_navigate_enabled ?? true;
         $this->is_mcp_server_enabled = $this->settings->is_mcp_server_enabled ?? false;
         $this->is_nodes_enabled = (bool) $this->settings->is_nodes_enabled;
+        $this->is_kubernetes_enabled = (bool) $this->settings->is_kubernetes_enabled;
         $this->flux_host = $this->settings->flux_host;
         $this->flux_port = $this->settings->flux_port === null ? null : (string) $this->settings->flux_port;
         $this->webhook_allowed_internal_hosts = collect($this->settings->webhook_allowed_internal_hosts ?? [])->implode(',');
@@ -356,6 +360,23 @@ class Advanced extends Component
             if (FluxRuntime::shouldRun()) {
                 rescue(fn () => RestartFlux::run(restart: false));
             }
+            $this->redirectRoute('settings.advanced', navigate: false);
+        } catch (\Exception $e) {
+            handleError($e, $this);
+        }
+    }
+
+    /**
+     * Turning Kubernetes off hides the pages and stops kubelink. What runs in the clusters continues to run.
+     */
+    public function saveKubernetesEnabled(): void
+    {
+        try {
+            $this->authorize('update', $this->settings);
+            $this->validateOnly('is_kubernetes_enabled', ['is_kubernetes_enabled' => 'boolean']);
+            $this->settings->is_kubernetes_enabled = $this->is_kubernetes_enabled;
+            $this->saveAndAudit();
+            rescue(fn () => RestartKubelink::run());
             $this->redirectRoute('settings.advanced', navigate: false);
         } catch (\Exception $e) {
             handleError($e, $this);

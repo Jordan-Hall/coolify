@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Server;
 use App\Models\StandaloneDocker;
 use App\Models\SwarmDocker;
+use App\Support\KubernetesDestinations;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -91,7 +92,8 @@ class DestinationsController extends Controller
 
         return response()->json(
             $sets['standalone']->concat($sets['swarm'])
-                ->map(fn ($destination) => $this->transform($destination))
+                ->toBase()->map(fn ($destination) => $this->transform($destination))
+                ->concat(KubernetesDestinations::rows($request->user(), $teamId))
                 ->values()
         );
     }
@@ -156,6 +158,10 @@ class DestinationsController extends Controller
         $teamId = $this->teamIdOrAbort();
         if (! is_int($teamId)) {
             return $teamId;
+        }
+        $namespace = KubernetesDestinations::find($request->user(), $teamId, $uuid);
+        if ($namespace !== null) {
+            return response()->json($namespace);
         }
         $destination = $this->findDestinationForTeam($teamId, $uuid);
 
@@ -375,6 +381,9 @@ class DestinationsController extends Controller
             return response()->json(['message' => 'Validation failed.', 'errors' => $errors], 422);
         }
 
+        if (KubernetesDestinations::find($request->user(), $teamId, $uuid) !== null) {
+            return response()->json(['message' => KubernetesDestinations::FIXED], 409);
+        }
         $destination = $this->findDestinationForTeam($teamId, $uuid);
 
         $this->authorize('update', $destination);
@@ -425,6 +434,9 @@ class DestinationsController extends Controller
         $teamId = $this->teamIdOrAbort();
         if (! is_int($teamId)) {
             return $teamId;
+        }
+        if (KubernetesDestinations::find($request->user(), $teamId, $uuid) !== null) {
+            return response()->json(['message' => KubernetesDestinations::FIXED], 409);
         }
         $destination = $this->findDestinationForTeam($teamId, $uuid);
 

@@ -77,6 +77,7 @@ class InstanceSettings extends Model
         'instance_uuid',
         'is_passkey_enabled',
         'is_nodes_enabled',
+        'is_kubernetes_enabled',
         'flux_host',
         'flux_port',
     ];
@@ -134,6 +135,7 @@ class InstanceSettings extends Model
         'is_dashboard_force_https_enabled' => 'boolean',
         'is_passkey_enabled' => 'boolean',
         'is_nodes_enabled' => 'boolean',
+        'is_kubernetes_enabled' => 'boolean',
         'flux_port' => 'integer',
         'flux_signing_private_key' => 'encrypted',
         'flux_internal_token' => 'encrypted',

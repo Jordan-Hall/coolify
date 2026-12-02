@@ -1,0 +1,48 @@
+{{- $name := include "coolify.name" . }}
+{{- $arg := dict "root" . "component" "web" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "coolify.labels" $arg | nindent 4 }}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  revisionHistoryLimit: 3
+  # The new pod answers before the old one stops.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {{- include "coolify.selector" $arg | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "coolify.labels" $arg | nindent 8 }}
+      annotations: {{- include "coolify.podAnnotations" $arg | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: 60
+      {{- include "coolify.podSettings" $arg | nindent 6 }}
+      initContainers: {{- include "coolify.awaitSchema" $arg | nindent 8 }}
+      containers:
+        - name: web
+          {{- include "coolify.container" (dict "root" . "role" "web") | nindent 10 }}
+          ports:
+            - {name: http, containerPort: 8080}
+          startupProbe:
+            httpGet: {path: /api/health, port: http}
+            periodSeconds: 3
+            failureThreshold: 100
+          readinessProbe:
+            httpGet: {path: /api/health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /api/health, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 6
+          lifecycle:
+            # Let the Service stop sending requests first.
+            preStop: {exec: {command: [sh, -c, "sleep 10; kill -TERM 1"]}}
+          resources: {{- toYaml .Values.web.resources | nindent 12 }}
+      volumes: {{- include "coolify.volumes" $arg | nindent 8 }}

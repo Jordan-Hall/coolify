@@ -2,10 +2,13 @@
 
 namespace App\Livewire\Tags;
 
+use App\Actions\Kubernetes\DeployWorkload;
 use App\Http\Controllers\Api\DeployController;
 use App\Livewire\Concerns\CreatesTags;
 use App\Livewire\Concerns\RemembersCanvasView;
 use App\Models\ApplicationDeploymentQueue;
+use App\Models\KubernetesDeployment;
+use App\Models\KubernetesWorkload;
 use App\Models\Tag;
 use App\Services\TagCanvas;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -37,6 +40,9 @@ class Show extends Component
     public ?Collection $services = null;
 
     #[Locked]
+    public ?Collection $kubernetesWorkloads = null;
+
+    #[Locked]
     public ?string $webhook = null;
 
     #[Locked]
@@ -57,7 +63,7 @@ class Show extends Component
 
         try {
             $this->tags = Tag::ownedByCurrentTeam()
-                ->withCount(['applications', 'services'])
+                ->withCount(['applications', 'services', ...(kubernetesEnabled() ? ['kubernetesWorkloads'] : [])])
                 ->get()
                 ->unique('name')
                 ->sortBy('name')
@@ -72,6 +78,7 @@ class Show extends Component
                 $this->webhook = generateTagDeployWebhook($tag->name);
                 $this->applications = $tag->applications()->get();
                 $this->services = $tag->services()->get();
+                $this->kubernetesWorkloads = self::kubernetesWorkloads($tag);
                 $this->tag = $tag;
                 $this->getDeployments();
             } else {
@@ -80,6 +87,12 @@ class Show extends Component
         } catch (\Exception $e) {
             return handleError($e, $this);
         }
+    }
+
+    /** @return Collection<int, KubernetesWorkload> */
+    private static function kubernetesWorkloads(Tag $tag): Collection
+    {
+        return kubernetesEnabled() ? $tag->kubernetesWorkloads()->with(['cluster', 'environment.project'])->orderBy('name')->get() : collect();
     }
 
     public function getDeployments()
@@ -102,9 +115,30 @@ class Show extends Component
                 'server_id',
                 'status',
             ])->sortBy('id')->groupBy('server_name')->toArray();
+            foreach ($this->activeKubernetesDeployments() as $row) {
+                $this->deploymentsPerTagPerServer[$row['server_name']][] = $row;
+            }
         } catch (\Exception $e) {
             return handleError($e, $this);
         }
+    }
+
+    /** @return list<array<string, mixed>> The rows of the active deployments table, with the cluster as the server. */
+    private function activeKubernetesDeployments(): array
+    {
+        $workloads = ($this->kubernetesWorkloads ?? collect())->keyBy('id');
+
+        return KubernetesDeployment::query()->active()->whereIn('kubernetes_workload_id', $workloads->keys())->oldest('id')->get()
+            ->map(fn (KubernetesDeployment $deployment): array => [
+                'id' => "kubernetes-{$deployment->id}",
+                'application_id' => $workloads[$deployment->kubernetes_workload_id]->uuid,
+                'application_name' => $workloads[$deployment->kubernetes_workload_id]->name,
+                'deployment_url' => $deployment->link(),
+                'pull_request_id' => 0,
+                'server_name' => $workloads[$deployment->kubernetes_workload_id]->cluster->name,
+                'server_id' => null,
+                'status' => $deployment->status->value,
+            ])->all();
     }
 
     public function setDeploymentSort(string $sort): void
@@ -147,6 +181,8 @@ class Show extends Component
             $this->services->each(function ($resource) {
                 $this->authorize('deploy', $resource);
             });
+            $kubernetesWorkloads = kubernetesEnabled() ? ($this->kubernetesWorkloads ?? collect()) : collect();
+            $kubernetesWorkloads->each(fn (KubernetesWorkload $workload) => $this->authorize('deploy', $workload));
             $message = collect([]);
             $this->applications->each(function ($resource) use ($message) {
                 $deploy = new DeployController;
@@ -156,6 +192,8 @@ class Show extends Component
                 $deploy = new DeployController;
                 $message->push($deploy->deploy_resource($resource));
             });
+            $kubernetesWorkloads->each(fn (KubernetesWorkload $workload) => DeployWorkload::deploy($workload, auth()->user()));
+            $this->getDeployments();
             $this->dispatch('success', 'Mass deployment started.');
         } catch (\Exception $e) {
             return handleError($e, $this);
@@ -189,6 +227,7 @@ class Show extends Component
 
             $this->applications = $this->tag->applications()->get();
             $this->services = $this->tag->services()->get();
+            $this->kubernetesWorkloads = self::kubernetesWorkloads($this->tag);
             $this->getDeployments();
         } catch (\Exception $e) {
             handleError($e, $this);
@@ -215,7 +254,7 @@ class Show extends Component
     {
         return view('livewire.tags.show', [
             'tagsJs' => ($this->tags ?? collect())->map(function (Tag $tag): array {
-                $applicationsCount = (int) data_get($tag, 'applications_count', 0);
+                $applicationsCount = (int) data_get($tag, 'applications_count', 0) + (int) data_get($tag, 'kubernetes_workloads_count', 0);
                 $servicesCount = (int) data_get($tag, 'services_count', 0);
 
                 return [

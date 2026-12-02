@@ -1030,6 +1030,14 @@ function nodesEnabled(): bool
 }
 
 /**
+ * The gate for Kubernetes clusters in the UI and for new work. Instance admins set it in Settings > Advanced.
+ */
+function kubernetesEnabled(): bool
+{
+    return (bool) instanceSettings()->is_kubernetes_enabled;
+}
+
+/**
  * The gate for the background work that keeps existing Nodes connected (Flux trust and certificates, Sentinel
  * assignment, Flux events). It stays open when an instance admin turns Nodes off, so cluster workloads keep running.
  */
@@ -1085,6 +1093,14 @@ function devDockerVolumeDataPath(string $configKey, string $fallbackVolume): str
 function isCloud(): bool
 {
     return ! config('constants.coolify.self_hosted');
+}
+
+/**
+ * The localhost server (id 0) is the Docker host that runs Coolify. Pods have no such host.
+ */
+function hasLocalServer(): bool
+{
+    return ! isCloud() && ! config('constants.kubernetes.enabled');
 }
 
 /**
@@ -1912,9 +1928,9 @@ function generateDeployWebhook($resource)
 }
 function generateGitManualWebhook($resource, $type)
 {
-    // A cluster application with a GitHub App gets its pushes from the App, like a v4 application.
-    if ($resource instanceof NodeWorkload) {
-        return $resource->buildsFromSource() && $resource->github_app_id === null
+    // A cluster or Kubernetes application with a GitHub App gets its pushes from the App, like a v4 application.
+    if ($resource instanceof NodeWorkload || $resource instanceof \App\Models\KubernetesWorkload) {
+        return $resource->buildsFromGit() && $resource->github_app_id === null
             ? Url::fromString(base_url())."/webhooks/source/$type/events/manual"
             : null;
     }

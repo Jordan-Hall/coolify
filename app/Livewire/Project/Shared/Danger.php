@@ -3,8 +3,11 @@
 namespace App\Livewire\Project\Shared;
 
 use App\Actions\Database\FlushDatabase;
+use App\Actions\Kubernetes\DeleteWorkload;
+use App\Actions\Kubernetes\ReleaseWorkload;
 use App\Jobs\DeleteNodeWorkloadJob;
 use App\Jobs\DeleteResourceJob;
+use App\Models\KubernetesWorkload;
 use App\Models\Node;
 use App\Models\NodeWorkload;
 use App\Models\Service;
@@ -62,7 +65,7 @@ class Danger extends Component
             return;
         }
 
-        if ($this->resource instanceof NodeWorkload) {
+        if ($this->resource instanceof NodeWorkload || $this->resource instanceof KubernetesWorkload) {
             $this->projectUuid ??= $this->resource->project?->uuid;
             $this->environmentUuid ??= $this->resource->environment?->uuid;
         }
@@ -87,7 +90,7 @@ class Danger extends Component
             'service' => $this->resource->name ?? 'Service',
             'service-application' => $this->resource->name ?? 'Service Application',
             'service-database' => $this->resource->name ?? 'Service Database',
-            'cluster-application' => $this->resource->name ?? 'Application',
+            'cluster-application', 'kubernetes-application' => $this->resource->name ?? 'Application',
             default => 'Unknown Resource',
         };
 
@@ -124,6 +127,17 @@ class Danger extends Component
 
         try {
             $this->authorize('delete', $this->resource);
+            if ($this->resource instanceof KubernetesWorkload) {
+                // Coolify did not make an adopted application, so it only lets go of it.
+                $this->resource->isAdopted()
+                    ? app(ReleaseWorkload::class)->run($this->resource)
+                    : DeleteWorkload::run($this->resource, $this->delete_volumes);
+
+                return redirectRoute($this, 'project.resource.index', [
+                    'project_uuid' => $this->projectUuid,
+                    'environment_uuid' => $this->environmentUuid,
+                ]);
+            }
             if ($this->resource instanceof NodeWorkload) {
                 // Removing the container waits for Sentinel on every server, so it runs on the queue.
                 DeleteNodeWorkloadJob::dispatch($this->resource->id, auth()->id(), deleteVolumes: $this->delete_volumes);
@@ -202,6 +216,15 @@ class Danger extends Component
 
     public function render()
     {
+        if ($this->resource instanceof KubernetesWorkload) {
+            return view('livewire.project.shared.danger', [
+                'unreachableServers' => [],
+                'checkboxes' => $this->resource->volumes()->whereNull('claim')->exists()
+                    ? [['id' => 'delete_volumes', 'label' => 'Permanently delete the volumes of this application and their data.']]
+                    : [],
+            ]);
+        }
+
         if ($this->resource instanceof NodeWorkload) {
             // A cluster application has no Docker networks or configuration files to choose from.
             return view('livewire.project.shared.danger', [

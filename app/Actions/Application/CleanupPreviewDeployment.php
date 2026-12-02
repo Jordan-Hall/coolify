@@ -2,13 +2,18 @@
 
 namespace App\Actions\Application;
 
+use App\Actions\Kubernetes\DeleteWorkload;
 use App\Enums\ApplicationDeploymentStatus;
 use App\Jobs\DeleteResourceJob;
 use App\Jobs\SyncGithubDeploymentJob;
 use App\Models\Application;
 use App\Models\ApplicationDeploymentQueue;
 use App\Models\ApplicationPreview;
+use App\Models\KubernetesWorkload;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 class CleanupPreviewDeployment
 {
@@ -17,21 +22,27 @@ class CleanupPreviewDeployment
     public string $jobQueue = 'high';
 
     /**
-     * Clean up a PR preview deployment completely.
+     * Clean up a PR preview deployment completely (Docker Application or KubernetesWorkload).
      *
      * This handles:
      * 1. Cancelling active deployments for the PR (QUEUED/IN_PROGRESS → CANCELLED_BY_USER)
      * 2. Killing helper containers by deployment_uuid
-     * 3. Stopping/removing all running PR containers
+     * 3. Stopping/removing all running PR containers (or Kubernetes preview namespace & volumes)
      * 4. Dispatching DeleteResourceJob for thorough cleanup (volumes, networks, database records)
      *
      * This unifies the cleanup logic from GitHub webhook handler to be used across all providers.
      */
     public function handle(
-        Application $application,
-        int $pull_request_id,
-        ?ApplicationPreview $preview = null
+        Application|KubernetesWorkload $application,
+        ?int $pull_request_id = null,
+        ?ApplicationPreview $preview = null,
+        ?User $requestedBy = null,
     ): array {
+        if ($application instanceof KubernetesWorkload) {
+            return $this->cleanupKubernetesPreview($application, $pull_request_id, $requestedBy);
+        }
+
+        $pull_request_id ??= (int) ($preview?->pull_request_id ?? 0);
         $result = [
             'cancelled_deployments' => 0,
             'killed_containers' => 0,
@@ -89,6 +100,55 @@ class CleanupPreviewDeployment
         }
 
         return $result;
+    }
+
+    /** Removes expired Kubernetes pull request previews whose TTL has passed. */
+    public static function cleanupExpiredKubernetesPreviews(): int
+    {
+        if (! kubernetesEnabled()) {
+            return 0;
+        }
+
+        $removed = 0;
+        KubernetesWorkload::withoutGlobalScopes()
+            ->whereNotNull('preview_of_id')
+            ->whereNull('deleting_at')
+            ->whereNotNull('preview_expires_at')
+            ->where('preview_expires_at', '<=', now())
+            ->each(function (KubernetesWorkload $preview) use (&$removed): void {
+                self::run($preview);
+                $removed++;
+            });
+
+        return $removed;
+    }
+
+    /** @return array{cancelled_deployments: int, killed_containers: int, status: string} */
+    private function cleanupKubernetesPreview(KubernetesWorkload $workload, ?int $pullRequestId, ?User $requestedBy): array
+    {
+        $preview = $workload->isPreview()
+            ? $workload
+            : ($pullRequestId !== null
+                ? $workload->previews()->withoutGlobalScopes()->where('pull_request_id', $pullRequestId)->first()
+                : null);
+
+        if (! $preview instanceof KubernetesWorkload || ! $preview->isPreview()) {
+            throw new RuntimeException('Only a preview can be removed this way.');
+        }
+
+        if ($requestedBy !== null) {
+            Gate::forUser($requestedBy)->authorize('delete', $preview);
+        }
+
+        if ($preview->deleting_at === null) {
+            DeleteWorkload::run($preview, volumes: true);
+        }
+
+        return [
+            'cancelled_deployments' => 0,
+            'killed_containers' => 0,
+            'status' => 'success',
+        ];
     }
 
     /**

@@ -19,7 +19,7 @@
     developerCommandsEnabled: @js(app()->environment('local')),
     vulnerabilitiesUrl: @js(route('vulnerabilities')),
     // The settings pages of cluster entries, by entry type (App\Support\ClusterSearchItems).
-    clusterPages: @js(nodesEnabled() ? \App\Support\ClusterSearchItems::pageRegistry() : []),
+    clusterPages: @js([...(nodesEnabled() ? \App\Support\ClusterSearchItems::pageRegistry() : []), ...(kubernetesEnabled() ? \App\Support\KubernetesSearchItems::pageRegistry() : [])]),
 
     get showServerTimingCommand() {
         if (!this.developerCommandsEnabled) return false;
@@ -727,6 +727,7 @@
                                         <div class="command-palette-item-title">
                                             <span class="command-palette-item-name" x-text="result.name"></span>
                                             <span class="command-palette-type-badge">
+                                                <span x-show="result.type === 'kubernetes'">Kubernetes</span>
                                                 <span x-show="result.type === 'navigation'">Navigation</span>
                                                 <span x-show="result.type === 'application'">Application</span>
                                                 <span x-show="result.type === 'service'">Service</span>

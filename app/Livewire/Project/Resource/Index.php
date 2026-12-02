@@ -5,6 +5,9 @@ namespace App\Livewire\Project\Resource;
 use App\Actions\Node\NotifyNodeReachability;
 use App\Livewire\Concerns\RemembersCanvasView;
 use App\Models\Environment;
+use App\Models\KubernetesDatabase;
+use App\Models\KubernetesStack;
+use App\Models\KubernetesWorkload;
 use App\Models\NodeStack;
 use App\Models\Project;
 use App\Services\ImageScan\ResourceScans;
@@ -31,6 +34,12 @@ class Index extends Component
 
     protected Collection $nodeWorkloads;
 
+    protected Collection $kubernetesWorkloads;
+
+    protected Collection $kubernetesStacks;
+
+    protected Collection $kubernetesDatabases;
+
     protected Collection $postgresqls;
 
     protected Collection $redis;
@@ -56,7 +65,7 @@ class Index extends Component
 
     public function mount(): void
     {
-        $this->applications = $this->nodeWorkloads = $this->postgresqls = $this->redis = $this->mongodbs = $this->mysqls = $this->mariadbs = $this->keydbs = $this->dragonflies = $this->clickhouses = $this->sqlites = $this->services = collect();
+        $this->applications = $this->nodeWorkloads = $this->kubernetesWorkloads = $this->kubernetesStacks = $this->kubernetesDatabases = $this->postgresqls = $this->redis = $this->mongodbs = $this->mysqls = $this->mariadbs = $this->keydbs = $this->dragonflies = $this->clickhouses = $this->sqlites = $this->services = collect();
         $this->parameters = get_route_parameters();
         $project = currentTeam()
             ->projects()
@@ -81,6 +90,9 @@ class Index extends Component
         $environmentRelations = [
             'applications:id,uuid,name,environment_id',
             'nodeWorkloads:id,uuid,name,environment_id',
+            'kubernetesWorkloads:id,uuid,name,environment_id',
+            'kubernetesStacks:id,uuid,name,environment_id',
+            'kubernetesDatabases:id,uuid,name,environment_id',
             'services:id,uuid,name,environment_id',
             'postgresqls:id,uuid,name,environment_id',
             'redis:id,uuid,name,environment_id',
@@ -101,6 +113,9 @@ class Index extends Component
         $this->environment = $environment->loadCount([
             'applications',
             'nodeWorkloads',
+            'kubernetesWorkloads',
+            'kubernetesStacks',
+            'kubernetesDatabases',
             'redis',
             'postgresqls',
             'mysqls',
@@ -142,6 +157,10 @@ class Index extends Component
             ])
             ->get()
             ->sortBy('name');
+
+        $this->kubernetesWorkloads = kubernetesEnabled() ? $this->environment->kubernetesWorkloads()->with(['cluster', 'tags'])->get()->sortBy('name') : collect();
+        $this->kubernetesStacks = kubernetesEnabled() ? $this->environment->kubernetesStacks()->with(['cluster', 'tags', 'workloads'])->get()->sortBy('name') : collect();
+        $this->kubernetesDatabases = kubernetesEnabled() ? $this->environment->kubernetesDatabases()->with(['cluster', 'tags'])->get()->sortBy('name') : collect();
 
         // Load all database resources in a single query per type
         $databaseTypes = [
@@ -198,6 +217,9 @@ class Index extends Component
         return view('livewire.project.resource.index', [
             'applications' => $this->applications,
             'nodeWorkloads' => $this->nodeWorkloads,
+            'kubernetesWorkloads' => $this->kubernetesWorkloads,
+            'kubernetesStacks' => $this->kubernetesStacks,
+            'kubernetesDatabases' => $this->kubernetesDatabases,
             'postgresqls' => $this->postgresqls,
             'redis' => $this->redis,
             'mongodbs' => $this->mongodbs,
@@ -210,6 +232,9 @@ class Index extends Component
             'services' => $this->services,
             'applicationsJs' => $this->toSearchableArray($this->applications, 'application', 'Application'),
             'nodeWorkloadsJs' => $this->nodeWorkloadsToSearchableArray(),
+            'kubernetesWorkloadsJs' => $this->kubernetesWorkloadsToSearchableArray(),
+            'kubernetesStacksJs' => $this->kubernetesStacksToSearchableArray(),
+            'kubernetesDatabasesJs' => $this->kubernetesDatabasesToSearchableArray(),
             'postgresqlsJs' => $this->toSearchableArray($this->postgresqls, 'database', 'Database'),
             'redisJs' => $this->toSearchableArray($this->redis, 'database', 'Database'),
             'mongodbsJs' => $this->toSearchableArray($this->mongodbs, 'database', 'Database'),
@@ -252,6 +277,66 @@ class Index extends Component
             ])->values()->toArray(),
             'security' => $this->markers[ResourceScans::key($item)] ?? null,
         ])->values()->toArray();
+    }
+
+    private function kubernetesWorkloadsToSearchableArray(): array
+    {
+        return $this->kubernetesWorkloads->map(fn (KubernetesWorkload $workload): array => [
+            'uuid' => $workload->uuid,
+            'name' => $workload->name,
+            'type' => 'application',
+            'typeLabel' => 'Kubernetes application',
+            'fqdn' => implode(',', $workload->urls()) ?: null,
+            'description' => $workload->description ?: $workload->image,
+            'status' => $workload->status(),
+            'restartLimitReached' => false,
+            'restartCount' => 0,
+            'maxRestartCount' => 0,
+            'server_status' => null,
+            'hrefLink' => $workload->link(),
+            'destination' => ['server' => ['name' => "{$workload->cluster->name} · {$workload->namespace}"]],
+            'tags' => $workload->tags->map(fn ($tag): array => ['id' => $tag->id, 'name' => $tag->name])->values()->all(),
+        ])->values()->all();
+    }
+
+    private function kubernetesStacksToSearchableArray(): array
+    {
+        return $this->kubernetesStacks->map(fn (KubernetesStack $stack): array => [
+            'uuid' => $stack->uuid,
+            'name' => $stack->name,
+            'type' => 'service',
+            'typeLabel' => 'Kubernetes stack',
+            'fqdn' => implode(',', $stack->urls()) ?: null,
+            'description' => $stack->description ?: ($stack->workloads->count().' services'),
+            'status' => $stack->status(),
+            'restartLimitReached' => false,
+            'restartCount' => 0,
+            'maxRestartCount' => 0,
+            'server_status' => null,
+            'hrefLink' => $stack->link(),
+            'destination' => ['server' => ['name' => "{$stack->cluster?->name} · {$stack->namespace}"]],
+            'tags' => $stack->tags->map(fn ($tag): array => ['id' => $tag->id, 'name' => $tag->name])->values()->all(),
+        ])->values()->all();
+    }
+
+    private function kubernetesDatabasesToSearchableArray(): array
+    {
+        return $this->kubernetesDatabases->map(fn (KubernetesDatabase $database): array => [
+            'uuid' => $database->uuid,
+            'name' => $database->name,
+            'type' => 'database',
+            'typeLabel' => 'Kubernetes database',
+            'fqdn' => null,
+            'description' => $database->description ?: strtoupper($database->engine).' · '.$database->image,
+            'status' => $database->status,
+            'restartLimitReached' => false,
+            'restartCount' => 0,
+            'maxRestartCount' => 0,
+            'server_status' => null,
+            'hrefLink' => $database->link(),
+            'destination' => ['server' => ['name' => "{$database->cluster?->name} · {$database->namespace}"]],
+            'tags' => $database->tags->map(fn ($tag): array => ['id' => $tag->id, 'name' => $tag->name])->values()->all(),
+        ])->values()->all();
     }
 
     private function nodeWorkloadsToSearchableArray(): array

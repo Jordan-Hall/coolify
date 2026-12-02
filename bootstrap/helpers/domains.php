@@ -2,6 +2,7 @@
 
 use App\Models\Application;
 use App\Models\EnvironmentVariable;
+use App\Models\KubernetesWorkload;
 use App\Models\NodeWorkload;
 use App\Models\Service;
 use App\Models\ServiceApplication;
@@ -209,6 +210,36 @@ function clusterApplicationDomainConflicts(Collection $domains, int $teamId): ar
 }
 
 /**
+ * Kubernetes applications of the team that use the host of one of the domains. They answer behind another
+ * ingress, so a domain on another port or path of the same host conflicts too.
+ *
+ * @param  Collection<int, string>  $domains
+ * @return list<array{domain: string, resource_name: string, resource_link: ?string, resource_uuid: ?string, resource_type: string, message: string}>
+ */
+function kubernetesDomainConflicts(Collection $domains, int $teamId): array
+{
+    $hosts = $domains->map(fn ($domain) => domainConflictHost((string) $domain))->filter()->unique()->values();
+    $workloads = $hosts->isEmpty() ? collect() : app(AccessResolver::class)->withoutVisibilityScope(fn () => KubernetesWorkload::query()
+        ->where('team_id', $teamId)->whereNotNull('domain_routes')->with(['project:id,uuid', 'environment:id,uuid'])->get());
+
+    $conflicts = [];
+    foreach ($workloads as $workload) {
+        foreach (collect($workload->domain_routes)->pluck('host')->map(strtolower(...))->unique()->intersect($hosts) as $host) {
+            $conflicts[] = domainConflictResourceIsHidden($workload) ? hiddenDomainConflict($host, 'kubernetes-application') : [
+                'domain' => $host,
+                'resource_name' => $workload->name,
+                'resource_link' => $workload->link(),
+                'resource_uuid' => $workload->uuid,
+                'resource_type' => 'kubernetes-application',
+                'message' => "Domain $host is already in use by Kubernetes application '{$workload->name}'",
+            ];
+        }
+    }
+
+    return $conflicts;
+}
+
+/**
  * First v4 application, service, or instance domain of the team on one of the hosts, for the cluster
  * application domain check. Returns the conflict message, without the name of a resource the user cannot see.
  *
@@ -349,7 +380,7 @@ function checkDomainUsage(ServiceApplication|Application|null $resource = null, 
     }
 
     if ($currentTeam) {
-        $conflicts = [...$conflicts, ...clusterApplicationDomainConflicts($domains, $currentTeam->id)];
+        $conflicts = [...$conflicts, ...clusterApplicationDomainConflicts($domains, $currentTeam->id), ...kubernetesDomainConflicts($domains, $currentTeam->id)];
     }
 
     if ($resource) {
@@ -456,7 +487,7 @@ function checkIfDomainIsAlreadyUsedViaAPI(Collection|array $domains, ?string $te
         }
     }
 
-    $conflicts = [...$conflicts, ...clusterApplicationDomainConflicts($domains, (int) $teamId)];
+    $conflicts = [...$conflicts, ...clusterApplicationDomainConflicts($domains, (int) $teamId), ...kubernetesDomainConflicts($domains, (int) $teamId)];
 
     // Check instance-level domain
     $settings = instanceSettings();

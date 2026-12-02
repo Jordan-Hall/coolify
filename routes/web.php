@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\TagCanvasController;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\FileBrowserDownloadController;
 use App\Http\Controllers\ImageScanSbomController;
+use App\Http\Controllers\KubernetesFileDownloadController;
 use App\Http\Controllers\NodeDatabaseUploadController;
 use App\Http\Controllers\OauthController;
 use App\Http\Controllers\ProfileAvatarController;
@@ -37,6 +38,7 @@ use App\Livewire\Dashboard;
 use App\Livewire\Dashboard\Canvas as DashboardCanvas;
 use App\Livewire\DeployCanvas;
 use App\Livewire\Destination\Index as DestinationIndex;
+use App\Livewire\Destination\Kubernetes as DestinationKubernetes;
 use App\Livewire\Destination\Resources as DestinationResources;
 use App\Livewire\Destination\Show as DestinationShow;
 use App\Livewire\Dev\LivewireRequestFailurePreview;
@@ -46,6 +48,18 @@ use App\Livewire\ImageScan\FleetVulnerabilities;
 use App\Livewire\ImageScan\InstanceImageScanning;
 use App\Livewire\ImageScan\ServerImageScanning;
 use App\Livewire\ImageScan\TeamImageScanning;
+use App\Livewire\KubernetesCluster\Access as KubernetesClusterAccess;
+use App\Livewire\KubernetesCluster\Attach as KubernetesClusterAttach;
+use App\Livewire\KubernetesCluster\GitEdit as KubernetesClusterGitEdit;
+use App\Livewire\KubernetesCluster\ObjectAdopt as KubernetesClusterObjectAdopt;
+use App\Livewire\KubernetesCluster\ObjectEdit as KubernetesClusterObjectEdit;
+use App\Livewire\KubernetesCluster\ObjectFiles as KubernetesClusterObjectFiles;
+use App\Livewire\KubernetesCluster\ObjectLogs as KubernetesClusterObjectLogs;
+use App\Livewire\KubernetesCluster\ObjectShow as KubernetesClusterObject;
+use App\Livewire\KubernetesCluster\ObjectTerminal as KubernetesClusterObjectTerminal;
+use App\Livewire\KubernetesCluster\Pods as KubernetesClusterPods;
+use App\Livewire\KubernetesCluster\ReleaseEdit as KubernetesClusterReleaseEdit;
+use App\Livewire\KubernetesCluster\Show as KubernetesClusterShow;
 use App\Livewire\Node\Activity as NodeActivity;
 use App\Livewire\Node\InternalDns as NodeInternalDns;
 use App\Livewire\Node\Logs as NodeLogs;
@@ -76,6 +90,9 @@ use App\Livewire\Project\Edit as ProjectEdit;
 use App\Livewire\Project\EnvironmentCanvas;
 use App\Livewire\Project\EnvironmentEdit;
 use App\Livewire\Project\Index as ProjectIndex;
+use App\Livewire\Project\KubernetesApplication\Show as KubernetesApplicationShow;
+use App\Livewire\Project\KubernetesDatabase\Show as KubernetesDatabaseShow;
+use App\Livewire\Project\KubernetesStack\Show as KubernetesStackShow;
 use App\Livewire\Project\ProjectCanvas;
 use App\Livewire\Project\ProjectsCanvas;
 use App\Livewire\Project\Resource\Create as ResourceCreate;
@@ -167,6 +184,7 @@ use App\Models\Server;
 use App\Models\ServiceDatabase;
 use App\Providers\RouteServiceProvider;
 use App\Services\TerminalSessionService;
+use App\Support\Kubernetes\CoreDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\File\Exception\FileNotFoundException;
@@ -456,6 +474,44 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/deployments', ClusterStackShow::class)->name('project.cluster-stack.deployments');
             Route::get('/danger', ClusterStackShow::class)->name('project.cluster-stack.danger');
         });
+        Route::prefix('kubernetes-application/{workload_uuid}')->name('project.kubernetes-application.')->group(function () {
+            Route::get('/', KubernetesApplicationShow::class)->name('show');
+            Route::get('/domains', KubernetesApplicationShow::class)->name('domains');
+            Route::get('/ports', KubernetesApplicationShow::class)->name('ports');
+            Route::get('/environment-variables', KubernetesApplicationShow::class)->name('environment-variables');
+            Route::get('/storage', KubernetesApplicationShow::class)->name('storage');
+            Route::get('/advanced', KubernetesApplicationShow::class)->name('advanced');
+            Route::get('/healthcheck', KubernetesApplicationShow::class)->name('healthcheck');
+            Route::get('/expert', KubernetesApplicationShow::class)->name('expert');
+            Route::get('/logs', KubernetesApplicationShow::class)->name('logs');
+            Route::get('/deployments', KubernetesApplicationShow::class)->name('deployments');
+            Route::get('/previews', KubernetesApplicationShow::class)->name('previews');
+            Route::get('/scaling', KubernetesApplicationShow::class)->name('scaling');
+            Route::get('/servers', KubernetesApplicationShow::class)->name('servers');
+            Route::get('/scheduled-tasks', KubernetesApplicationShow::class)->name('scheduled-tasks');
+            Route::get('/webhooks', KubernetesApplicationShow::class)->name('webhooks');
+            Route::get('/maintenance', KubernetesApplicationShow::class)->name('maintenance');
+            Route::get('/resource-limits', KubernetesApplicationShow::class)->name('resource-limits');
+            Route::get('/resource-operations', KubernetesApplicationShow::class)->name('resource-operations');
+            Route::get('/tags', KubernetesApplicationShow::class)->name('tags');
+            Route::get('/danger', KubernetesApplicationShow::class)->name('danger');
+            Route::get('/deployments/{deployment_uuid}', KubernetesApplicationShow::class)->name('deployment.show');
+            Route::get('/terminal', KubernetesApplicationShow::class)->name('terminal')->middleware('can.access.terminal');
+            Route::get('/files', KubernetesApplicationShow::class)->name('files')->middleware('can.access.terminal');
+        });
+        Route::prefix('kubernetes-stack/{stack_uuid}')->name('project.kubernetes-stack.')->group(function () {
+            Route::get('/', KubernetesStackShow::class)->name('show');
+            Route::get('/environment-variables', KubernetesStackShow::class)->name('environment-variables');
+            Route::get('/tags', KubernetesStackShow::class)->name('tags');
+            Route::get('/danger', KubernetesStackShow::class)->name('danger');
+        });
+        Route::prefix('kubernetes-database/{database_uuid}')->name('project.kubernetes-database.')->group(function () {
+            Route::get('/', KubernetesDatabaseShow::class)->name('show');
+            Route::get('/backups', KubernetesDatabaseShow::class)->name('backups');
+            Route::get('/imports', KubernetesDatabaseShow::class)->name('imports');
+            Route::get('/scheduled-tasks', KubernetesDatabaseShow::class)->name('scheduled-tasks');
+            Route::get('/danger', KubernetesDatabaseShow::class)->name('danger');
+        });
         Route::prefix('cluster-application/{workload_uuid}')->group(function () {
             Route::get('/', ClusterApplicationShow::class)->name('project.cluster-application.show');
             Route::get('/domains', ClusterApplicationShow::class)->name('project.cluster-application.domains');
@@ -592,6 +648,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::middleware('access.team-wide')->group(function () {
+        Route::get('/servers/attach', KubernetesClusterAttach::class)->name('kubernetes-cluster.attach');
+        Route::get('/kubernetes/{cluster_uuid}', KubernetesClusterShow::class)->name('kubernetes-cluster.show');
+        Route::get('/kubernetes/{cluster_uuid}/access', KubernetesClusterAccess::class)->name('kubernetes-cluster.access');
+        Route::get('/kubernetes/{cluster_uuid}/pods', KubernetesClusterPods::class)->name('kubernetes-cluster.pods');
+        Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}', KubernetesClusterObject::class)->name('kubernetes-cluster.object');
+        Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/adopt', KubernetesClusterObjectAdopt::class)->name('kubernetes-cluster.adopt');
+        Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/edit', KubernetesClusterObjectEdit::class)->name('kubernetes-cluster.edit');
+        Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/git', KubernetesClusterGitEdit::class)->name('kubernetes-cluster.git');
+        Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/values', KubernetesClusterReleaseEdit::class)->name('kubernetes-cluster.values');
+        Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/terminal', KubernetesClusterObjectTerminal::class)->name('kubernetes-cluster.terminal')->middleware('can.access.terminal');
+        Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/files', KubernetesClusterObjectFiles::class)->name('kubernetes-cluster.files')->middleware('can.access.terminal');
+        Route::get('/kubernetes/files/{token}', KubernetesFileDownloadController::class)->name('kubernetes-cluster.files.download')->middleware('can.access.terminal');
+        Route::get('/kubernetes/{cluster_uuid}/objects/{object_uid}/logs', KubernetesClusterObjectLogs::class)->name('kubernetes-cluster.logs');
         Route::get('/servers/new/cluster-server', NodeOnboarding::class)->name('node.onboarding');
         Route::prefix('cluster/{cluster_uuid}')->group(function () {
             Route::get('/', NodeClusterShow::class)->name('node-cluster.show');
@@ -676,6 +745,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             }
         });
         Route::get('/destinations', DestinationIndex::class)->name('destination.index');
+        Route::get('/destination/kubernetes/{namespace_uid}', DestinationKubernetes::class)->name('destination.kubernetes');
         Route::get('/destination/{destination_uuid}', DestinationShow::class)->name('destination.show');
         Route::get('/destination/{destination_uuid}/danger', DestinationShow::class)->name('destination.danger');
         Route::get('/destination/{destination_uuid}/resources', DestinationResources::class)->name('destination.resources');
@@ -744,14 +814,16 @@ Route::middleware(['auth'])->group(function () {
             }
             $filename = data_get($execution, 'filename');
             if (! $execution->local_storage_deleted && filled($filename)) {
-                if ($execution->scheduledDatabaseBackup->database->getMorphClass() === ServiceDatabase::class) {
+                if ($execution->scheduledDatabaseBackup->isKubernetesCore()) {
+                    $server = null;
+                } elseif ($execution->scheduledDatabaseBackup->database->getMorphClass() === ServiceDatabase::class) {
                     $server = $execution->scheduledDatabaseBackup->database->service->destination->server;
                 } else {
                     $server = $execution->scheduledDatabaseBackup->database->destination->server;
                 }
 
                 try {
-                    return streamBackupFromServer($server, $filename, 'application/octet-stream');
+                    return $server ? streamBackupFromServer($server, $filename, 'application/octet-stream') : CoreDatabase::download($filename);
                 } catch (FileNotFoundException) {
                     // Fall back to an S3 copy.
                 }

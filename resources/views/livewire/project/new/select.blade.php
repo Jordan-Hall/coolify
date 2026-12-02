@@ -763,6 +763,19 @@
                         </button>
                     @endforeach
                 @endforeach
+                @foreach ($kubernetesTargets as $namespace)
+                    <button type="button" @disabled(! $runsOnKubernetes)
+                        wire:click="setKubernetes({{ Js::from($namespace->cluster->uuid) }}, {{ Js::from($namespace->name) }})"
+                        @class(['group flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors', 'opacity-70' => ! $runsOnKubernetes, 'hover:bg-neutral-50 dark:hover:bg-white/[0.025]' => $runsOnKubernetes])>
+                        <span class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
+                            <x-reicon name="layers" class="size-4" />
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block truncate text-[13px] font-semibold text-black dark:text-fg">{{ $namespace->cluster->name }} · {{ $namespace->name }}</span>
+                            <span @class(['block truncate text-[11px]', 'text-neutral-500 dark:text-fg-faint' => $runsOnKubernetes, 'text-amber-700 dark:text-warning' => ! $runsOnKubernetes])>{{ $runsOnKubernetes ? 'Run it in this namespace of the Kubernetes cluster' : 'Not available on Kubernetes yet.' }}</span>
+                        </span>
+                    </button>
+                @endforeach
                 @foreach($servers ?? [] as $server)
                     <button type="button" wire:click="setServer({{ $server->id }})"
                         class="group flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.025]">

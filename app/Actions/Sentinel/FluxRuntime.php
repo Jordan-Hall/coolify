@@ -9,7 +9,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * The Flux of the s6 service `flux` in the Coolify container (decision 0021).
+ * The Flux of the s6 service `flux` in the Coolify container (decision 0021), or of the Flux pod on Kubernetes.
  */
 class FluxRuntime
 {
@@ -29,7 +29,7 @@ class FluxRuntime
      */
     public static function shouldRun(): bool
     {
-        return config('constants.flux.internal_url') === 'http://'.self::INTERNAL_LISTEN_ADDRESS && nodesInUse();
+        return (config('constants.kubernetes.enabled') || config('constants.flux.internal_url') === 'http://'.self::INTERNAL_LISTEN_ADDRESS) && nodesInUse();
     }
 
     /**
@@ -70,8 +70,8 @@ class FluxRuntime
             'PATH' => getenv('PATH') ?: '/usr/local/bin:/usr/bin:/bin',
             'RUST_LOG' => getenv('RUST_LOG') ?: null,
             'FLUX_LISTEN_ADDR' => '0.0.0.0:'.self::listenPort(),
-            'FLUX_INTERNAL_LISTEN_ADDR' => self::INTERNAL_LISTEN_ADDRESS,
-            'FLUX_INTERNAL_EVENTS_URL' => 'http://127.0.0.1:8080/api/v1/internal/sentinel/control/events',
+            'FLUX_INTERNAL_LISTEN_ADDR' => config('constants.flux.internal_listen_address'),
+            'FLUX_INTERNAL_EVENTS_URL' => config('constants.flux.events_url'),
             'FLUX_INTERNAL_TOKEN' => config('constants.flux.internal_token'),
             'FLUX_ISSUER' => config('constants.flux.issuer'),
             'FLUX_SIGNING_KEY_ID' => config('constants.flux.signing_key_id'),

@@ -84,7 +84,8 @@
             @php
                 $resourceCount = $environment->applications->count()
                     + $environment->databases()->count()
-                    + $environment->services->count();
+                    + $environment->services->count()
+                    + $this->workloads()->count();
             @endphp
             <div class="application-settings-section-header">
                 <div>
@@ -108,6 +109,18 @@
                             <div><x-status-badge status="Application" type="neutral" /></div>
                             <div class="truncate text-[11px] text-neutral-600 dark:text-fg-dim">
                                 {{ $application->description ?: '-' }}
+                            </div>
+                        </div>
+                    @endforeach
+                    @foreach ($this->workloads() as $workload)
+                        <div wire:key="{{ $workload->uuid }}"
+                            class="data-table-row clone-resources-table-grid border-b border-neutral-200 last:border-b-0 dark:border-white/[0.06]">
+                            <div class="truncate text-[12px] font-semibold text-black dark:text-fg">
+                                {{ $workload->name }}
+                            </div>
+                            <div><x-status-badge status="Kubernetes" type="neutral" /></div>
+                            <div class="truncate text-[11px] text-neutral-600 dark:text-fg-dim">
+                                {{ $workload->cluster->name }} / {{ $workload->namespace }}
                             </div>
                         </div>
                     @endforeach

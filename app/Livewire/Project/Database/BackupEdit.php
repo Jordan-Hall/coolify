@@ -256,7 +256,7 @@ class BackupEdit extends Component
                 ->all();
 
             if (! empty($filenames)) {
-                if ($this->delete_associated_backups_locally && $server) {
+                if ($this->delete_associated_backups_locally && ($server || $this->backup->isKubernetesCore())) {
                     deleteBackupsLocally($filenames, $server);
                 }
             }

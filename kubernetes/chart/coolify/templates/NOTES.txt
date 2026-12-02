@@ -1,0 +1,9 @@
+Coolify {{ .Chart.AppVersion }} runs in the namespace {{ .Release.Namespace }}.
+{{- if .Values.ingress.enabled }}
+Dashboard: {{ ternary "https" "http" .Values.ingress.tls.enabled }}://{{ .Values.domain }}
+{{- else if eq .Values.service.type "ClusterIP" }}
+Dashboard: kubectl -n {{ .Release.Namespace }} port-forward service/{{ include "coolify.name" . }} 8000:8080
+{{- else }}
+Dashboard: port {{ .Values.service.port }} of a server, or the address of the Service {{ include "coolify.name" . }}-public
+{{- end }}
+Keep a copy of the Secret {{ include "coolify.secretName" . }} outside the cluster. Backups cannot be read without its APP_KEY.

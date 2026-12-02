@@ -249,7 +249,8 @@
         </script>
     @else
         @php
-            $resourceCount = ($applications?->count() ?? 0) + ($services?->count() ?? 0);
+            $taggedApplications = collect($applications)->concat($kubernetesWorkloads ?? []);
+            $resourceCount = $taggedApplications->count() + ($services?->count() ?? 0);
         @endphp
 
         <div class="flex flex-col gap-6">
@@ -268,7 +269,7 @@
                     class="rounded-xl border border-neutral-200 bg-white p-3 dark:border-white/[0.08] dark:bg-white/[0.05]">
                     <p class="text-[11px] font-medium text-neutral-500 dark:text-fg-faint">Applications</p>
                     <p class="mt-1 text-[20px] font-semibold tracking-tight text-black dark:text-fg">
-                        {{ $applications?->count() ?? 0 }}
+                        {{ $taggedApplications->count() }}
                     </p>
                     <p class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">
                         Using this tag
@@ -361,7 +362,7 @@
                         icon-name="tags" size="sm" />
                 @else
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        @foreach ($applications ?? [] as $application)
+                        @foreach ($taggedApplications as $application)
                             <a {{ wireNavigate() }} href="{{ $application->link() }}"
                                 class="group flex min-h-24 flex-col rounded-lg border border-neutral-200 bg-neutral-50/70 p-3 transition-colors hover:border-neutral-300 hover:no-underline dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
                                 <div class="flex items-start gap-2.5">
@@ -375,7 +376,7 @@
                                             {{ $application->name }}
                                         </h3>
                                         <p class="mt-0.5 truncate text-[11px] text-neutral-500 dark:text-fg-faint">
-                                            {{ $application->project()->name }}/{{ $application->environment->name }}
+                                            {{ $application->environment->project->name }}/{{ $application->environment->name }}
                                         </p>
                                     </div>
                                 </div>

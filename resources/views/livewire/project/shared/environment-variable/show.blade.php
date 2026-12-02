@@ -7,7 +7,8 @@
     $showInterpolation = !$is_redis_credential && !$isMagicVariable && !$isSharedVariable;
     $showBuildtime = !$is_redis_credential && !$isMagicVariable && !$isSharedVariable;
     $showRuntime = !$is_redis_credential && !$isMagicVariable && !$isSharedVariable;
-    $showFileSecret = $showRuntime && data_get($env, 'resourceable_type') === \App\Models\NodeWorkload::class;
+    $isKubernetes = data_get($env, 'resourceable_type') === \App\Models\KubernetesWorkload::class;
+    $showFileSecret = $showRuntime && ($isKubernetes || data_get($env, 'resourceable_type') === \App\Models\NodeWorkload::class);
 @endphp
 <div class="env-table-item" data-env-key="{{ $env->key }}"
     @if ($isSharedVariable) :style="`order: ${sharedSort === 'alphabetical' ? {{ $tableAlphabeticalOrder }} : {{ $tableCreationOrder }}}`" @endif
@@ -271,12 +272,14 @@
 
                     @if ($showFileSecret && $is_file_secret)
                         <div class="grid gap-4 sm:grid-cols-3" data-secret-file-owner>
+                            @unless ($isKubernetes)
                             <x-forms.input id="secret_file_uid" label="Owner UID" placeholder="0" inputmode="numeric"
                                 helper="The user ID that owns /run/secrets/{{ $env->key }}. Empty means root (0). Use the user ID of the image, for example 999 for postgres, so that only this user can read a file with mode 0400."
                                 :disabled="! $canUpdate" />
                             <x-forms.input id="secret_file_gid" label="Group GID" placeholder="0" inputmode="numeric"
                                 helper="The group ID of the file. Empty means root (0)."
                                 :disabled="! $canUpdate" />
+                            @endunless
                             <x-forms.input id="secret_file_mode" label="Mode" placeholder="0444"
                                 helper="The octal permission bits of the file, for example 0400. Empty means 0444: every user in the container can read the file. Some programs refuse a key file that the group or other users can read, for example SSH and the ssl_key_file of PostgreSQL. Set the owner and 0400 or 0600 for such a file. Takes effect after the next deploy."
                                 :disabled="! $canUpdate" />

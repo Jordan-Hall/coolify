@@ -2,12 +2,17 @@
 
 namespace App\Http\Controllers\Webhook\Concerns;
 
+use App\Actions\Application\CleanupPreviewDeployment;
+use App\Actions\Kubernetes\DeployPreview as DeployKubernetesPreview;
+use App\Actions\Kubernetes\DeployWorkload as DeployKubernetesWorkload;
 use App\Actions\Node\Build\StartNodeBuild;
 use App\Actions\Node\DeployNodePreview;
 use App\Actions\Node\RemoveNodePreview;
+use App\Enums\CancelPreviousDeployments;
 use App\Enums\NodeWorkloadDesiredState;
 use App\Jobs\DeployNodeStackJob;
 use App\Models\GithubApp;
+use App\Models\KubernetesWorkload;
 use App\Models\NodeStack;
 use App\Models\NodeWorkload;
 use App\Models\Scopes\VisibleThroughAccessGrants;
@@ -46,7 +51,10 @@ trait StartsClusterWebhookBuilds
 
         return $this->clusterWebhookWorkloads($fullName, $branch, null)->map(
             fn (NodeWorkload $workload): array => $this->manualClusterWebhookSecretFailure($provider, $workload, $fullName, $secretMatches)
-                ?? $this->startClusterWebhookBuild($workload, $commit, $skipDeploy, $provider, 'manual', fn (): ?Collection => $changedFiles));
+                ?? $this->startClusterWebhookBuild($workload, $commit, $skipDeploy, $provider, 'manual', fn (): ?Collection => $changedFiles))
+            ->concat($this->kubernetesWebhookWorkloads($fullName, $branch, null)->map(
+                fn (KubernetesWorkload $workload): array => $this->manualKubernetesWebhookSecretFailure($provider, $workload, $fullName, $secretMatches)
+                    ?? $this->startKubernetesWebhookBuild($workload, $commit, $skipDeploy, $provider, 'manual', fn (): ?Collection => $changedFiles)));
     }
 
     /**
@@ -86,9 +94,14 @@ trait StartsClusterWebhookBuilds
      */
     protected function startManualWebhookClusterPreviews(string $provider, string $fullName, PullRequestWebhook $pullRequest, Closure $secretMatches): Collection
     {
-        return $this->clusterWebhookWorkloads($fullName, $pullRequest->closes ? null : $pullRequest->baseBranch, null)->map(
+        $branch = $pullRequest->closes ? null : $pullRequest->baseBranch;
+
+        return $this->clusterWebhookWorkloads($fullName, $branch, null)->map(
             fn (NodeWorkload $workload): array => $this->manualClusterWebhookSecretFailure($provider, $workload, $fullName, $secretMatches)
-                ?? $this->handleClusterPullRequest($workload, $pullRequest, $pullRequest->skipDeploy, $provider, 'manual', fn (): ?Collection => null));
+                ?? $this->handleClusterPullRequest($workload, $pullRequest, $pullRequest->skipDeploy, $provider, 'manual', fn (): ?Collection => null))
+            ->concat($this->kubernetesWebhookWorkloads($fullName, $branch, null)->map(
+                fn (KubernetesWorkload $workload): array => $this->manualKubernetesWebhookSecretFailure($provider, $workload, $fullName, $secretMatches)
+                    ?? $this->handleKubernetesPullRequest($workload, $pullRequest, $pullRequest->skipDeploy, $provider, 'manual', fn (): ?Collection => null)));
     }
 
     /**
@@ -99,9 +112,11 @@ trait StartsClusterWebhookBuilds
      */
     protected function startGithubAppClusterPreviews(GithubApp $githubApp, string $fullName, PullRequestWebhook $pullRequest): Collection
     {
-        $workloads = $this->clusterWebhookWorkloads($fullName, $pullRequest->closes ? null : $pullRequest->baseBranch, $githubApp->id);
+        $branch = $pullRequest->closes ? null : $pullRequest->baseBranch;
+        $workloads = $this->clusterWebhookWorkloads($fullName, $branch, $githubApp->id);
+        $kubernetes = $this->kubernetesWebhookWorkloads($fullName, $branch, $githubApp->id);
         $skipDeploy = $pullRequest->skipDeploy;
-        if ($workloads->isNotEmpty() && ! $pullRequest->closes && ! $skipDeploy && $pullRequest->commitSha !== null) {
+        if (($workloads->isNotEmpty() || $kubernetes->isNotEmpty()) && ! $pullRequest->closes && ! $skipDeploy && $pullRequest->commitSha !== null) {
             [$owner, $repo] = explode('/', $fullName, 2);
             $skipDeploy = self::shouldSkipDeployAny([getGithubCommitMessage($githubApp, $owner, $repo, $pullRequest->commitSha)]);
         }
@@ -118,7 +133,8 @@ trait StartsClusterWebhookBuilds
             return $files === null ? null : collect($files);
         });
 
-        return $workloads->map(fn (NodeWorkload $workload): array => $this->handleClusterPullRequest($workload, $pullRequest, $skipDeploy, 'github', 'app', $changedFiles));
+        return $workloads->map(fn (NodeWorkload $workload): array => $this->handleClusterPullRequest($workload, $pullRequest, $skipDeploy, 'github', 'app', $changedFiles))
+            ->concat($kubernetes->map(fn (KubernetesWorkload $workload): array => $this->handleKubernetesPullRequest($workload, $pullRequest, $skipDeploy, 'github', 'app', $changedFiles)));
     }
 
     /**
@@ -136,7 +152,9 @@ trait StartsClusterWebhookBuilds
         }
 
         return $this->clusterWebhookWorkloads($fullName, $branch, $githubApp->id)
-            ->map(fn (NodeWorkload $workload): array => $this->startClusterWebhookBuild($workload, $commit, $skipDeploy, 'github', 'app', $changedFiles));
+            ->map(fn (NodeWorkload $workload): array => $this->startClusterWebhookBuild($workload, $commit, $skipDeploy, 'github', 'app', $changedFiles))
+            ->concat($this->kubernetesWebhookWorkloads($fullName, $branch, $githubApp->id)
+                ->map(fn (KubernetesWorkload $workload): array => $this->startKubernetesWebhookBuild($workload, $commit, $skipDeploy, 'github', 'app', $changedFiles)));
     }
 
     /**
@@ -357,5 +375,132 @@ trait StartsClusterWebhookBuilds
         ]);
 
         return [...$result, 'status' => 'success', 'message' => 'Stack deployment queued. Each service with build: builds first.'];
+    }
+
+    /** @return Collection<int, KubernetesWorkload> */
+    private function kubernetesWebhookWorkloads(string $fullName, ?string $branch, ?int $githubAppId): Collection
+    {
+        $query = KubernetesWorkload::query()
+            ->withoutGlobalScope(VisibleThroughAccessGrants::class)
+            ->whereNull('preview_of_id')
+            ->whereNull('deleting_at')
+            ->whereNotNull('build_pack');
+        if ($branch !== null) {
+            $query->where('git_branch', $branch);
+        }
+        if ($githubAppId !== null) {
+            $query->where('github_app_id', $githubAppId);
+        }
+
+        $workloads = $this->manualWebhookApplications($query, $fullName)
+            ->filter(fn (KubernetesWorkload $workload): bool => $workload->buildsFromGit())
+            ->values();
+
+        return $workloads->isEmpty() || kubernetesEnabled() ? $workloads : collect();
+    }
+
+    /**
+     * @param  Closure(string): bool  $secretMatches
+     * @return ?array<string, mixed>
+     */
+    private function manualKubernetesWebhookSecretFailure(string $provider, KubernetesWorkload $workload, string $fullName, Closure $secretMatches): ?array
+    {
+        $secret = $workload->{"manual_webhook_secret_{$provider}"};
+        if (filled($secret) && $secretMatches($secret)) {
+            return null;
+        }
+        auditLogWebhookFailure($provider, blank($secret) ? 'webhook_secret_missing' : 'invalid_signature', [
+            'workload_uuid' => $workload->uuid,
+            'workload_name' => $workload->name,
+            'repository' => $fullName,
+            'mode' => 'manual',
+        ]);
+
+        return $this->unauthenticatedManualWebhookFailurePayload();
+    }
+
+    /**
+     * @param  Closure(): ?Collection<int, string>  $changedFiles
+     * @return array<string, mixed>
+     */
+    private function startKubernetesWebhookBuild(KubernetesWorkload $workload, ?string $commit, bool $skipDeploy, string $provider, string $mode, Closure $changedFiles): array
+    {
+        $result = ['application_uuid' => $workload->uuid, 'application_name' => $workload->name];
+        if ($skipDeploy) {
+            return [...$result, 'status' => 'skipped', 'message' => 'All commits contain [skip cd] or [skip ci]. Skipping deployment.'];
+        }
+        if (! $workload->is_auto_deploy_enabled) {
+            return [...$result, 'status' => 'skipped', 'message' => 'Deployments disabled.'];
+        }
+        if (filled($workload->watch_paths) && ! WatchPaths::triggers($workload->watch_paths, $changedFiles())) {
+            return [...$result, 'status' => 'skipped', 'message' => self::WATCH_PATHS_SKIPPED];
+        }
+        try {
+            $deployment = DeployKubernetesWorkload::deploy(
+                $workload, null, 'webhook', commit: $commit,
+                cancelPrevious: $workload->is_auto_cancel_enabled ? CancelPreviousDeployments::BUILDING : CancelPreviousDeployments::NONE,
+            );
+        } catch (Throwable $exception) {
+            return [...$result, 'status' => 'failed', 'message' => $exception->getMessage()];
+        }
+        auditLog('webhook.kubernetes.build.queued', [
+            'provider' => $provider, 'mode' => $mode, 'workload_uuid' => $workload->uuid, 'workload_name' => $workload->name,
+            'deployment_uuid' => $deployment->uuid, 'commit' => $commit,
+        ]);
+
+        return [...$result, 'status' => 'success', 'message' => 'Deployment queued.', 'deployment_uuid' => $deployment->uuid];
+    }
+
+    /**
+     * @param  Closure(): ?Collection<int, string>  $changedFiles
+     * @return array<string, mixed>
+     */
+    private function handleKubernetesPullRequest(KubernetesWorkload $parent, PullRequestWebhook $pullRequest, bool $skipDeploy, string $provider, string $mode, Closure $changedFiles): array
+    {
+        $result = ['application_uuid' => $parent->uuid, 'application_name' => $parent->name, 'pull_request_id' => $pullRequest->number];
+        $context = ['provider' => $provider, 'mode' => $mode, 'workload_uuid' => $parent->uuid, 'pull_request_id' => $pullRequest->number];
+        if ($pullRequest->closes) {
+            $preview = $parent->previews()->withoutGlobalScopes()->where('pull_request_id', $pullRequest->number)->first();
+            if ($preview === null) {
+                return [...$result, 'status' => 'skipped', 'message' => 'This pull request has no preview.'];
+            }
+            if ($preview->deleting_at !== null) {
+                return [...$result, 'status' => 'skipped', 'message' => 'The preview is already being removed.', 'preview_uuid' => $preview->uuid];
+            }
+            CleanupPreviewDeployment::run($preview);
+            auditLog('webhook.kubernetes.preview.removed', [...$context, 'preview_uuid' => $preview->uuid]);
+
+            return [...$result, 'status' => 'success', 'message' => 'Preview removed.', 'preview_uuid' => $preview->uuid];
+        }
+
+        $skipReason = match (true) {
+            ! $parent->canHavePreviews() => 'Only a Git application can have previews.',
+            ! $parent->is_preview_deployments_enabled => 'Preview deployments are off for this application.',
+            $pullRequest->refusal !== null => $pullRequest->refusal,
+            $pullRequest->fromFork && ! $parent->is_pr_deployments_public_enabled => 'The pull request is from a fork, and preview deployments of forks are off for this application.',
+            $skipDeploy => 'The pull request title or its head commit contains [skip cd] or [skip ci].',
+            filled($parent->watch_paths) && ! WatchPaths::triggers($parent->watch_paths, $changedFiles()) => self::WATCH_PATHS_SKIPPED,
+            default => null,
+        };
+        if ($skipReason !== null) {
+            return [...$result, 'status' => 'skipped', 'message' => $skipReason];
+        }
+        try {
+            ['preview' => $preview, 'deployment' => $deployment, 'domain_error' => $domainError] = DeployKubernetesPreview::run(
+                $parent, $pullRequest->number, $pullRequest->commitSha, $pullRequest->ref, $pullRequest->url, $pullRequest->fromFork,
+            );
+        } catch (Throwable $exception) {
+            return [...$result, 'status' => 'failed', 'message' => $exception->getMessage()];
+        }
+        auditLog('webhook.kubernetes.preview.queued', [
+            ...$context, 'preview_uuid' => $preview->uuid, 'deployment_uuid' => $deployment->uuid,
+            'commit' => $pullRequest->commitSha, 'from_fork' => $pullRequest->fromFork,
+        ]);
+
+        return [
+            ...$result, 'status' => 'success', 'message' => 'Preview deployment queued.',
+            'preview_uuid' => $preview->uuid, 'deployment_uuid' => $deployment->uuid,
+            ...$domainError === null ? [] : ['domain_error' => $domainError],
+        ];
     }
 }

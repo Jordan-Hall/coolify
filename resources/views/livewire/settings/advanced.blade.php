@@ -147,6 +147,20 @@
                 </x-application.settings-subsection>
             </x-application.settings-section>
 
+            <x-application.settings-section id="kubernetes-section" title="Kubernetes">
+                <x-slot:badges>
+                    <x-beta-badge />
+                </x-slot:badges>
+                <div class="grid gap-4 lg:grid-cols-2">
+                    <x-forms.listbox canGate="update" :canResource="$settings" id="is_kubernetes_enabled" label="Kubernetes clusters"
+                        helper="Show Kubernetes clusters to all teams. Only instance admins can change this setting. If you disable it, everything that runs in the clusters continues to run."
+                        onChange="saveKubernetesEnabled" :options="[
+                            ['value' => true, 'label' => 'Enabled'],
+                            ['value' => false, 'label' => 'Disabled'],
+                        ]" />
+                </div>
+            </x-application.settings-section>
+
             <x-application.settings-section id="nodes-section" title="Nodes and clusters">
                 <x-slot:badges>
                     <x-beta-badge />

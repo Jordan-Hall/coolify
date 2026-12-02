@@ -9,7 +9,8 @@ class ServerFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->unique()->name(),
+            // The server form refuses an apostrophe.
+            'name' => str_replace("'", '', fake()->unique()->name()),
             'ip' => fake()->unique()->ipv4(),
             'private_key_id' => 1,
         ];

@@ -3,12 +3,16 @@
 namespace App\Livewire\Dashboard;
 
 use App\Actions\Node\DetermineWorkloadState;
+use App\Models\KubernetesCluster;
+use App\Models\KubernetesObject;
 use App\Models\Node;
 use App\Models\NodeCluster;
 use App\Models\NodeFirewallRule;
 use App\Models\NodeWorkload;
 use App\Models\Server;
+use App\Services\Kubernetes\Ownership;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -21,6 +25,8 @@ use Livewire\Component;
 class ClusterMap extends Component
 {
     public const DOCKER_SERVER_LIMIT = 8;
+
+    public const KUBERNETES_APP_LIMIT = 12;
 
     /**
      * @var array{
@@ -36,13 +42,14 @@ class ClusterMap extends Component
     /** Whether the cluster stack, and with it the map, is available on this instance. */
     public static function isEnabled(): bool
     {
-        return nodesEnabled();
+        return nodesEnabled() || kubernetesEnabled();
     }
 
     /** Whether the dashboard offers the map to the current team: the stack is enabled and the team has a cluster. */
     public static function isAvailableForCurrentTeam(): bool
     {
-        return self::isEnabled() && NodeCluster::query()->where('team_id', currentTeam()->id)->exists();
+        return (nodesEnabled() && NodeCluster::query()->where('team_id', currentTeam()->id)->exists())
+            || (kubernetesEnabled() && KubernetesCluster::ownedByCurrentTeam()->exists());
     }
 
     public function mount(): void
@@ -65,7 +72,7 @@ class ClusterMap extends Component
     private function buildMap(): array
     {
         $teamId = currentTeam()->id;
-        $clusters = NodeCluster::query()
+        $clusters = ! nodesEnabled() ? collect() : NodeCluster::query()
             ->where('team_id', $teamId)
             ->with(['nodes' => fn ($query) => $query->where('team_id', $teamId)->orderBy('name')])
             ->orderBy('name')
@@ -85,6 +92,7 @@ class ClusterMap extends Component
             'clusters' => $clusters
                 ->map(fn (NodeCluster $cluster): array => $this->clusterData($cluster, $workloads, $nodes, $rules->get($cluster->id, collect())))
                 ->values()
+                ->concat($this->kubernetesClusters($teamId))
                 ->all(),
             'dockerServers' => $dockerServers
                 ->take(self::DOCKER_SERVER_LIMIT)
@@ -104,6 +112,43 @@ class ClusterMap extends Component
             'dockerServersTotal' => $dockerServers->count(),
             'serversHref' => route('server.index'),
         ];
+    }
+
+    /** @return list<array<string, mixed>> The Kubernetes clusters, with the workloads that have a pod on a server. */
+    private function kubernetesClusters(int $teamId): array
+    {
+        if (! kubernetesEnabled() || Gate::denies('viewAny', KubernetesCluster::class)) {
+            return [];
+        }
+
+        return KubernetesCluster::query()->where('team_id', $teamId)->orderBy('name')->get()
+            ->filter(fn (KubernetesCluster $cluster): bool => Gate::allows('view', $cluster))
+            ->map(function (KubernetesCluster $cluster): array {
+                [$status, $statusType] = $cluster->statusBadge();
+                $href = route('kubernetes-cluster.show', ['cluster_uuid' => $cluster->uuid]);
+                $live = $cluster->is_connected !== false;
+                // What belongs to the cluster itself would hide the applications.
+                $pods = $cluster->objects()->pods()->whereNot('ownership', Ownership::Protected)->get(['root_uid', 'status'])
+                    ->groupBy(fn (KubernetesObject $pod): string => $pod->status['node'] ?? '')
+                    ->map(fn (Collection $pods): Collection => $pods->pluck('root_uid')->unique()->values());
+                $workloads = $cluster->objects()->whereIn('uid', $pods->flatten()->unique()->take(500))->orderBy('name')->get()->toBase()->keyBy('uid');
+                $nodes = $cluster->objects()->where('api_version', 'v1')->where('kind', 'Node')->orderBy('name')->get();
+
+                return [
+                    'uuid' => $cluster->uuid, 'name' => $cluster->name, 'href' => $href, 'firewallHref' => $href, 'status' => $status, 'statusType' => $statusType,
+                    'servers' => $nodes->map(fn (KubernetesObject $node): array => [
+                        'uuid' => $node->uid, 'name' => $node->name, 'href' => $node->link($cluster),
+                        'status' => $live ? $node->statusLabel() : 'Unknown', 'statusType' => $live ? $node->health->badge() : 'neutral',
+                        'ingress' => 'Off', 'ingressType' => 'neutral',
+                        'apps' => $workloads->only($pods->get($node->name, collect())->all())->take(self::KUBERNETES_APP_LIMIT)
+                            ->map(fn (KubernetesObject $workload): array => [
+                                'uuid' => $workload->uid, 'name' => $workload->name, 'href' => $workload->link($cluster),
+                                'status' => $live ? $workload->statusLabel() : 'Unknown', 'statusType' => $live ? $workload->health->badge() : 'neutral',
+                            ])->values()->all(),
+                    ])->values()->all(),
+                    'rules' => [], 'ingress' => [],
+                ];
+            })->values()->all();
     }
 
     /**

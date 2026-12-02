@@ -23,6 +23,7 @@ use App\Models\StandaloneRedis;
 use App\Models\StandaloneSqlite;
 use App\Services\Access\AccessResolver;
 use App\Support\ClusterSearchItems;
+use App\Support\KubernetesSearchItems;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
@@ -282,7 +283,9 @@ class GlobalSearch extends Component
         $resources = ClusterSearchItems::visibleTo($resources, auth()->user(), auth()->user()->currentTeam()->id);
 
         // Navigation depends on the user's permissions, so it is not part of the team-wide cache
-        $this->allSearchableItems = $this->navigationItems($teamWide)->merge($resources)->values()->all();
+        $this->allSearchableItems = $this->navigationItems($teamWide)->merge($resources)
+            ->merge(KubernetesSearchItems::applications(auth()->user()->currentTeam()->id))
+            ->merge($teamWide ? KubernetesSearchItems::resources(auth()->user()->currentTeam()->id) : [])->values()->all();
     }
 
     private function actorCoversWholeTeam(): bool

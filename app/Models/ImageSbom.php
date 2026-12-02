@@ -18,6 +18,7 @@ class ImageSbom extends Model
 
     protected $fillable = [
         'server_id',
+        'kubernetes_cluster_id',
         'image_id',
         'platform',
         'packages',
@@ -37,6 +38,11 @@ class ImageSbom extends Model
     public function server(): BelongsTo
     {
         return $this->belongsTo(Server::class);
+    }
+
+    public function kubernetesCluster(): BelongsTo
+    {
+        return $this->belongsTo(KubernetesCluster::class, 'kubernetes_cluster_id');
     }
 
     public function scans(): HasMany

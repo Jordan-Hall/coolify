@@ -1,0 +1,13 @@
+#!/bin/sh
+
+# php artisan kubelink:run replaces itself with kubelink, or exits with 125 when Kubernetes is off.
+service_directory="$(pwd)"
+cd /var/www/html || exit 1
+
+# Development runs s6 as root: allow www-data (PHP-FPM, Horizon, scheduler) to restart this service, and run as www-data.
+if [ "$(id -u)" = "0" ]; then
+    /command/s6-svperms -G www-data "$service_directory"
+    exec /command/s6-setuidgid www-data php artisan kubelink:run
+fi
+
+exec php artisan kubelink:run

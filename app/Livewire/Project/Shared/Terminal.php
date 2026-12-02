@@ -4,6 +4,9 @@ namespace App\Livewire\Project\Shared;
 
 use App\Models\Node;
 use App\Models\Server;
+use App\Services\Kubernetes\ErrorCode;
+use App\Services\Kubernetes\KubernetesException;
+use App\Services\Kubernetes\TerminalTarget;
 use App\Services\TerminalSessionService;
 use App\Support\ValidationPatterns;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -110,6 +113,11 @@ class Terminal extends Component
     {
         try {
             $this->authorize('canAccessTerminal');
+            if ($targetType === 'kubernetes') {
+                $this->openKubernetesTerminal($identifier, $serverUuid);
+
+                return;
+            }
 
             $server = match ($targetType) {
                 'node' => $this->terminalNode($serverUuid),
@@ -188,6 +196,33 @@ class Terminal extends Component
 
         $token = app(TerminalSessionService::class)->issue(auth()->user(), $server, $isContainer ? $identifier : null, $mode, client_ip(request()), request()->userAgent());
         $this->dispatch('send-terminal-token', $token);
+    }
+
+    /** The shell of a container of a pod. Coolify opens it through kubelink. */
+    private function openKubernetesTerminal(mixed $identifier, mixed $cluster): void
+    {
+        try {
+            $target = TerminalTarget::find(auth()->user(), currentTeam()->id, is_string($cluster) ? $cluster : '', is_string($identifier) ? $identifier : '');
+            $target->requireRunning();
+            $hasShell = $target->hasShell();
+        } catch (KubernetesException $exception) {
+            $this->failTerminalSession($exception->reason === ErrorCode::NotFound ? self::NOT_ALLOWED_MESSAGE : $exception->getMessage());
+
+            return;
+        }
+        $this->currentIsContainer = true;
+        $this->currentIdentifier = $identifier;
+        $this->currentServerUuid = $cluster;
+        $this->currentTargetType = 'kubernetes';
+        $this->attachAvailable = false;
+        $this->terminalMode = 'shell';
+        $this->hasShell = $hasShell;
+        if (! $hasShell) {
+            $this->failTerminalSession('No shell is available in this container. A debug container can help.');
+
+            return;
+        }
+        $this->dispatch('send-terminal-token', app(TerminalSessionService::class)->issue(auth()->user(), $target->pod->cluster, $identifier, 'shell', client_ip(request()), request()->userAgent()));
     }
 
     private function terminalNode(string $uuid): Node

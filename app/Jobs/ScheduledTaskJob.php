@@ -2,11 +2,13 @@
 
 namespace App\Jobs;
 
+use App\Actions\Kubernetes\RunWorkloadCommand;
 use App\Actions\Node\RunNodeWorkloadCommand;
 use App\Events\ScheduledTaskDone;
 use App\Exceptions\NonReportableException;
 use App\Models\Application;
 use App\Models\EnvironmentVariable;
+use App\Models\KubernetesWorkload;
 use App\Models\NodeWorkload;
 use App\Models\ScheduledTask;
 use App\Models\ScheduledTaskExecution;
@@ -59,7 +61,7 @@ class ScheduledTaskJob implements ShouldBeEncrypted, ShouldQueue
 
     public ScheduledTask $task;
 
-    public Application|Service|NodeWorkload|null $resource = null;
+    public Application|Service|NodeWorkload|KubernetesWorkload|null $resource = null;
 
     public ?ScheduledTaskExecution $task_log = null;
 
@@ -105,7 +107,15 @@ class ScheduledTaskJob implements ShouldBeEncrypted, ShouldQueue
             'service.destination.server.settings',
             'application.destination.server.settings',
             'nodeWorkload',
+            'kubernetesWorkload',
         ]);
+
+        if ($this->task->kubernetesWorkload) {
+            $this->resource = $this->task->kubernetesWorkload;
+            $this->team = Team::findOrFail($this->task->team_id);
+
+            return;
+        }
 
         if ($this->task->nodeWorkload) {
             // A cluster application runs on Nodes, not on a server: there is no server timezone.
@@ -173,6 +183,12 @@ class ScheduledTaskJob implements ShouldBeEncrypted, ShouldQueue
 
             if ($this->resource instanceof NodeWorkload) {
                 $this->runInClusterContainer();
+
+                return;
+            }
+
+            if ($this->resource instanceof KubernetesWorkload) {
+                $this->runInPod($this->resource);
 
                 return;
             }
@@ -326,6 +342,35 @@ class ScheduledTaskJob implements ShouldBeEncrypted, ShouldQueue
             : "The command exited with code {$result['exit_code']}.";
 
         throw new NonReportableException($this->redact(trim($reason."\n".$this->task_output)));
+    }
+
+    private function runInPod(KubernetesWorkload $workload): void
+    {
+        $pods = RunWorkloadCommand::pods($workload);
+        // A stopped resource is not a task failure: it sends no notification and does not count toward auto-disable.
+        if ($pods->isEmpty() || $workload->deleting_at !== null) {
+            $this->task_log->update([
+                'status' => 'skipped',
+                'message' => 'Skipped: the resource has no running container.',
+            ]);
+
+            return;
+        }
+
+        $result = RunWorkloadCommand::run($workload, $pods, $this->task->commandArguments(), $this->task->container, $this->task->timeout ?? 300);
+        $output = mb_scrub($result->output.$result->error);
+        if ($result->truncated) {
+            $output .= "\n\n[... Output truncated at 4MB limit ...]";
+        }
+        $this->task_output = $this->redact($output);
+
+        if ($result->exitCode === 0) {
+            $this->recordSuccessfulRun();
+
+            return;
+        }
+
+        throw new NonReportableException(trim("The command exited with code {$result->exitCode}.\n".$this->task_output));
     }
 
     private function boundedTaskCommand(string $command): string

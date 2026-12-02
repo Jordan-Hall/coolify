@@ -3,6 +3,7 @@
 namespace App\Livewire\Project\Shared;
 
 use App\Models\Application;
+use App\Models\KubernetesWorkload;
 use App\Models\NodeWorkload;
 use App\Models\Service;
 use App\Models\StandaloneClickhouse;
@@ -30,7 +31,7 @@ class ConfigurationChecker extends Component
 
     public array $missingRequiredEnvironmentVariableNames = [];
 
-    public Application|NodeWorkload|Service|StandaloneRedis|StandalonePostgresql|StandaloneMongodb|StandaloneMysql|StandaloneMariadb|StandaloneKeydb|StandaloneDragonfly|StandaloneClickhouse|StandaloneSqlite $resource;
+    public Application|KubernetesWorkload|NodeWorkload|Service|StandaloneRedis|StandalonePostgresql|StandaloneMongodb|StandaloneMysql|StandaloneMariadb|StandaloneKeydb|StandaloneDragonfly|StandaloneClickhouse|StandaloneSqlite $resource;
 
     public function getListeners(): array
     {
