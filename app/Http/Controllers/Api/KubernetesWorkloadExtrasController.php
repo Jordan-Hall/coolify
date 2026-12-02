@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\Kubernetes\CloneWorkload;
 use App\Actions\Kubernetes\ManageBackup;
 use App\Actions\Kubernetes\ManageExternalSecret;
 use App\Actions\Kubernetes\ManageScheduledTask;
-use App\Actions\Kubernetes\MigrateWorkload;
 use App\Http\Controllers\Controller;
 use App\Models\KubernetesExternalSecret;
 use App\Models\KubernetesWorkload;
@@ -177,7 +177,7 @@ class KubernetesWorkloadExtrasController extends Controller
             $cluster = app(KubernetesAccess::class)->clusters($teamId)->where('uuid', $data['cluster_uuid'])->first();
             abort_if($cluster === null, 404, 'Target cluster not found.');
 
-            $result = MigrateWorkload::run(
+            $result = CloneWorkload::migrate(
                 Auth::user(),
                 $workload,
                 $env,

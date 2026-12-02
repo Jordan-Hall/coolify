@@ -132,6 +132,7 @@ it('gives Flux the addresses of the pods', function () {
     InstanceSettings::forceCreate(['id' => 0, 'fqdn' => 'https://coolify.example.test']);
     config([
         'constants.coolify.base_config_path' => $directory = sys_get_temp_dir().'/flux-'.bin2hex(random_bytes(6)),
+        'constants.flux.runtime_uid' => function_exists('posix_geteuid') ? posix_geteuid() : 0,
         'constants.flux.internal_listen_address' => '0.0.0.0:7080',
         'constants.flux.issuer' => 'test-issuer',
         'constants.flux.events_url' => 'http://coolify/api/v1/internal/sentinel/control/events',

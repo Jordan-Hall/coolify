@@ -2,15 +2,13 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Actions\Kubernetes\CloneStack;
 use App\Actions\Kubernetes\CreateStack;
-use App\Actions\Kubernetes\DeleteStack;
 use App\Actions\Kubernetes\DeployStack;
-use App\Actions\Kubernetes\MoveStack;
 use App\Actions\Kubernetes\SaveStack;
 use App\Http\Controllers\Api\Concerns\HandlesTagsApi;
 use App\Http\Controllers\Controller;
 use App\Models\Environment;
+use App\Models\KubernetesCluster;
 use App\Models\KubernetesStack;
 use App\Models\Project;
 use App\Services\Kubernetes\Access\KubernetesAccess;
@@ -159,7 +157,7 @@ class KubernetesStacksController extends Controller
     {
         $stack = $this->stack($uuid, 'delete');
         $deleteVolumes = filter_var($request->query('delete_volumes', 'false'), FILTER_VALIDATE_BOOL);
-        DeleteStack::run($stack, $deleteVolumes, Auth::user());
+        DeployStack::delete($stack, $deleteVolumes, Auth::user());
 
         return response()->json(['message' => 'Stack deletion queued.'], 202);
     }
@@ -221,7 +219,7 @@ class KubernetesStacksController extends Controller
             $env = filled($data['environment_uuid'] ?? null)
                 ? Environment::query()->where('uuid', $data['environment_uuid'])->whereHas('project', fn ($q) => $q->where('team_id', $stack->team_id))->firstOrFail()
                 : null;
-            $copy = CloneStack::run($stack, Auth::user(), $data['name'], $env);
+            $copy = DeployStack::clone($stack, Auth::user(), $data['name'], $env);
 
             return response()->json($this->report($copy), 201);
         });
@@ -236,7 +234,7 @@ class KubernetesStacksController extends Controller
             $data = $request->validate(['environment_uuid' => 'required|string']);
             $env = Environment::query()->where('uuid', $data['environment_uuid'])->whereHas('project', fn ($q) => $q->where('team_id', $stack->team_id))->first() ?? abort(404, 'Environment not found.');
 
-            return response()->json($this->report(MoveStack::run($stack, $env, Auth::user())));
+            return response()->json($this->report(DeployStack::move($stack, $env, Auth::user())));
         });
     }
 
@@ -258,7 +256,7 @@ class KubernetesStacksController extends Controller
         return 'Stack not found.';
     }
 
-    /** @return array{0: Environment, 1: \App\Models\KubernetesCluster} */
+    /** @return array{0: Environment, 1: KubernetesCluster} */
     private function resolveTarget(array $data): array
     {
         $teamId = (int) getTeamIdFromToken();

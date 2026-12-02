@@ -7,7 +7,7 @@ use App\Actions\Kubernetes\CreateWorkload;
 use App\Actions\Kubernetes\DeleteWorkload;
 use App\Actions\Kubernetes\DeployWorkload;
 use App\Actions\Kubernetes\MoveWorkload;
-use App\Actions\Kubernetes\ReadWorkloadLogs;
+use App\Actions\Kubernetes\ReadObjectLogs;
 use App\Actions\Kubernetes\ReleaseWorkload;
 use App\Actions\Kubernetes\ResizeWorkload;
 use App\Actions\Kubernetes\SaveWorkload;
@@ -471,7 +471,7 @@ class KubernetesApplicationsController extends Controller
 
         return $this->answer(function () use ($request, $workload): JsonResponse {
             $data = $this->input($request, ['container' => 'string|max:63', 'lines' => 'integer|between:1,5000', 'previous' => 'in:0,1,true,false', 'show_timestamps' => 'in:0,1,true,false']);
-            $logs = ReadWorkloadLogs::run(Auth::user(), $workload, $data['container'] ?? null, (int) ($data['lines'] ?? 100), previous: $request->boolean('previous'));
+            $logs = ReadObjectLogs::forWorkload(Auth::user(), $workload, $data['container'] ?? null, (int) ($data['lines'] ?? 100), previous: $request->boolean('previous'));
             $isOne = count(array_unique(array_column($logs->rows, 'pod'))) < 2;
             $hasTimes = $request->boolean('show_timestamps');
             $text = $logs->text(fn (string $pod, LogLine $line): string => ($isOne ? '' : "$pod | ").($hasTimes ? "$line->time " : '').$line->text, self::MOST_BYTES);

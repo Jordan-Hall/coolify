@@ -30,6 +30,7 @@ final class ServerTransferSnapshot
         'managed_dns_record_id' => 'managed_dns_records', 'standalone_sqlite_id' => 'standalone_sqlites', 'icon_s3_storage_id' => 's3_storages',
         'scheduled_database_backup_id' => 'scheduled_database_backups', 'scheduled_volume_backup_id' => 'scheduled_volume_backups',
         'node_cluster_id' => 'node_clusters', 'node_workload_id' => 'node_workloads', 'kubernetes_workload_id' => 'kubernetes_workloads',
+        'kubernetes_cluster_id' => 'kubernetes_clusters', 'kubernetes_database_id' => 'kubernetes_databases', 'kubernetes_stack_id' => 'kubernetes_stacks',
     ];
 
     /** Polymorphic relations: `<name>_type` + `<name>_id`. */

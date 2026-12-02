@@ -17,7 +17,7 @@ use App\Services\Kubernetes\ObjectApplier;
 use App\Services\Kubernetes\ObjectDeleter;
 use Illuminate\Support\Facades\Gate;
 
-/** Deploys, starts, stops, restarts, rotates SSL, and reads logs for a KubernetesDatabase. */
+/** Deploys, starts, stops, restarts, deletes, rotates SSL, and reads logs for a KubernetesDatabase. */
 final class DeployDatabase
 {
     public const string MANAGER = 'coolify-database';
@@ -142,6 +142,67 @@ final class DeployDatabase
 
             throw $e;
         }
+    }
+
+    /** Deletes a KubernetesDatabase and its cluster objects (optionally removing PVCs). */
+    public static function delete(KubernetesDatabase $database, User $user, bool $deleteVolumes = false): void
+    {
+        Gate::forUser($user)->authorize('delete', $database);
+        self::authorizeNamespace($database, $user);
+
+        $renderer = new DatabaseRenderer($database);
+        if ($renderer->usesOperator() && ! $deleteVolumes) {
+            throw new KubernetesException(ErrorCode::Refused, 'CloudNativePG deletes the volumes of a cluster with it. Delete the volumes too, or delete the cluster outside Coolify.');
+        }
+        $database->update(['deleting_at' => now()]);
+        $ns = $database->namespace;
+
+        $refs = [
+            ...($renderer->usesOperator()
+                ? [new ObjectRef('postgresql.cnpg.io/v1', 'Cluster', $database->object_name, $ns)]
+                : [new ObjectRef('apps/v1', 'StatefulSet', $database->object_name, $ns)]),
+            new ObjectRef('v1', 'Service', $database->object_name, $ns),
+            new ObjectRef('v1', 'Service', $database->object_name.'-public', $ns),
+            new ObjectRef('v1', 'Secret', $renderer->secretName(), $ns),
+            new ObjectRef('v1', 'ConfigMap', $renderer->configMapName(), $ns),
+            new ObjectRef('v1', 'ConfigMap', $renderer->initConfigMapName(), $ns),
+            new ObjectRef('networking.k8s.io/v1', 'NetworkPolicy', $database->object_name, $ns),
+            new ObjectRef('cert-manager.io/v1', 'Certificate', $renderer->tlsSecretName(), $ns),
+            // cert-manager keeps the Secret of a deleted Certificate.
+            new ObjectRef('v1', 'Secret', $renderer->tlsSecretName(), $ns),
+        ];
+
+        if ($deleteVolumes) {
+            for ($i = 0; $i < max(1, (int) $database->replicas); $i++) {
+                $refs[] = new ObjectRef('v1', 'PersistentVolumeClaim', "data-{$database->object_name}-{$i}", $ns);
+            }
+        }
+
+        foreach ($refs as $ref) {
+            self::deleteIfPresent($database, $ref);
+        }
+
+        foreach ($database->backups as $backup) {
+            ManageBackup::delete($user, $backup);
+        }
+
+        foreach ($database->scheduled_tasks as $task) {
+            ManageScheduledTask::delete($user, $task, $database);
+        }
+
+        foreach ($database->external_secrets as $secret) {
+            ManageExternalSecret::delete($user, $secret, $database);
+        }
+
+        auditLog('kubernetes.database.deleted', [
+            'resource' => 'kubernetes_database',
+            'team_id' => $database->team_id,
+            'database_uuid' => $database->uuid,
+            'delete_volumes' => $deleteVolumes,
+        ]);
+
+        $database->delete();
+        ReconcileKubernetesInventory::run($database->cluster);
     }
 
     private static function authorizeNamespace(KubernetesDatabase $database, User $user, Ability $ability = Ability::Deploy): void

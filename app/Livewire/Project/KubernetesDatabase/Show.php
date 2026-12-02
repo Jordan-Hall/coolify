@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Project\KubernetesDatabase;
 
-use App\Actions\Kubernetes\DeleteDatabase;
 use App\Actions\Kubernetes\DeployDatabase;
 use App\Actions\Kubernetes\ImportDatabase;
 use App\Actions\Kubernetes\ManageBackup;
@@ -130,7 +129,7 @@ class Show extends Component
 
     public function deleteDatabase(bool $deleteVolumes = false): mixed
     {
-        DeleteDatabase::run($this->database, Auth::user(), $deleteVolumes);
+        DeployDatabase::delete($this->database, Auth::user(), $deleteVolumes);
 
         return redirect()->route('project.resource.index', [
             'project_uuid' => $this->project->uuid,

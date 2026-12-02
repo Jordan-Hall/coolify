@@ -2,7 +2,7 @@
 
 namespace App\Console;
 
-use App\Actions\Kubernetes\CleanupExpiredPreviews;
+use App\Actions\Application\CleanupPreviewDeployment;
 use App\Actions\Node\CleanupOperations;
 use App\Jobs\ApiTokenExpirationWarningJob;
 use App\Jobs\CheckForUpdatesJob;
@@ -105,7 +105,7 @@ class Kernel extends ConsoleKernel
             ->everyMinute()
             ->onOneServer()
             ->when(fn () => kubernetesEnabled());
-        $this->scheduleInstance->call(fn () => CleanupExpiredPreviews::run())
+        $this->scheduleInstance->call(fn () => CleanupPreviewDeployment::cleanupExpiredKubernetesPreviews())
             ->name('kubernetes:cleanup-expired-previews')
             ->hourly()
             ->onOneServer()

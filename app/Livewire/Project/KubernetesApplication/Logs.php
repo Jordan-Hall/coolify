@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Project\KubernetesApplication;
 
-use App\Actions\Kubernetes\ReadWorkloadLogs;
+use App\Actions\Kubernetes\ReadObjectLogs;
 use App\Livewire\KubernetesCluster\ObjectLogs;
 use App\Livewire\Project\KubernetesApplication\Concerns\ShowsPods;
 use App\Models\KubernetesObject;
@@ -23,7 +23,7 @@ class Logs extends ObjectLogs
     /** @param array<string, string> $after */
     protected function lines(int $lines, array $after): Lines
     {
-        return ReadWorkloadLogs::run(auth()->user(), $this->workload, $this->container, $lines, $after, $this->previous);
+        return ReadObjectLogs::forWorkload(auth()->user(), $this->workload, $this->container, $lines, $after, $this->previous);
     }
 
     protected function canReadLogs(KubernetesObject $object): bool

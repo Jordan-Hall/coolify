@@ -26,7 +26,7 @@
             @endcan
             @forelse ($routes as $index => $route)
                 <div wire:key="route-{{ md5(($workload->domain_routes[$index]['host'] ?? '').'|'.($workload->domain_routes[$index]['path'] ?? '')) }}" class="flex flex-wrap items-end gap-3">
-                    <div class="w-24"><x-forms.listbox id="routes.{{ $index }}.scheme" label="Protocol" :disabled="! auth()->user()->can('update', $workload)" :options="[['value' => 'https', 'label' => 'https'], ['value' => 'http', 'label' => 'http']]" /></div>
+                    <div class="w-24"><x-forms.listbox id="routes.{{ $index }}.scheme" label="Protocol" canGate="update" :canResource="$workload" :options="[['value' => 'https', 'label' => 'https'], ['value' => 'http', 'label' => 'http']]" /></div>
                     <div class="min-w-48 flex-1"><x-forms.input id="routes.{{ $index }}.host" label="Host" canGate="update" :canResource="$workload" /></div>
                     <div class="w-28"><x-forms.input id="routes.{{ $index }}.path" label="Path" canGate="update" :canResource="$workload" /></div>
                     <div class="w-24"><x-forms.input id="routes.{{ $index }}.port" type="number" label="Port" canGate="update" :canResource="$workload" /></div>

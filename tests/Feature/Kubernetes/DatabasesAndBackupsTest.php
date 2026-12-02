@@ -1,13 +1,12 @@
 <?php
 
+use App\Actions\Kubernetes\CloneWorkload;
 use App\Actions\Kubernetes\CreateDatabase;
-use App\Actions\Kubernetes\DeleteDatabase;
 use App\Actions\Kubernetes\DeployDatabase;
 use App\Actions\Kubernetes\ImportDatabase;
 use App\Actions\Kubernetes\ManageBackup;
 use App\Actions\Kubernetes\ManageExternalSecret;
 use App\Actions\Kubernetes\ManageScheduledTask;
-use App\Actions\Kubernetes\MigrateWorkload;
 use App\Actions\Kubernetes\ReconcileKubernetesInventory;
 use App\Actions\Kubernetes\SaveDatabase;
 use App\Livewire\Project\KubernetesDatabase\Show as KubernetesDatabaseShow;
@@ -136,7 +135,7 @@ it('creates, configures, deploys, stops, rotates SSL, exposes publicly, and dele
         ->assertDispatched('success');
     expect($pg->fresh()->storage_size)->toBe('25Gi');
 
-    DeleteDatabase::run($pg->fresh(), $this->world->user, true);
+    DeployDatabase::delete($pg->fresh(), $this->world->user, true);
     expect(KubernetesDatabase::query()->whereKey($pg->id)->exists())->toBeFalse();
 });
 
@@ -327,7 +326,7 @@ it('exposes Kubernetes database API, sensitive gating, and cross-cluster/environ
     ReconcileKubernetesInventory::run($secondCluster);
     AccessWorld::open($secondCluster);
 
-    $migrated = MigrateWorkload::run(
+    $migrated = CloneWorkload::migrate(
         $this->world->user,
         $this->world->workload,
         $stagingEnv,
@@ -341,7 +340,7 @@ it('exposes Kubernetes database API, sensitive gating, and cross-cluster/environ
     expect($migrated['workload']->environment_id)->toBe($stagingEnv->id);
     expect($migrated['data_copy_mode'])->toBe('none');
 
-    expect(fn () => MigrateWorkload::run(
+    expect(fn () => CloneWorkload::migrate(
         $this->world->user,
         $this->world->workload,
         $stagingEnv,

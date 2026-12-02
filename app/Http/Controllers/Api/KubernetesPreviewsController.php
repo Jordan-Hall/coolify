@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\Application\CleanupPreviewDeployment;
 use App\Actions\Kubernetes\DeployPreview;
-use App\Actions\Kubernetes\ReadWorkloadLogs;
-use App\Actions\Kubernetes\RemovePreview;
+use App\Actions\Kubernetes\ReadObjectLogs;
 use App\Actions\Kubernetes\SaveWorkload;
 use App\Actions\Node\UpdateNodeWorkloadDomains;
 use App\Http\Controllers\Api\Concerns\HandlesKubernetesWorkloads;
@@ -174,7 +174,7 @@ class KubernetesPreviewsController extends Controller
         $preview = $this->preview($uuid, $pull_request_id, 'delete');
 
         return $this->answer(function () use ($preview): JsonResponse {
-            RemovePreview::run($preview, Auth::user());
+            CleanupPreviewDeployment::run($preview, requestedBy: Auth::user());
 
             return response()->json(['message' => 'The preview deletion was queued.'], 202);
         });
@@ -210,8 +210,8 @@ class KubernetesPreviewsController extends Controller
             $lines === null || $lines < 1 || $lines > 10000 ? throw ValidationException::withMessages(['lines' => 'Give a number from 1 to 10000.']) : null;
             $timestamps === null && throw ValidationException::withMessages(['show_timestamps' => 'Give true or false.']);
             $container = is_string($request->query('container')) ? $request->query('container') : null;
-            $got = ReadWorkloadLogs::run($preview, $container, $lines);
-            $text = implode("\n", array_map(fn (LogLine $line): string => $timestamps ? "{$line->time} {$line->text}" : $line->text, $got['lines']));
+            $got = ReadObjectLogs::forWorkload(Auth::user(), $preview, $container, $lines);
+            $text = implode("\n", array_map(fn (LogLine $line): string => $timestamps ? "{$line->time} {$line->text}" : $line->text, $got->lines));
 
             return response()->json(['logs' => substr($text, 0, self::MOST_BYTES)]);
         });

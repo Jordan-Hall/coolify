@@ -2,11 +2,8 @@
 
 namespace App\Livewire\Project\KubernetesStack;
 
-use App\Actions\Kubernetes\CloneStack;
-use App\Actions\Kubernetes\DeleteStack;
 use App\Actions\Kubernetes\DeployStack;
 use App\Actions\Kubernetes\DeployWorkload;
-use App\Actions\Kubernetes\MoveStack;
 use App\Actions\Kubernetes\SaveStack;
 use App\Models\Environment;
 use App\Models\KubernetesStack;
@@ -161,7 +158,7 @@ class Show extends Component
     {
         try {
             $name = trim($this->cloneName) !== '' ? trim($this->cloneName) : $this->stack->name.'-copy';
-            $copy = CloneStack::run($this->stack, auth()->user(), $name);
+            $copy = DeployStack::clone($this->stack, auth()->user(), $name);
 
             return redirectRoute($this, 'project.kubernetes-stack.show', [
                 'project_uuid' => $copy->project->uuid, 'environment_uuid' => $copy->environment->uuid, 'stack_uuid' => $copy->uuid,
@@ -177,7 +174,7 @@ class Show extends Component
     {
         try {
             $env = Environment::query()->where('uuid', $this->moveEnvironmentUuid)->firstOrFail();
-            MoveStack::run($this->stack, $env, auth()->user());
+            DeployStack::move($this->stack, $env, auth()->user());
 
             return redirectRoute($this, 'project.kubernetes-stack.show', [
                 'project_uuid' => $env->project->uuid, 'environment_uuid' => $env->uuid, 'stack_uuid' => $this->stack->uuid,
@@ -192,7 +189,7 @@ class Show extends Component
     public function delete(bool $deleteVolumes = false): mixed
     {
         try {
-            DeleteStack::run($this->stack, $deleteVolumes, auth()->user());
+            DeployStack::delete($this->stack, $deleteVolumes, auth()->user());
 
             return redirectRoute($this, 'project.resource.index', [
                 'project_uuid' => $this->parameters['project_uuid'], 'environment_uuid' => $this->parameters['environment_uuid'],

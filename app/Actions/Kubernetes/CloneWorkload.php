@@ -9,6 +9,8 @@ use App\Models\KubernetesVolume;
 use App\Models\KubernetesWorkload;
 use App\Models\ScheduledTask;
 use App\Models\User;
+use App\Services\Kubernetes\Access\Ability;
+use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\Deploy\PodProfile;
 use App\Services\Kubernetes\Deploy\WorkloadRenderer;
@@ -82,6 +84,61 @@ final class CloneWorkload
 
             return $workload->refresh();
         });
+    }
+
+    /**
+     * Migrates a Kubernetes workload across environments or across clusters.
+     * Volume data copy is always explicit (never performed silently).
+     *
+     * @return array{workload: KubernetesWorkload, data_copy_mode: string}
+     */
+    public static function migrate(
+        User $user,
+        KubernetesWorkload $source,
+        Environment $targetEnvironment,
+        KubernetesCluster $targetCluster,
+        string $targetNamespace,
+        string $name,
+        bool $copyVolumeData = false,
+        bool $deleteSource = false,
+    ): array {
+        Gate::forUser($user)->authorize('view', $source);
+        Gate::forUser($user)->authorize('viewSensitive', $source);
+        if ($deleteSource) {
+            throw new KubernetesException(ErrorCode::Refused, 'The source cannot be deleted by a migration: the target is not deployed, and its volumes have no data yet. Deploy and verify the target, then delete the source.');
+        }
+
+        if ($targetEnvironment->project->team_id !== $source->team_id || $targetCluster->team_id !== $source->team_id) {
+            throw new KubernetesException(ErrorCode::Forbidden, 'Target environment and cluster must belong to the same team.');
+        }
+
+        app(KubernetesAccess::class)->requireNamespace($user, $targetCluster, $targetNamespace, Ability::Deploy, $source->team_id);
+
+        $sameNamespace = $targetCluster->id === $source->kubernetes_cluster_id && $targetNamespace === $source->namespace;
+        $hasVolumes = $source->volumes()->attached()->exists();
+
+        if ($copyVolumeData && ! $sameNamespace && $hasVolumes) {
+            // Cross-cluster or cross-namespace volume data transfer requires an explicit backup/snapshot transfer.
+            $clone = self::run($user, $source, $targetEnvironment, $targetCluster, $targetNamespace, $name, false);
+            $dataCopyMode = 'explicit-snapshot-required';
+        } else {
+            $clone = self::run($user, $source, $targetEnvironment, $targetCluster, $targetNamespace, $name, $copyVolumeData && $sameNamespace);
+            $dataCopyMode = $copyVolumeData && $hasVolumes ? 'pvc-copy-job' : 'none';
+        }
+
+        auditLog('kubernetes.workload.migrated', [
+            'resource' => 'kubernetes_workload',
+            'team_id' => $source->team_id,
+            'source_uuid' => $source->uuid,
+            'target_uuid' => $clone->uuid,
+            'target_cluster_uuid' => $targetCluster->uuid,
+            'target_namespace' => $targetNamespace,
+            'copy_volume_data' => $copyVolumeData,
+            'data_copy_mode' => $dataCopyMode,
+            'deleted_source' => false,
+        ]);
+
+        return ['workload' => $clone, 'data_copy_mode' => $dataCopyMode];
     }
 
     /** @return ?array{claim: string, uid: string} The claim itself, so that another one with its name is never read. Null when it never had data. */

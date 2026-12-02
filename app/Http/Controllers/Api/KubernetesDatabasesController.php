@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\Kubernetes\CreateDatabase;
-use App\Actions\Kubernetes\DeleteDatabase;
 use App\Actions\Kubernetes\DeployDatabase;
 use App\Actions\Kubernetes\ImportDatabase;
 use App\Actions\Kubernetes\ManageBackup;
@@ -150,7 +149,7 @@ class KubernetesDatabasesController extends Controller
         $db = $this->findDatabase($uuid, 'delete');
 
         return $this->runAction(function () use ($request, $db): JsonResponse {
-            DeleteDatabase::run($db, Auth::user(), $request->boolean('delete_volumes', false));
+            DeployDatabase::delete($db, Auth::user(), $request->boolean('delete_volumes', false));
 
             return response()->json(['message' => 'Database deleted.']);
         });

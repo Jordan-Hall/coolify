@@ -3,6 +3,7 @@
 namespace App\Actions\Kubernetes;
 
 use App\Models\KubernetesObject;
+use App\Models\KubernetesWorkload;
 use App\Models\User;
 use App\Services\Kubernetes\Access\Ability;
 use App\Services\Kubernetes\Access\KubernetesAccess;
@@ -13,6 +14,7 @@ use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 
 /** The only way for a person to read logs: from a page, the API and MCP. Logs can contain secrets: they are neither logged nor kept. */
@@ -70,7 +72,33 @@ final class ReadObjectLogs
     }
 
     /**
-     * Only for who has checked that the user may read them, which is run() and ReadWorkloadLogs.
+     * Logs of an application. Who sees the application reads them, also without access to the rest of the cluster.
+     *
+     * @param  array<string, string>  $after
+     *
+     * @throws KubernetesException
+     */
+    public static function forWorkload(User $user, KubernetesWorkload $workload, ?string $container = null, int $lines = 100, array $after = [], bool $previous = false): ObjectLogs
+    {
+        Gate::forUser($user)->authorize('view', $workload);
+        $object = self::workloadObject($workload) ?? throw new KubernetesException(ErrorCode::NotFound, 'There is no pod to read logs from.');
+
+        return self::read($user, $workload->team_id, $object, $container, $lines, $after, $previous);
+    }
+
+    /** What runs the pods of a workload, when it is truly the application and its team may still be there. */
+    public static function workloadObject(KubernetesWorkload $workload): ?KubernetesObject
+    {
+        $namespace = kubernetesEnabled() ? app(KubernetesAccess::class)->deployable($workload->team_id, $workload->cluster, $workload->namespace) : null;
+        if ($namespace === null || $namespace->uid !== $workload->namespace_uid) {
+            return null;
+        }
+
+        return $workload->object();
+    }
+
+    /**
+     * Only for who has checked that the user may read them, which is run() and forWorkload().
      *
      * @param  array<string, string>  $after
      *

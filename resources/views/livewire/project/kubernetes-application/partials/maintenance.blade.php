@@ -21,7 +21,7 @@
                 <x-unsaved-bar action="saveMaintenancePage" targets="maintenancePage" />
             @endcan
             <x-forms.textarea id="maintenancePage" label="HTML of the page" rows="10" monospace helper="Empty shows the page of Coolify."
-                :disabled="! auth()->user()->can('update', $workload)" />
+                canGate="update" :canResource="$workload" />
         @else
             <p class="text-[13px] text-neutral-500 dark:text-fg-dim">Only admins see the HTML of the page.</p>
         @endif

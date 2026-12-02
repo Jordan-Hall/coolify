@@ -4,7 +4,6 @@ namespace App\Livewire\Project\KubernetesApplication;
 
 use App\Actions\Kubernetes\DeployWorkload;
 use App\Actions\Kubernetes\ReadObjectLogs;
-use App\Actions\Kubernetes\ReadWorkloadLogs;
 use App\Actions\Kubernetes\ResizeWorkload;
 use App\Actions\Kubernetes\SwitchMaintenance;
 use App\Livewire\Project\KubernetesApplication\Concerns\FindsWorkload;
@@ -213,7 +212,7 @@ class Show extends Component
 
     public function render(): View
     {
-        $object = ReadWorkloadLogs::object($this->workload);
+        $object = ReadObjectLogs::workloadObject($this->workload);
 
         return view('livewire.project.kubernetes-application.show', [
             'status' => $this->workload->status(),

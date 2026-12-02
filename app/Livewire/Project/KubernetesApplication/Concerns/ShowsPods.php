@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Project\KubernetesApplication\Concerns;
 
-use App\Actions\Kubernetes\ReadWorkloadLogs;
+use App\Actions\Kubernetes\ReadObjectLogs;
 use App\Models\KubernetesObject;
 use App\Models\KubernetesWorkload;
 use App\Services\Kubernetes\Access\KubernetesAccess;
@@ -30,7 +30,7 @@ trait ShowsPods
     /** Found again on every request: the object of now, and only while the team may be there. */
     protected function object(): KubernetesObject
     {
-        return ReadWorkloadLogs::object($this->workload) ?? abort(404);
+        return ReadObjectLogs::workloadObject($this->workload) ?? abort(404);
     }
 
     protected function access(): KubernetesAccess

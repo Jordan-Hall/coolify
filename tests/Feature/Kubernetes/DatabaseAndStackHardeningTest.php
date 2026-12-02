@@ -1,14 +1,13 @@
 <?php
 
+use App\Actions\Kubernetes\CloneWorkload;
 use App\Actions\Kubernetes\CreateDatabase;
 use App\Actions\Kubernetes\CreateStack;
-use App\Actions\Kubernetes\DeleteDatabase;
 use App\Actions\Kubernetes\DeployDatabase;
 use App\Actions\Kubernetes\ImportDatabase;
 use App\Actions\Kubernetes\ManageBackup;
 use App\Actions\Kubernetes\ManageExternalSecret;
 use App\Actions\Kubernetes\ManageScheduledTask;
-use App\Actions\Kubernetes\MigrateWorkload;
 use App\Actions\Kubernetes\SaveDatabase;
 use App\Models\InstanceSettings;
 use App\Models\KubernetesWorkload;
@@ -126,7 +125,7 @@ it('restarts, rotates TLS and deletes', function () {
     expect(fn () => ($this->obj)('v1', 'Secret', $secret))->toThrow(KubernetesException::class);
     expect(($this->obj)('cert-manager.io/v1', 'Certificate', $cert['metadata']['name']))->not->toBeEmpty();
     expect(fn () => SaveDatabase::run($this->w->user, $db->refresh(), ['operator_mode' => true]))->toThrow(KubernetesException::class);
-    DeleteDatabase::run($db->refresh(), $this->w->user, false);
+    DeployDatabase::delete($db->refresh(), $this->w->user, false);
     expect(fn () => ($this->obj)('apps/v1', 'StatefulSet', $db->object_name))->toThrow(KubernetesException::class);
 });
 
@@ -286,9 +285,9 @@ it('runs scheduled tasks with real env secret name and reconciles status', funct
 
 it('refuses a migration that deletes the source', function () {
     $before = KubernetesWorkload::count();
-    expect(fn () => MigrateWorkload::run($this->w->user, $this->w->workload, $this->w->environment, $this->w->cluster, 'shop', 'copy', false, true))->toThrow(KubernetesException::class);
+    expect(fn () => CloneWorkload::migrate($this->w->user, $this->w->workload, $this->w->environment, $this->w->cluster, 'shop', 'copy', false, true))->toThrow(KubernetesException::class);
     expect(KubernetesWorkload::count())->toBe($before)->and($this->w->workload->fresh()->deleting_at)->toBeNull();
-    MigrateWorkload::run($this->w->user, $this->w->workload, $this->w->environment, $this->w->cluster, 'shop', 'copy', false, false);
+    CloneWorkload::migrate($this->w->user, $this->w->workload, $this->w->environment, $this->w->cluster, 'shop', 'copy', false, false);
     expect(KubernetesWorkload::count())->toBe($before + 1);
 });
 

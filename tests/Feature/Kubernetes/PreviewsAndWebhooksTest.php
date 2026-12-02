@@ -1,20 +1,18 @@
 <?php
 
-use App\Actions\Kubernetes\CleanupExpiredPreviews;
+use App\Actions\Application\CleanupPreviewDeployment;
 use App\Actions\Kubernetes\DeployPreview;
-use App\Actions\Kubernetes\RemovePreview;
 use App\Livewire\Project\KubernetesApplication\Previews;
 use App\Livewire\Project\KubernetesApplication\Show;
 use App\Models\GithubApp;
 use App\Models\InstanceSettings;
 use App\Models\KubernetesDeployment;
-use App\Models\KubernetesWorkload;
 use App\Models\PrivateKey;
 use App\Models\Team;
+use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\Deploy\Removal;
 use App\Services\Kubernetes\KubernetesGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\Support\Kubernetes\AccessWorld;
@@ -107,9 +105,9 @@ it('provisions a preview namespace with ResourceQuota, LimitRange, preview domai
     expect($vars)->toBe(['PROD_KEY' => 'prod-secret', 'SHARED_KEY' => 'preview-val', 'PREVIEW_ONLY' => 'yes']);
 
     // Expired preview cleanup ignores non-expired previews and removes expired ones.
-    expect(CleanupExpiredPreviews::run())->toBe(0);
+    expect(CleanupPreviewDeployment::cleanupExpiredKubernetesPreviews())->toBe(0);
     $preview->update(['preview_expires_at' => now()->subMinute()]);
-    expect(CleanupExpiredPreviews::run())->toBe(1);
+    expect(CleanupPreviewDeployment::cleanupExpiredKubernetesPreviews())->toBe(1);
     expect($preview->fresh()->deleting_at)->not->toBeNull();
 
     // Running Removal tears down the dedicated preview namespace.
@@ -176,7 +174,7 @@ it('handles GitHub App, Gitea and Bitbucket webhooks and keeps preview namespace
 
     // Preview namespace does not leak into the team's creation destinations.
     ['preview' => $preview] = DeployPreview::run($this->parent, 88, $appSha, 'refs/pull/88/head', requestedBy: $this->world->user);
-    $destinations = app(\App\Services\Kubernetes\Access\KubernetesAccess::class)->destinations($this->world->user, $this->world->team->id)->pluck('name')->all();
+    $destinations = app(KubernetesAccess::class)->destinations($this->world->user, $this->world->team->id)->pluck('name')->all();
     expect($destinations)->toContain('shop')->not->toContain($preview->namespace);
 });
 

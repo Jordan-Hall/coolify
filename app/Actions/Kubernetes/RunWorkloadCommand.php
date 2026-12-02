@@ -18,7 +18,7 @@ final class RunWorkloadCommand
     /** @return Collection<int, KubernetesObject> The running pods. What is ready is first, and then what is newest. */
     public static function pods(KubernetesWorkload $workload): Collection
     {
-        $object = ReadWorkloadLogs::object($workload);
+        $object = ReadObjectLogs::workloadObject($workload);
 
         return ($object === null || $object->trashed() ? collect() : ReadObjectLogs::pods($object))
             ->filter(fn (KubernetesObject $pod): bool => self::containers($workload, $pod) !== [])

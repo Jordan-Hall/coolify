@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Webhook\Concerns;
 
+use App\Actions\Application\CleanupPreviewDeployment;
 use App\Actions\Kubernetes\DeployPreview as DeployKubernetesPreview;
 use App\Actions\Kubernetes\DeployWorkload as DeployKubernetesWorkload;
-use App\Actions\Kubernetes\RemovePreview as RemoveKubernetesPreview;
 use App\Actions\Node\Build\StartNodeBuild;
 use App\Actions\Node\DeployNodePreview;
 use App\Actions\Node\RemoveNodePreview;
@@ -467,7 +467,7 @@ trait StartsClusterWebhookBuilds
             if ($preview->deleting_at !== null) {
                 return [...$result, 'status' => 'skipped', 'message' => 'The preview is already being removed.', 'preview_uuid' => $preview->uuid];
             }
-            RemoveKubernetesPreview::run($preview);
+            CleanupPreviewDeployment::run($preview);
             auditLog('webhook.kubernetes.preview.removed', [...$context, 'preview_uuid' => $preview->uuid]);
 
             return [...$result, 'status' => 'success', 'message' => 'Preview removed.', 'preview_uuid' => $preview->uuid];

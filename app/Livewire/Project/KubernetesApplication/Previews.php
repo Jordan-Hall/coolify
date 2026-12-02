@@ -2,9 +2,9 @@
 
 namespace App\Livewire\Project\KubernetesApplication;
 
+use App\Actions\Application\CleanupPreviewDeployment;
 use App\Actions\Kubernetes\DeployPreview;
 use App\Actions\Kubernetes\DeployWorkload;
-use App\Actions\Kubernetes\RemovePreview;
 use App\Actions\Kubernetes\SaveWorkload;
 use App\Actions\Node\UpdateNodeWorkloadDomains;
 use App\Livewire\Project\KubernetesApplication\Concerns\FindsWorkload;
@@ -196,7 +196,7 @@ class Previews extends Component
     {
         try {
             $preview = $this->findPreview($uuid);
-            RemovePreview::run($preview, auth()->user());
+            CleanupPreviewDeployment::run($preview, requestedBy: auth()->user());
             $this->dispatch('success', "Preview #{$preview->pull_request_id} deletion queued.");
         } catch (Throwable $exception) {
             handleError($exception, $this);

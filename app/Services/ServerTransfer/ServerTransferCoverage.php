@@ -32,8 +32,12 @@ use App\Models\ImageScanPolicy;
 use App\Models\InstanceSettings;
 use App\Models\IntegrationToken;
 use App\Models\KubernetesCluster;
+use App\Models\KubernetesClusterLayer;
+use App\Models\KubernetesDatabase;
+use App\Models\KubernetesDatabaseImport;
 use App\Models\KubernetesDeployment;
 use App\Models\KubernetesEvent;
+use App\Models\KubernetesExternalSecret;
 use App\Models\KubernetesFile;
 use App\Models\KubernetesNamespace;
 use App\Models\KubernetesNamespaceGrant;
@@ -41,6 +45,8 @@ use App\Models\KubernetesObject;
 use App\Models\KubernetesOperation;
 use App\Models\KubernetesResource;
 use App\Models\KubernetesRevision;
+use App\Models\KubernetesServer;
+use App\Models\KubernetesStack;
 use App\Models\KubernetesVolume;
 use App\Models\KubernetesWorkload;
 use App\Models\LocalFileVolume;
@@ -274,6 +280,8 @@ final class ServerTransferCoverage
         GithubRunnerConfig::class => [
             'server_id' => self::LINKED,
             'github_app_id' => 'Exported as github_app_uuid. '.self::LINKED,
+            'kubernetes_cluster_id' => 'Only Kubernetes runner configs use it, and a transfer does not move Kubernetes clusters.',
+            'kubernetes_namespace' => 'Only Kubernetes runner configs use it, and a transfer does not move Kubernetes clusters.',
         ],
         GitlabApp::class => ['team_id' => self::TEAM, 'private_key_id' => self::LINKED],
         GiteaApp::class => ['team_id' => self::TEAM, 'private_key_id' => self::LINKED],
@@ -326,12 +334,21 @@ final class ServerTransferCoverage
             'team_id' => self::TEAM, 'application_id' => self::LINKED, 'service_id' => self::LINKED,
             'consecutive_failures' => self::RUNTIME, 'failing_since' => self::RUNTIME,
             'kubernetes_workload_id' => 'Only tasks of Kubernetes applications use it, and a transfer does not move them.',
+            'kubernetes_database_id' => 'Only tasks of Kubernetes databases use it, and a transfer does not move them.',
+            'kubernetes_stack_id' => 'Only tasks of Kubernetes stacks use it, and a transfer does not move them.',
+            'execution_mode' => 'Only Kubernetes scheduled tasks use it, and a transfer does not move them.',
             'node_workload_id' => 'Only tasks of cluster applications use it, and a transfer does not move them.',
         ],
         Tag::class => ['team_id' => self::TEAM],
         ScheduledDatabaseBackup::class => [
             'team_id' => self::TEAM, 'database_type' => self::LINKED, 'database_id' => self::LINKED, 's3_storage_id' => self::LINKED,
             'last_execution_at' => 'Execution history of the source.',
+            'kubernetes_cluster_id' => 'Only Kubernetes backups use it, and a transfer does not move Kubernetes clusters.',
+            'kubernetes_namespace' => 'Only Kubernetes backups use it, and a transfer does not move Kubernetes clusters.',
+            'name' => 'Only Kubernetes backups use it, and a transfer does not move Kubernetes clusters.',
+            'strategy' => 'Only Kubernetes backups use it, and a transfer does not move Kubernetes clusters.',
+            'volume_snapshot_class' => 'Only Kubernetes backups use it, and a transfer does not move Kubernetes clusters.',
+            'pvc_name' => 'Only Kubernetes backups use it, and a transfer does not move Kubernetes clusters.',
         ],
         ScheduledVolumeBackup::class => [
             'team_id' => self::TEAM, 'backupable_type' => self::LINKED, 'backupable_id' => self::LINKED, 's3_storage_id' => self::LINKED,
@@ -431,7 +448,11 @@ final class ServerTransferCoverage
         FluxCertificate::class => 'v5 cluster data. Server transfer moves Docker servers only.',
         FluxCertificateAuthority::class => 'v5 cluster data. Server transfer moves Docker servers only.',
         KubernetesCluster::class => 'Kubernetes data. Server transfer moves Docker servers only.',
+        KubernetesClusterLayer::class => 'Kubernetes data. Server transfer moves Docker servers only.',
+        KubernetesDatabase::class => 'Kubernetes data. Server transfer moves Docker servers only.',
+        KubernetesDatabaseImport::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         KubernetesEvent::class => 'Kubernetes data. Server transfer moves Docker servers only.',
+        KubernetesExternalSecret::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         KubernetesFile::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         KubernetesNamespace::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         KubernetesNamespaceGrant::class => 'Kubernetes data. Server transfer moves Docker servers only.',
@@ -442,6 +463,8 @@ final class ServerTransferCoverage
         KubernetesRevision::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         KubernetesOperation::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         KubernetesResource::class => 'Kubernetes data. Server transfer moves Docker servers only.',
+        KubernetesServer::class => 'Kubernetes data. Server transfer moves Docker servers only.',
+        KubernetesStack::class => 'Kubernetes data. Server transfer moves Docker servers only.',
         Node::class => 'v5 cluster data. Server transfer moves Docker servers only.',
         NodeCluster::class => 'v5 cluster data. Server transfer moves Docker servers only.',
         NodeContainer::class => 'v5 cluster data. Server transfer moves Docker servers only.',
