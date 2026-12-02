@@ -7,10 +7,10 @@ use App\Actions\Kubernetes\ManageExternalSecret;
 use App\Actions\Kubernetes\ManageScheduledTask;
 use App\Actions\Kubernetes\MigrateWorkload;
 use App\Http\Controllers\Controller;
-use App\Models\KubernetesBackupExecution;
 use App\Models\KubernetesExternalSecret;
 use App\Models\KubernetesWorkload;
 use App\Models\Project;
+use App\Models\ScheduledDatabaseBackupExecution;
 use App\Models\ScheduledTask;
 use App\Models\ScheduledTaskExecution;
 use App\Services\Kubernetes\Access\KubernetesAccess;
@@ -100,7 +100,7 @@ class KubernetesWorkloadExtrasController extends Controller
         $workload = $this->findWorkload($uuid, 'view');
         $backup = $workload->backups()->where('uuid', $backup_uuid)->firstOrFail();
 
-        return response()->json($backup->executions()->get()->map(fn (KubernetesBackupExecution $execution): KubernetesBackupExecution => ManageBackup::reconcileExecution($execution))->values());
+        return response()->json($backup->executions()->get()->map(fn (ScheduledDatabaseBackupExecution $execution): ScheduledDatabaseBackupExecution => ManageBackup::reconcileExecution($execution))->values());
     }
 
     public function destroyBackup(string $uuid, string $backup_uuid): JsonResponse
@@ -119,7 +119,7 @@ class KubernetesWorkloadExtrasController extends Controller
     {
         $workload = $this->findWorkload($uuid, 'update');
         $backup = $workload->backups()->where('uuid', $backup_uuid)->firstOrFail();
-        $execution = KubernetesBackupExecution::query()->where('kubernetes_backup_id', $backup->id)->where('uuid', $execution_uuid)->firstOrFail();
+        $execution = ScheduledDatabaseBackupExecution::query()->where('scheduled_database_backup_id', $backup->id)->where('uuid', $execution_uuid)->firstOrFail();
 
         return $this->runAction(function () use ($execution): JsonResponse {
             ManageBackup::deleteExecution(Auth::user(), $execution);

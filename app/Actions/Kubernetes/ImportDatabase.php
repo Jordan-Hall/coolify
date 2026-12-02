@@ -2,10 +2,10 @@
 
 namespace App\Actions\Kubernetes;
 
-use App\Models\KubernetesBackup;
 use App\Models\KubernetesDatabase;
 use App\Models\KubernetesDatabaseImport;
 use App\Models\S3Storage;
+use App\Models\ScheduledDatabaseBackup;
 use App\Models\User;
 use App\Services\Kubernetes\Access\Ability;
 use App\Services\Kubernetes\Access\KubernetesAccess;
@@ -85,7 +85,7 @@ final class ImportDatabase
         }
 
         $jobName = 'coolify-imp-'.Str::lower(Str::random(10));
-        $backup = new KubernetesBackup(['namespace' => $database->namespace]);
+        $backup = new ScheduledDatabaseBackup(['kubernetes_namespace' => $database->namespace]);
         $job = (new BackupRenderer($backup))->restoreJob($database, $jobName, $sourcePath, $targetDatabase, $s3, $overwrite, $sourceDatabase);
         ObjectApplier::applyOrFail($database->cluster, [
             BackupRenderer::s3SecretFor($s3, $jobName.'-s3', $database->namespace, $job['metadata']['labels']),

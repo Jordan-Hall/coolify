@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api\Concerns;
 
 use App\Actions\Kubernetes\DeployWorkload;
+use App\Enums\ApplicationDeploymentStatus;
 use App\Enums\CancelPreviousDeployments;
-use App\Enums\KubernetesDeploymentStatus;
 use App\Models\KubernetesDeployment;
 use App\Models\KubernetesWorkload;
 use App\Services\Kubernetes\KubernetesException;
@@ -37,7 +37,7 @@ trait DeploysKubernetesWorkloads
     private function activeKubernetesDeployments(int $teamId): Collection
     {
         return (kubernetesEnabled() ? KubernetesDeployment::query()->whereRelation('workload', 'team_id', $teamId) : KubernetesDeployment::query()->whereRaw('false'))
-            ->whereIn('status', [KubernetesDeploymentStatus::Queued, KubernetesDeploymentStatus::Running])->with('workload')->orderBy('id')->get()
+            ->whereIn('status', [ApplicationDeploymentStatus::QUEUED, ApplicationDeploymentStatus::IN_PROGRESS])->with('workload')->orderBy('id')->get()
             ->filter(fn (KubernetesDeployment $deployment): bool => Gate::allows('view', $deployment->workload))->map($this->kubernetesDeploymentReport(...))->values();
     }
 

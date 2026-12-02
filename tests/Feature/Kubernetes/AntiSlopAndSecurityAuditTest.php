@@ -8,10 +8,10 @@ use App\Actions\Kubernetes\ReconcileKubernetesInventory;
 use App\Models\CloudProviderToken;
 use App\Models\DiscordNotificationSettings;
 use App\Models\InstanceSettings;
-use App\Models\KubernetesBackup;
 use App\Models\KubernetesServer;
 use App\Models\PrivateKey;
 use App\Models\S3Storage;
+use App\Models\ScheduledDatabaseBackup;
 use App\Models\Team;
 use App\Notifications\Kubernetes\ClusterEventNotification;
 use App\Services\Kubernetes\Data\ObjectRef;
@@ -137,7 +137,7 @@ it('dispatches real Laravel ClusterEventNotification payloads over enabled team 
         ['cve' => 'CVE-2026-9999'],
     );
 
-    expect($event->channels_notified)->toContain('discord');
+    expect($event->metadata['channels_notified'])->toContain('discord');
     Notification::assertSentTo($this->world->team, ClusterEventNotification::class, function (ClusterEventNotification $notification): bool {
         expect($notification->toDiscord()->title)->toContain('Vulnerability gate triggered');
         expect($notification->toSlack()->title)->toContain('Vulnerability gate triggered');
@@ -196,7 +196,7 @@ it('evicts non-DaemonSet pods on drain and aborts safely with uncordon when a Po
 
     $this->world->fake->blockedEvictions = [];
     $patched = ServerSecurityPatchService::patchOneDrainedServer($server->fresh(), ['openssl']);
-    expect($patched->security_audit['evicted_pods'])->toBe(['shop/app-pod-1']);
+    expect($patched->settings['patch_state']['evicted_pods'])->toBe(['shop/app-pod-1']);
     expect(fn () => $this->world->fake->get(new ObjectRef('v1', 'Pod', 'app-pod-1', 'shop')))->toThrow(KubernetesException::class);
     expect($this->world->fake->get(new ObjectRef('v1', 'Pod', 'ds-agent-1', 'kube-system'))['metadata']['name'])->toBe('ds-agent-1');
     expect($this->world->fake->get(new ObjectRef('v1', 'Pod', 'kube-apiserver-node-1', 'kube-system'))['metadata']['name'])->toBe('kube-apiserver-node-1');
@@ -268,7 +268,7 @@ it('rejects injection attempts across K3s bootstrap, log collectors, firewall la
     ]);
     $volBackup = ManageBackup::create($this->world->user, $this->world->workload, [
         'name' => 'pvc-dump',
-        'strategy' => KubernetesBackup::STRATEGY_DUMP,
+        'strategy' => ScheduledDatabaseBackup::STRATEGY_DUMP,
         'pvc_name' => $vol->claimName(),
         's3_storage_uuid' => $s3->uuid,
     ]);

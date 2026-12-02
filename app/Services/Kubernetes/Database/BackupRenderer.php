@@ -2,16 +2,17 @@
 
 namespace App\Services\Kubernetes\Database;
 
-use App\Models\KubernetesBackup;
 use App\Models\KubernetesDatabase;
 use App\Models\KubernetesWorkload;
 use App\Models\S3Storage;
+use App\Models\ScheduledDatabaseBackup;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 
 /**
- * Renders dump CronJobs and Jobs, restore Jobs, and CSI VolumeSnapshots. A Job has two containers that
- * share an emptyDir: one with the image of the database, and one with the AWS CLI, which database images lack.
+ * Renders dump CronJobs and Jobs, restore Jobs, and CSI VolumeSnapshots for Coolify's ScheduledDatabaseBackup.
+ * A Job has two containers that share an emptyDir: one with the image of the database, and one with the AWS CLI,
+ * which database images lack.
  */
 final readonly class BackupRenderer
 {
@@ -23,16 +24,21 @@ final readonly class BackupRenderer
 
     private const array WORK_MOUNT = ['name' => 'work', 'mountPath' => DatabaseEngine::WORK];
 
-    public function __construct(private KubernetesBackup $backup) {}
+    public function __construct(private ScheduledDatabaseBackup $backup) {}
 
     /** @return array<string, string> */
     public function labels(): array
     {
         return [
-            self::BACKUP_LABEL => $this->backup->uuid,
+            self::BACKUP_LABEL => (string) $this->backup->uuid,
             DatabaseRenderer::ROLE_LABEL => DatabaseRenderer::BACKUP_ROLE,
             'app.kubernetes.io/managed-by' => 'coolify',
         ];
+    }
+
+    public function namespace(): string
+    {
+        return (string) ($this->backup->kubernetes_namespace ?? $this->backup->database?->namespace ?? '');
     }
 
     public function s3SecretName(): string
@@ -43,12 +49,12 @@ final readonly class BackupRenderer
     /** @return ?array<string, mixed> */
     public function s3Secret(): ?array
     {
-        $s3 = $this->backup->s3Storage;
+        $s3 = $this->backup->s3;
         if (! $s3 instanceof S3Storage) {
             return null;
         }
 
-        return self::s3SecretFor($s3, $this->s3SecretName(), $this->backup->namespace, $this->labels());
+        return self::s3SecretFor($s3, $this->s3SecretName(), $this->namespace(), $this->labels());
     }
 
     /**
@@ -75,7 +81,7 @@ final readonly class BackupRenderer
     /** Every object of one backup is under this prefix of the bucket. */
     public function s3Prefix(): string
     {
-        return "kubernetes-backups/{$this->backup->namespace}/{$this->backup->uuid}";
+        return "kubernetes-backups/{$this->namespace()}/{$this->backup->uuid}";
     }
 
     /** @return array<string, mixed> */
@@ -83,20 +89,21 @@ final readonly class BackupRenderer
     {
         // The shell of every run adds its own time, so a run never replaces the dump of another one.
         $jobSpec = $this->dumpJobSpec('"s3://$S3_BUCKET/'.$this->s3Prefix().'/$(date -u +%Y%m%dT%H%M%SZ).gz"');
+        $retention = max(1, (int) ($this->backup->database_backup_retention_amount_s3 ?: 7));
 
         return [
             'apiVersion' => 'batch/v1',
             'kind' => 'CronJob',
             'metadata' => [
                 'name' => $this->backup->cronJobName(),
-                'namespace' => $this->backup->namespace,
+                'namespace' => $this->namespace(),
                 'labels' => $this->labels(),
             ],
             'spec' => [
-                'schedule' => $this->backup->frequency,
-                'suspend' => ! $this->backup->enabled,
+                'schedule' => (string) $this->backup->frequency,
+                'suspend' => ! (bool) $this->backup->enabled,
                 'concurrencyPolicy' => 'Forbid',
-                'successfulJobsHistoryLimit' => min(10, max(1, (int) $this->backup->retention_count)),
+                'successfulJobsHistoryLimit' => min(10, $retention),
                 'failedJobsHistoryLimit' => 3,
                 'jobTemplate' => [
                     'metadata' => ['labels' => $this->labels()],
@@ -114,7 +121,7 @@ final readonly class BackupRenderer
             'kind' => 'Job',
             'metadata' => [
                 'name' => $jobName,
-                'namespace' => $this->backup->namespace,
+                'namespace' => $this->namespace(),
                 'labels' => $this->labels(),
             ],
             'spec' => $this->dumpJobSpec('"s3://$S3_BUCKET/"'.escapeshellarg(ltrim($s3Key, '/'))),
@@ -137,7 +144,7 @@ final readonly class BackupRenderer
             'kind' => 'VolumeSnapshot',
             'metadata' => [
                 'name' => $snapshotName,
-                'namespace' => $this->backup->namespace,
+                'namespace' => $this->namespace(),
                 'labels' => $this->labels(),
             ],
             'spec' => $spec,
@@ -173,10 +180,10 @@ final readonly class BackupRenderer
      */
     private function dumpJobSpec(string $to): array
     {
-        if (! $this->backup->s3Storage instanceof S3Storage) {
+        if (! $this->backup->s3 instanceof S3Storage) {
             throw new KubernetesException(ErrorCode::Refused, 'A dump backup needs an S3 storage destination, because the files of its Job are lost when the Job ends.');
         }
-        $target = $this->backup->backupable;
+        $target = $this->backup->database;
         $volumes = [];
         $security = [];
         if ($target instanceof KubernetesDatabase) {
@@ -195,7 +202,7 @@ final readonly class BackupRenderer
         }
 
         return $this->jobSpec(
-            $this->labels(), max(60, (int) $this->backup->timeout),
+            $this->labels(), max(60, (int) ($this->backup->timeout ?: 3600)),
             $dump, $this->awsContainer('uploader', DatabaseEngine::DUMP_PATH." {$to}", $this->s3SecretName()),
             $volumes, $security,
         );
@@ -255,7 +262,7 @@ final readonly class BackupRenderer
         if (filled($this->backup->pvc_name)) {
             return (string) $this->backup->pvc_name;
         }
-        $target = $this->backup->backupable;
+        $target = $this->backup->database;
         if ($target instanceof KubernetesDatabase) {
             return (new DatabaseRenderer($target))->usesOperator() ? $target->object_name.'-1' : 'data-'.$target->object_name.'-0';
         }

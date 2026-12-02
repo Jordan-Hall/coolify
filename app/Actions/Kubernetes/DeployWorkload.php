@@ -2,9 +2,9 @@
 
 namespace App\Actions\Kubernetes;
 
+use App\Enums\ApplicationDeploymentStatus as Status;
 use App\Enums\CancelPreviousDeployments;
 use App\Enums\KubernetesDeploymentStage as Stage;
-use App\Enums\KubernetesDeploymentStatus as Status;
 use App\Jobs\Kubernetes\DeployKubernetesWorkloadJob;
 use App\Models\KubernetesDeployment;
 use App\Models\KubernetesWorkload;
@@ -41,7 +41,7 @@ final class DeployWorkload
     /** The image of an earlier deployment, with the settings as they are now. */
     public static function rollback(KubernetesWorkload $workload, ?User $user, KubernetesDeployment $to): KubernetesDeployment
     {
-        $kept = $workload->deployments()->where('status', Status::Finished)->latest('id')->limit(Rollout::KEPT)->get();
+        $kept = $workload->deployments()->where('status', Status::FINISHED)->latest('id')->limit(Rollout::KEPT)->get();
         if (! $kept->contains($to)) {
             throw new KubernetesException(ErrorCode::Refused, 'This deployment cannot be rolled back to.');
         }
@@ -76,7 +76,7 @@ final class DeployWorkload
             $now = KubernetesDeployment::query()->lockForUpdate()->findOrFail($deployment->id);
             match (true) {
                 ! $now->status->isActive() => throw new KubernetesException(ErrorCode::Refused, 'The deployment has ended.'),
-                $now->active_workload_id === null => $now->update(['status' => Status::Cancelled, 'message' => 'The deployment was stopped.', 'finished_at' => now()]),
+                $now->active_workload_id === null => $now->update(['status' => Status::CANCELLED_BY_USER, 'message' => 'The deployment was stopped.', 'finished_at' => now()]),
                 default => $now->update(['is_cancel_requested' => true]),
             };
         });
@@ -155,7 +155,7 @@ final class DeployWorkload
             if ($now->deleting_at !== null) {
                 throw new KubernetesException(ErrorCode::Refused, 'The application is being deleted.');
             }
-            $waiting = in_array($trigger, self::LIFECYCLE, true) ? $workload->deployments()->where('status', Status::Queued)->whereNull('active_workload_id')->whereNotIn('trigger', self::LIFECYCLE)->latest('id')->first() : null;
+            $waiting = in_array($trigger, self::LIFECYCLE, true) ? $workload->deployments()->where('status', Status::QUEUED)->whereNull('active_workload_id')->whereNotIn('trigger', self::LIFECYCLE)->latest('id')->first() : null;
             if ($waiting !== null) {
                 // Its pods are new anyway, and the version that somebody asked for is not lost.
                 $waiting->update(self::stored(self::scaled($now, $waiting->spec, $trigger === 'stop')));
@@ -163,8 +163,8 @@ final class DeployWorkload
                 return $waiting;
             }
             // One waits at most, and it is the newest.
-            $workload->deployments()->where('status', Status::Queued)->whereNull('active_workload_id')
-                ->update(['status' => Status::Cancelled, 'message' => 'A newer deployment took its place.', 'finished_at' => now()]);
+            $workload->deployments()->where('status', Status::QUEUED)->whereNull('active_workload_id')
+                ->update(['status' => Status::CANCELLED_BY_USER, 'message' => 'A newer deployment took its place.', 'finished_at' => now()]);
 
             // What nobody asked for by hand can give way, as long as it has changed nothing that serves.
             $isGivingWay = in_array($trigger, self::AUTOMATIC, true) && ($workload->is_auto_cancel_enabled || $cancelPrevious === CancelPreviousDeployments::BUILDING);
@@ -191,7 +191,7 @@ final class DeployWorkload
     {
         $deployment = DB::transaction(function () use ($workload): ?KubernetesDeployment {
             $now = KubernetesWorkload::withoutGlobalScopes()->lockForUpdate()->find($workload->id);
-            $next = $workload->deployments()->active()->exists() ? null : $workload->deployments()->where('status', Status::Queued)->latest('id')->first();
+            $next = $workload->deployments()->active()->exists() ? null : $workload->deployments()->where('status', Status::QUEUED)->latest('id')->first();
             if ($now !== null && in_array($next?->trigger, self::LIFECYCLE, true) && ($last = $now->deployed()) !== null) {
                 // Another version may have come while it waited.
                 $next->update(['commit' => $last->commit, 'build_hash' => $last->build_hash] + self::stored(self::scaled($now, $last->spec, $next->trigger === 'stop')));

@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\ApplicationDeploymentStatus;
 use App\Enums\KubernetesDeploymentStage;
-use App\Enums\KubernetesDeploymentStatus;
 use App\Services\Kubernetes\Deploy\File;
 use App\Services\Kubernetes\Deploy\WorkloadSpec;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,8 +22,8 @@ class KubernetesDeployment extends BaseModel
     protected function casts(): array
     {
         return [
-            'build' => 'encrypted:array', 'build_state' => 'array', 'build_started_at' => 'datetime', 'spec' => 'encrypted:array', 'log' => 'encrypted:array', 'is_cancel_requested' => 'boolean', 'is_forced' => 'boolean', 'ending' => KubernetesDeploymentStatus::class,
-            'status' => KubernetesDeploymentStatus::class, 'stage' => KubernetesDeploymentStage::class,
+            'build' => 'encrypted:array', 'build_state' => 'array', 'build_started_at' => 'datetime', 'spec' => 'encrypted:array', 'log' => 'encrypted:array', 'is_cancel_requested' => 'boolean', 'is_forced' => 'boolean', 'ending' => ApplicationDeploymentStatus::class,
+            'status' => ApplicationDeploymentStatus::class, 'stage' => KubernetesDeploymentStage::class,
             'started_at' => 'datetime', 'heartbeat_at' => 'datetime', 'finished_at' => 'datetime', 'progressed_at' => 'datetime',
         ];
     }

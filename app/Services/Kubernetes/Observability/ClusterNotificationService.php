@@ -2,15 +2,18 @@
 
 namespace App\Services\Kubernetes\Observability;
 
+use App\Models\AuditEvent;
 use App\Models\KubernetesCluster;
-use App\Models\KubernetesClusterEvent;
 use App\Models\Team;
 use App\Notifications\Kubernetes\ClusterEventNotification;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Notification;
 
-/** Emits Kubernetes cluster events and dispatches real Laravel notifications through existing team channels. */
+/** Emits Kubernetes cluster events into Coolify's AuditEvent log and dispatches notifications through existing team channels. */
 final class ClusterNotificationService
 {
+    public const string AUDIT_EVENT_NAME = 'kubernetes.cluster.event';
+
     public const array EVENT_TYPES = [
         'cluster_unreachable',
         'pod_crashloop',
@@ -29,23 +32,12 @@ final class ClusterNotificationService
         string $title,
         string $message,
         array $payload = [],
-    ): KubernetesClusterEvent {
+    ): AuditEvent {
         $team = Team::query()->find($cluster->team_id);
-        $event = KubernetesClusterEvent::create([
-            'team_id' => $cluster->team_id,
-            'kubernetes_cluster_id' => $cluster->id,
-            'event_type' => $eventType,
-            'severity' => $severity,
-            'title' => $title,
-            'message' => $message,
-            'channels_notified' => [],
-            'payload' => $payload,
-            'notified_at' => now(),
-        ]);
-
         $channels = [];
+
         if ($team instanceof Team) {
-            $notification = new ClusterEventNotification($cluster, $event);
+            $notification = new ClusterEventNotification($cluster, $eventType, $severity, $title, $message, $payload);
             $via = $notification->via($team);
             $channels = array_values(array_map(
                 fn (string $class): string => strtolower(str_replace('Channel', '', class_basename($class))),
@@ -54,18 +46,46 @@ final class ClusterNotificationService
             if ($via !== []) {
                 Notification::send($team, $notification);
             }
-            $event->update(['channels_notified' => $channels]);
         }
 
-        auditLog('kubernetes.cluster.event', [
-            'resource' => 'kubernetes_cluster',
-            'team_id' => $cluster->team_id,
-            'cluster_uuid' => $cluster->uuid,
-            'event_type' => $eventType,
-            'severity' => $severity,
-            'channels' => $channels,
-        ]);
+        $level = match ($severity) {
+            'critical', 'error' => 'error',
+            'warning' => 'warning',
+            default => 'info',
+        };
 
-        return $event->refresh();
+        return AuditEvent::query()->create([
+            'team_id' => $cluster->team_id,
+            'event' => self::AUDIT_EVENT_NAME,
+            'source' => 'kubernetes',
+            'action' => $eventType,
+            'level' => $level,
+            'actor_type' => 'system',
+            'resource_type' => 'kubernetes_cluster',
+            'resource_uuid' => $cluster->uuid,
+            'resource_name' => $cluster->name,
+            'description' => $title,
+            'metadata' => AuditEvent::redact([
+                'event_type' => $eventType,
+                'severity' => $severity,
+                'title' => $title,
+                'message' => $message,
+                'channels_notified' => $channels,
+                'payload' => $payload,
+                'notified_at' => now()->toIso8601String(),
+            ]),
+        ]);
+    }
+
+    /** @return Collection<int, AuditEvent> */
+    public static function eventsForCluster(KubernetesCluster $cluster, int $limit = 100): Collection
+    {
+        return AuditEvent::query()
+            ->where('team_id', $cluster->team_id)
+            ->where('event', self::AUDIT_EVENT_NAME)
+            ->where('resource_uuid', $cluster->uuid)
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
     }
 }

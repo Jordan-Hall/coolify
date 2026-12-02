@@ -30,6 +30,21 @@ abstract class FluentBitLogDrain implements LogDrainDriver
     }
 
     /**
+     * Exposes the `[OUTPUT]` section and `${VAR}` env map for Kubernetes Fluent Bit DaemonSets
+     * so Kubernetes reuses Coolify's driver definitions without duplicating destination configs.
+     *
+     * @param  array<string, mixed>  $config
+     * @return array{output: string, env: array<string, string>}
+     */
+    public function kubernetesOutput(array $config): array
+    {
+        return [
+            'output' => $this->output(),
+            'env' => $this->env($config),
+        ];
+    }
+
+    /**
      * The `[OUTPUT]` section. It must read config values only as `${NAME}` from env().
      */
     abstract protected function output(): string;

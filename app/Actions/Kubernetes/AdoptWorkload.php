@@ -2,8 +2,8 @@
 
 namespace App\Actions\Kubernetes;
 
+use App\Enums\ApplicationDeploymentStatus as Status;
 use App\Enums\KubernetesDeploymentStage as Stage;
-use App\Enums\KubernetesDeploymentStatus as Status;
 use App\Models\Environment;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesObject;
@@ -116,7 +116,7 @@ final class AdoptWorkload
         });
         $this->take($workload, $plan);
         $workload->deployments()->create([
-            'user_id' => $user->id, 'trigger' => 'adopt', 'status' => Status::Finished, 'stage' => Stage::Done, 'image' => $workload->image,
+            'user_id' => $user->id, 'trigger' => 'adopt', 'status' => Status::FINISHED, 'stage' => Stage::Done, 'image' => $workload->image,
             'spec' => $workload->spec()->toArray(), 'spec_hash' => $workload->spec()->hash(), 'started_at' => now(), 'finished_at' => now(),
         ]);
         auditLog('kubernetes.workload.adopted', [

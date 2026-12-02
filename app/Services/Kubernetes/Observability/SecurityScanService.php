@@ -3,10 +3,23 @@
 namespace App\Services\Kubernetes\Observability;
 
 use App\Actions\Kubernetes\ReconcileKubernetesInventory;
+use App\Enums\ImageScanErrorCode;
+use App\Enums\ImageScanGateMode;
+use App\Enums\ImageScanOnError;
+use App\Enums\ImageScanStatus;
+use App\Models\ImageSbom;
+use App\Models\ImageScan;
+use App\Models\ImageScanIgnore;
+use App\Models\ImageScanPolicy;
 use App\Models\KubernetesCluster;
-use App\Models\KubernetesImageScan;
 use App\Models\KubernetesObject;
 use App\Models\KubernetesWorkload;
+use App\Services\ImageScan\Finding;
+use App\Services\ImageScan\IgnoreMatcher;
+use App\Services\ImageScan\ImageScanPolicyResolver;
+use App\Services\ImageScan\RelevanceRules;
+use App\Services\ImageScan\ScannerText;
+use App\Services\ImageScan\SecurityGate;
 use App\Services\Kubernetes\Data\Container;
 use App\Services\Kubernetes\Data\LogLine;
 use App\Services\Kubernetes\Data\ObjectRef;
@@ -17,6 +30,7 @@ use App\Services\Kubernetes\ObjectApplier;
 use App\Services\Kubernetes\ObjectDeleter;
 use Illuminate\Support\Str;
 
+/** Runs Grype/Syft Jobs in Kubernetes and persists results into Coolify's ImageScan, ImageSbom, ImageScanPolicy, and ImageScanIgnore models. */
 final class SecurityScanService
 {
     public const string SCAN_NAMESPACE = 'coolify-security';
@@ -25,7 +39,7 @@ final class SecurityScanService
 
     public const string SYFT_IMAGE = 'anchore/syft:v1.16.0';
 
-    public static function scanWorkload(KubernetesWorkload $workload, string $imageDigest): KubernetesImageScan
+    public static function scanWorkload(KubernetesWorkload $workload, string $imageDigest): ImageScan
     {
         $digest = trim($imageDigest);
         if (! preg_match('/^sha256:[a-f0-9]{64}$/', $digest)) {
@@ -91,69 +105,78 @@ final class SecurityScanService
             }
         }
 
-        $cluster = $workload->cluster()->firstOrFail();
-        $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
-        $policy = is_array($cfg['image_scanning'] ?? null) ? $cfg['image_scanning'] : [];
-        $ignored = array_values(array_unique(array_map('strval', $policy['ignored_cves'] ?? [])));
-
-        return KubernetesImageScan::create([
-            'team_id' => $workload->team_id,
-            'kubernetes_cluster_id' => $workload->kubernetes_cluster_id,
-            'kubernetes_workload_id' => $workload->id,
-            'image' => $pinnedRef,
-            'image_digest' => $digest,
-            'grype_job_name' => $grypeJob,
-            'syft_job_name' => $syftJob,
-            'status' => 'running',
-            'critical_count' => 0,
-            'high_count' => 0,
-            'medium_count' => 0,
-            'low_count' => 0,
-            'vulnerabilities' => [],
-            'sbom' => null,
-            'ignored_cves' => $ignored,
-            'scanned_at' => null,
-        ]);
+        return ImageScan::query()->updateOrCreate(
+            [
+                'resource_type' => $workload->getMorphClass(),
+                'resource_id' => $workload->id,
+                'image_id' => $digest,
+            ],
+            [
+                'server_id' => null,
+                'kubernetes_cluster_id' => $workload->kubernetes_cluster_id,
+                'image_sbom_id' => null,
+                'repo_digest' => $digest,
+                'image_ref' => $pinnedRef,
+                'status' => ImageScanStatus::Running,
+                'error_code' => null,
+                'error_context' => null,
+                'scanner_metadata' => [
+                    'grype_job_name' => $grypeJob,
+                    'syft_job_name' => $syftJob,
+                    'pull_secret_name' => $pullSecretName,
+                ],
+                'summary' => ['critical' => 0, 'high' => 0, 'medium' => 0, 'low' => 0, 'unknown' => 0, 'total' => 0, 'gate_blocked' => false],
+                'findings' => [],
+                'scanned_at' => null,
+            ],
+        );
     }
 
-    public static function reconcileScan(KubernetesImageScan $scan): KubernetesImageScan
+    public static function reconcileScan(ImageScan $scan): ImageScan
     {
-        $workload = $scan->workload()->first();
-        $cluster = $scan->cluster()->first();
+        $workload = $scan->resource;
+        $cluster = $scan->kubernetesCluster()->first();
         if (! $workload instanceof KubernetesWorkload || ! $cluster instanceof KubernetesCluster) {
             return $scan;
         }
 
         $gateway = app(KubernetesGateway::class);
+        $meta = is_array($scan->scanner_metadata) ? $scan->scanner_metadata : [];
+        $grypeJob = (string) ($meta['grype_job_name'] ?? '');
+        $syftJob = (string) ($meta['syft_job_name'] ?? '');
 
-        if ($scan->status !== 'running') {
-            if ($scan->sbom === null && filled($scan->syft_job_name)) {
-                $syftState = self::jobState($gateway, $cluster, $workload->namespace, (string) $scan->syft_job_name);
+        if ($scan->status !== ImageScanStatus::Running) {
+            if ($scan->image_sbom_id === null && $syftJob !== '') {
+                $syftState = self::jobState($gateway, $cluster, $workload->namespace, $syftJob);
                 if ($syftState['state'] === 'complete') {
-                    $sbom = self::readSyftSbom($gateway, $cluster, $workload, (string) $scan->syft_job_name);
+                    $sbom = self::persistSyftSbom($gateway, $cluster, $workload, $syftJob, (string) $scan->image_id);
                     if ($sbom !== null) {
-                        $scan->update(['sbom' => $sbom]);
+                        $scan->update(['image_sbom_id' => $sbom->id]);
                     }
-                    self::cleanupPullSecret($cluster, $workload->namespace, (string) $scan->grype_job_name);
+                    self::cleanupPullSecret($cluster, $workload->namespace, $grypeJob);
 
-                    return $scan->refresh();
+                    return $scan->refresh()->loadMissing('sbom');
                 }
                 if ($syftState['state'] === 'failed') {
-                    self::cleanupPullSecret($cluster, $workload->namespace, (string) $scan->grype_job_name);
+                    self::cleanupPullSecret($cluster, $workload->namespace, $grypeJob);
                 }
             }
 
-            return $scan;
+            return $scan->loadMissing('sbom');
         }
 
-        $grypeState = self::jobState($gateway, $cluster, $workload->namespace, (string) $scan->grype_job_name);
+        $grypeState = self::jobState($gateway, $cluster, $workload->namespace, $grypeJob);
         if ($grypeState['state'] === 'running') {
             return $scan;
         }
 
         if ($grypeState['state'] === 'failed') {
-            $scan->update(['status' => 'failed', 'scanned_at' => now()]);
-            self::cleanupPullSecret($cluster, $workload->namespace, (string) $scan->grype_job_name);
+            $scan->update([
+                'status' => ImageScanStatus::Failed,
+                'error_code' => ImageScanErrorCode::Unknown,
+                'scanned_at' => now(),
+            ]);
+            self::cleanupPullSecret($cluster, $workload->namespace, $grypeJob);
 
             return $scan->refresh();
         }
@@ -161,60 +184,48 @@ final class SecurityScanService
         $grypeRaw = self::readJobLogs($gateway, $cluster, $workload->namespace, $grypeState['uid'], 'grype', (int) $workload->team_id);
         $parsedGrype = $grypeRaw !== null ? json_decode($grypeRaw, true) : null;
         if (! is_array($parsedGrype) || ! isset($parsedGrype['matches']) || ! is_array($parsedGrype['matches'])) {
-            $scan->update(['status' => 'failed', 'scanned_at' => now()]);
-            self::cleanupPullSecret($cluster, $workload->namespace, (string) $scan->grype_job_name);
+            $scan->update([
+                'status' => ImageScanStatus::Failed,
+                'error_code' => ImageScanErrorCode::Unknown,
+                'scanned_at' => now(),
+            ]);
+            self::cleanupPullSecret($cluster, $workload->namespace, $grypeJob);
 
             return $scan->refresh();
         }
 
-        $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
-        $policy = is_array($cfg['image_scanning'] ?? null) ? $cfg['image_scanning'] : [];
-        $ignored = array_values(array_unique(array_map('strval', $policy['ignored_cves'] ?? [])));
+        $findings = self::parseGrypeMatches($parsedGrype['matches']);
+        $storedFindings = array_map(fn (Finding $finding): array => $finding->toArray(), $findings);
 
-        $allVulns = [];
-        foreach ($parsedGrype['matches'] as $match) {
-            if (! is_array($match)) {
-                continue;
-            }
-            $id = (string) ($match['vulnerability']['id'] ?? '');
-            if ($id === '') {
-                continue;
-            }
-            $allVulns[] = [
-                'id' => $id,
-                'severity' => strtolower((string) ($match['vulnerability']['severity'] ?? 'low')),
-                'package' => (string) ($match['artifact']['name'] ?? ''),
-                'version' => (string) ($match['artifact']['version'] ?? ''),
-                'fixed_in' => is_array($match['vulnerability']['fix']['versions'] ?? null) ? $match['vulnerability']['fix']['versions'] : [],
-            ];
-        }
-
-        $counts = self::countActiveVulnerabilities($allVulns, $ignored);
         $syftDone = true;
         $sbom = null;
-        if (filled($scan->syft_job_name)) {
-            $syftState = self::jobState($gateway, $cluster, $workload->namespace, (string) $scan->syft_job_name);
+        if ($syftJob !== '') {
+            $syftState = self::jobState($gateway, $cluster, $workload->namespace, $syftJob);
             $syftDone = $syftState['state'] !== 'running';
             if ($syftState['state'] === 'complete') {
-                $sbom = self::readSyftSbom($gateway, $cluster, $workload, (string) $scan->syft_job_name);
+                $sbom = self::persistSyftSbom($gateway, $cluster, $workload, $syftJob, (string) $scan->image_id);
             }
         }
-        $gateBlocked = self::isBlockedByPolicy($counts, $policy);
 
-        $scan->update([
-            'status' => $gateBlocked ? 'blocked' : 'passed',
-            'critical_count' => $counts['critical'],
-            'high_count' => $counts['high'],
-            'medium_count' => $counts['medium'],
-            'low_count' => $counts['low'],
-            'vulnerabilities' => $allVulns,
-            'sbom' => $sbom,
-            'ignored_cves' => $ignored,
+        $scan->forceFill([
+            'image_sbom_id' => $sbom?->id ?? $scan->image_sbom_id,
+            'status' => ImageScanStatus::Completed,
+            'error_code' => null,
+            'findings' => $storedFindings,
             'scanned_at' => now(),
         ]);
 
+        [$counts, $gateBlocked] = self::evaluatePolicy($cluster, $workload, $scan, $findings);
+
+        $scan->summary = [
+            ...$counts,
+            'total' => $counts['critical'] + $counts['high'] + $counts['medium'] + $counts['low'] + $counts['unknown'],
+            'gate_blocked' => $gateBlocked,
+        ];
+        $scan->save();
+
         if ($syftDone) {
-            self::cleanupPullSecret($cluster, $workload->namespace, (string) $scan->grype_job_name);
+            self::cleanupPullSecret($cluster, $workload->namespace, $grypeJob);
         }
 
         if ($gateBlocked) {
@@ -223,25 +234,71 @@ final class SecurityScanService
                 'scan_blocked',
                 'critical',
                 "Deploy blocked by vulnerability scan for {$workload->name}",
-                "Image {$scan->image} exceeded policy thresholds (critical: {$counts['critical']}, high: {$counts['high']}).",
+                "Image {$scan->image_ref} exceeded policy thresholds (critical: {$counts['critical']}, high: {$counts['high']}).",
                 ['workload_uuid' => $workload->uuid, 'scan_uuid' => $scan->uuid],
             );
         }
 
-        return $scan->refresh();
+        return $scan->refresh()->loadMissing('sbom');
     }
 
-    /** @param array<string, mixed> $policy */
+    /** @param array<string, mixed> $policy
+     *  @return array<string, mixed> */
     public static function updatePolicy(KubernetesCluster $cluster, array $policy): array
     {
         $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
         $current = is_array($cfg['image_scanning'] ?? null) ? $cfg['image_scanning'] : [];
+
+        $enabled = (bool) ($policy['enabled'] ?? $current['enabled'] ?? true);
+        $blockDeploy = (bool) ($policy['block_deploy'] ?? $current['block_deploy'] ?? false);
+        $maxCritical = max(0, (int) ($policy['max_critical'] ?? $current['max_critical'] ?? 0));
+        $maxHigh = max(0, (int) ($policy['max_high'] ?? $current['max_high'] ?? 5));
+        $gateMode = is_string($policy['gate_mode'] ?? null) && ImageScanGateMode::tryFrom($policy['gate_mode']) !== null
+            ? ImageScanGateMode::from($policy['gate_mode'])
+            : ($blockDeploy ? ImageScanGateMode::Strict : ImageScanGateMode::Off);
+        $onScanError = is_string($policy['on_scan_error'] ?? null) && ImageScanOnError::tryFrom($policy['on_scan_error']) !== null
+            ? ImageScanOnError::from($policy['on_scan_error'])
+            : ($blockDeploy ? ImageScanOnError::Block : ImageScanOnError::Deploy);
+
+        ImageScanPolicy::query()->updateOrCreate(
+            [
+                'scope_type' => $cluster->getMorphClass(),
+                'scope_id' => $cluster->id,
+            ],
+            [
+                'gate_mode' => $gateMode,
+                'on_scan_error' => $onScanError,
+                'count_medium' => (bool) ($policy['count_medium'] ?? false),
+            ],
+        );
+
+        $ignored = array_values(array_unique(array_filter(array_map(fn ($id): string => trim((string) $id), $policy['ignored_cves'] ?? $current['ignored_cves'] ?? []))));
+        if (array_key_exists('ignored_cves', $policy)) {
+            ImageScanIgnore::query()
+                ->where('team_id', $cluster->team_id)
+                ->where('resource_type', $cluster->getMorphClass())
+                ->where('resource_id', $cluster->id)
+                ->delete();
+
+            foreach ($ignored as $cve) {
+                ImageScanIgnore::query()->create([
+                    'team_id' => $cluster->team_id,
+                    'resource_type' => $cluster->getMorphClass(),
+                    'resource_id' => $cluster->id,
+                    'vulnerability_id' => $cve,
+                    'reason' => 'Ignored by cluster scan policy.',
+                ]);
+            }
+        }
+
         $updated = [
-            'enabled' => (bool) ($policy['enabled'] ?? $current['enabled'] ?? true),
-            'block_deploy' => (bool) ($policy['block_deploy'] ?? $current['block_deploy'] ?? false),
-            'max_critical' => max(0, (int) ($policy['max_critical'] ?? $current['max_critical'] ?? 0)),
-            'max_high' => max(0, (int) ($policy['max_high'] ?? $current['max_high'] ?? 5)),
-            'ignored_cves' => array_values(array_unique(array_map('strval', $policy['ignored_cves'] ?? $current['ignored_cves'] ?? []))),
+            'enabled' => $enabled,
+            'block_deploy' => $blockDeploy || $gateMode !== ImageScanGateMode::Off,
+            'gate_mode' => $gateMode->value,
+            'on_scan_error' => $onScanError->value,
+            'max_critical' => $maxCritical,
+            'max_high' => $maxHigh,
+            'ignored_cves' => $ignored,
         ];
         $cfg['image_scanning'] = $updated;
         $cluster->forceFill(['observability_config' => $cfg])->save();
@@ -256,9 +313,8 @@ final class SecurityScanService
         }
 
         $cluster = $workload->cluster()->firstOrFail();
-        $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
-        $policy = is_array($cfg['image_scanning'] ?? null) ? $cfg['image_scanning'] : [];
-        if (! ($policy['block_deploy'] ?? false)) {
+        $policy = self::clusterPolicyConfig($cluster);
+        if (! $policy['block_deploy']) {
             return;
         }
 
@@ -267,13 +323,14 @@ final class SecurityScanService
             throw new KubernetesException(ErrorCode::Refused, 'Deployment blocked by image security gate: an immutable sha256 image digest is required.');
         }
 
-        $latest = KubernetesImageScan::query()
-            ->where('kubernetes_workload_id', $workload->id)
-            ->where('image_digest', $digest)
+        $latest = ImageScan::query()
+            ->where('resource_type', $workload->getMorphClass())
+            ->where('resource_id', $workload->id)
+            ->where('image_id', $digest)
             ->latest('id')
             ->first();
 
-        if ($latest !== null && $latest->status === 'running') {
+        if ($latest !== null && $latest->status === ImageScanStatus::Running) {
             $latest = self::reconcileScan($latest);
         }
 
@@ -281,24 +338,205 @@ final class SecurityScanService
             throw new KubernetesException(ErrorCode::Refused, "Deployment blocked by image security gate: digest {$digest} has no passing vulnerability scan.");
         }
 
-        if (! in_array($latest->status, ['passed', 'blocked'], true)) {
-            throw new KubernetesException(ErrorCode::Refused, "Deployment blocked by image security gate for digest {$digest} (scan status: {$latest->status}).");
+        if ($latest->status !== ImageScanStatus::Completed) {
+            throw new KubernetesException(ErrorCode::Refused, "Deployment blocked by image security gate for digest {$digest} (scan status: {$latest->status->value}).");
         }
 
-        $ignored = array_values(array_unique(array_map('strval', $policy['ignored_cves'] ?? [])));
-        $vulns = is_array($latest->vulnerabilities) ? $latest->vulnerabilities : [];
-        $counts = $vulns !== []
-            ? self::countActiveVulnerabilities($vulns, $ignored)
-            : [
-                'critical' => (int) $latest->critical_count,
-                'high' => (int) $latest->high_count,
-                'medium' => (int) $latest->medium_count,
-                'low' => (int) $latest->low_count,
-            ];
+        $findings = array_map(fn (array $row): Finding => Finding::fromArray($row), is_array($latest->findings) ? $latest->findings : []);
+        [$counts, $blocked] = self::evaluatePolicy($cluster, $workload, $latest, $findings);
 
-        if (self::isBlockedByPolicy($counts, $policy)) {
+        if ($blocked) {
             throw new KubernetesException(ErrorCode::Refused, "Deployment blocked by image security gate for digest {$digest} (critical: {$counts['critical']}, high: {$counts['high']}).");
         }
+    }
+
+    /**
+     * @param  list<Finding>  $findings
+     * @return array{0: array{critical: int, high: int, medium: int, low: int, unknown: int}, 1: bool}
+     */
+    private static function evaluatePolicy(KubernetesCluster $cluster, KubernetesWorkload $workload, ImageScan $scan, array $findings): array
+    {
+        $policy = self::clusterPolicyConfig($cluster);
+        $resourceIgnores = IgnoreMatcher::forResource($workload);
+        $clusterIgnores = IgnoreMatcher::fromIgnores(
+            ImageScanIgnore::query()
+                ->active()
+                ->where('team_id', $cluster->team_id)
+                ->where('resource_type', $cluster->getMorphClass())
+                ->where('resource_id', $cluster->id)
+                ->get(),
+        );
+        $configIgnored = array_map('strtolower', $policy['ignored_cves']);
+
+        $counts = ['critical' => 0, 'high' => 0, 'medium' => 0, 'low' => 0, 'unknown' => 0];
+        foreach ($findings as $finding) {
+            if ($resourceIgnores->matches($finding) !== null || $clusterIgnores->matches($finding) !== null) {
+                continue;
+            }
+            if (in_array(strtolower($finding->id), $configIgnored, true)) {
+                continue;
+            }
+            $sev = strtolower($finding->severity);
+            $counts[isset($counts[$sev]) ? $sev : 'unknown']++;
+        }
+
+        if (! $policy['block_deploy']) {
+            return [$counts, false];
+        }
+
+        $thresholdBlocked = $counts['critical'] > $policy['max_critical'] || $counts['high'] > $policy['max_high'];
+        if ($thresholdBlocked) {
+            return [$counts, true];
+        }
+
+        // Also evaluate Coolify's canonical SecurityGate when cluster/team/instance policy sets On or Strict mode.
+        $resolvedPolicy = ImageScanPolicyResolver::for($workload);
+        if ($resolvedPolicy->gateMode !== ImageScanGateMode::Off->value) {
+            $rules = new RelevanceRules($resourceIgnores, countMedium: $resolvedPolicy->countMedium);
+            $gate = SecurityGate::evaluate(
+                new: $scan,
+                running: null,
+                mode: $resolvedPolicy->gateMode,
+                rules: $rules,
+                onScanError: $resolvedPolicy->onScanError,
+            );
+            // Respect cluster-scoped ignores as well: only let SecurityGate block if unignored findings exceed thresholds or carry exploit signals.
+            if ($gate['blocked']) {
+                $unignoredBlocking = array_filter(
+                    $gate['new'],
+                    fn (array $row): bool => ! in_array(strtolower((string) ($row['id'] ?? '')), $configIgnored, true)
+                        && $clusterIgnores->matches(Finding::fromArray($row)) === null,
+                );
+                if ($unignoredBlocking !== [] || $gate['eol'] !== null) {
+                    $hasExploitSignal = array_any($unignoredBlocking, fn (array $row): bool => ($row['signal'] ?? null) !== null);
+                    if ($hasExploitSignal || $gate['eol'] !== null) {
+                        return [$counts, true];
+                    }
+                }
+            }
+        }
+
+        return [$counts, false];
+    }
+
+    /** @return array{enabled: bool, block_deploy: bool, max_critical: int, max_high: int, ignored_cves: list<string>} */
+    private static function clusterPolicyConfig(KubernetesCluster $cluster): array
+    {
+        $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
+        $raw = is_array($cfg['image_scanning'] ?? null) ? $cfg['image_scanning'] : [];
+        $policyRow = ImageScanPolicy::query()
+            ->where('scope_type', $cluster->getMorphClass())
+            ->where('scope_id', $cluster->id)
+            ->first();
+
+        $gateActive = $policyRow !== null && $policyRow->gate_mode !== null && $policyRow->gate_mode !== ImageScanGateMode::Off;
+
+        return [
+            'enabled' => (bool) ($raw['enabled'] ?? true),
+            'block_deploy' => (bool) ($raw['block_deploy'] ?? $gateActive),
+            'max_critical' => max(0, (int) ($raw['max_critical'] ?? 0)),
+            'max_high' => max(0, (int) ($raw['max_high'] ?? 5)),
+            'ignored_cves' => array_values(array_unique(array_map('strval', $raw['ignored_cves'] ?? []))),
+        ];
+    }
+
+    /**
+     * Converts raw `grype -o json` matches into Coolify's canonical Finding DTOs.
+     *
+     * @param  list<mixed>  $matches
+     * @return list<Finding>
+     */
+    private static function parseGrypeMatches(array $matches): array
+    {
+        $findings = [];
+        foreach ($matches as $match) {
+            if (! is_array($match)) {
+                continue;
+            }
+            $vuln = is_array($match['vulnerability'] ?? null) ? $match['vulnerability'] : [];
+            $artifact = is_array($match['artifact'] ?? null) ? $match['artifact'] : [];
+            $id = ScannerText::clean($vuln['id'] ?? null, 128);
+            if ($id === '') {
+                continue;
+            }
+            $severity = strtolower(ScannerText::clean($vuln['severity'] ?? 'low', 16));
+            $severity = $severity === 'negligible' ? 'low' : (in_array($severity, ['critical', 'high', 'medium', 'low'], true) ? $severity : 'unknown');
+            $fixVersions = is_array($vuln['fix']['versions'] ?? null) ? array_values($vuln['fix']['versions']) : [];
+            $fixState = ScannerText::clean($vuln['fix']['state'] ?? ($fixVersions !== [] ? 'fixed' : 'unknown'), 32);
+            $fixedIn = isset($fixVersions[0]) ? ScannerText::clean($fixVersions[0], 128) : null;
+            $package = ScannerText::clean($artifact['name'] ?? null, 214);
+            $version = ScannerText::clean($artifact['version'] ?? null, 128);
+            $kev = is_array($vuln['knownExploited'] ?? null) && $vuln['knownExploited'] !== [];
+            $epss = is_numeric($vuln['epss'][0]['epss'] ?? null) ? (float) $vuln['epss'][0]['epss'] : null;
+
+            $findings[] = new Finding(
+                id: $id,
+                aliases: [],
+                severity: $severity,
+                package: $package,
+                version: $version,
+                type: ScannerText::clean($artifact['type'] ?? null, 32),
+                artifactId: ScannerText::clean($artifact['id'] ?? null, 64),
+                fixedIn: $fixedIn !== '' ? $fixedIn : null,
+                fixState: $fixState,
+                kev: $kev,
+                epss: $epss,
+                risk: is_numeric($vuln['risk'] ?? null) ? (float) $vuln['risk'] : null,
+                summary: ScannerText::clean($vuln['description'] ?? null, 300),
+                title: ScannerText::title(is_string($vuln['description'] ?? null) ? $vuln['description'] : null, null, $package, $version, $severity),
+                displayId: Finding::displayIdFor($id, []),
+                namespace: ScannerText::clean($vuln['namespace'] ?? null, 128),
+            );
+        }
+
+        return $findings;
+    }
+
+    private static function persistSyftSbom(KubernetesGateway $gateway, KubernetesCluster $cluster, KubernetesWorkload $workload, string $syftJobName, string $imageId): ?ImageSbom
+    {
+        $syftState = self::jobState($gateway, $cluster, $workload->namespace, $syftJobName);
+        if ($syftState['state'] !== 'complete') {
+            return null;
+        }
+        $syftRaw = self::readJobLogs($gateway, $cluster, $workload->namespace, $syftState['uid'], 'syft', (int) $workload->team_id);
+        $decodedSbom = $syftRaw !== null ? json_decode($syftRaw, true) : null;
+        if (! is_array($decodedSbom) || ! isset($decodedSbom['spdxVersion'])) {
+            return null;
+        }
+
+        $packages = [];
+        foreach (is_array($decodedSbom['packages'] ?? null) ? array_slice($decodedSbom['packages'], 0, 10000) : [] as $pkg) {
+            if (! is_array($pkg)) {
+                continue;
+            }
+            $name = ScannerText::clean($pkg['name'] ?? null, 214);
+            if ($name === '') {
+                continue;
+            }
+            $packages[] = [
+                'id' => ScannerText::clean($pkg['SPDXID'] ?? $name, 64),
+                'name' => $name,
+                'version' => ScannerText::clean($pkg['versionInfo'] ?? null, 128),
+                'type' => 'spdx',
+                'licenses' => filled($pkg['licenseConcluded'] ?? null) ? [ScannerText::clean($pkg['licenseConcluded'], 128)] : [],
+                'purl' => '',
+                'layerId' => '',
+            ];
+        }
+
+        return ImageSbom::query()->updateOrCreate(
+            [
+                'kubernetes_cluster_id' => $cluster->id,
+                'image_id' => $imageId,
+            ],
+            [
+                'server_id' => null,
+                'platform' => 'linux/amd64',
+                'packages' => $packages,
+                'packages_truncated' => count($decodedSbom['packages'] ?? []) > 10000,
+                'last_used_at' => now(),
+            ],
+        );
     }
 
     private static function cleanupPullSecret(KubernetesCluster $cluster, string $namespace, string $grypeJobName): void
@@ -318,44 +556,6 @@ final class SecurityScanService
         $withoutDigest = explode('@', trim($image), 2)[0];
 
         return preg_replace('/:[^\/:@]+$/', '', $withoutDigest) ?: $withoutDigest;
-    }
-
-    /**
-     * @param  list<array<string, mixed>>  $vulns
-     * @param  list<string>  $ignored
-     * @return array{critical: int, high: int, medium: int, low: int}
-     */
-    private static function countActiveVulnerabilities(array $vulns, array $ignored): array
-    {
-        $counts = ['critical' => 0, 'high' => 0, 'medium' => 0, 'low' => 0];
-        foreach ($vulns as $v) {
-            if (! is_array($v)) {
-                continue;
-            }
-            $id = (string) ($v['id'] ?? '');
-            if ($id !== '' && in_array($id, $ignored, true)) {
-                continue;
-            }
-            $sev = strtolower((string) ($v['severity'] ?? 'low'));
-            if (isset($counts[$sev])) {
-                $counts[$sev]++;
-            }
-        }
-
-        return $counts;
-    }
-
-    /** @return ?array<string, mixed> */
-    private static function readSyftSbom(KubernetesGateway $gateway, KubernetesCluster $cluster, KubernetesWorkload $workload, string $syftJobName): ?array
-    {
-        $syftState = self::jobState($gateway, $cluster, $workload->namespace, $syftJobName);
-        if ($syftState['state'] !== 'complete') {
-            return null;
-        }
-        $syftRaw = self::readJobLogs($gateway, $cluster, $workload->namespace, $syftState['uid'], 'syft', (int) $workload->team_id);
-        $decodedSbom = $syftRaw !== null ? json_decode($syftRaw, true) : null;
-
-        return is_array($decodedSbom) && isset($decodedSbom['spdxVersion']) ? $decodedSbom : null;
     }
 
     /** @return array{state: 'running'|'complete'|'failed', uid: ?string} */
@@ -436,19 +636,6 @@ final class SecurityScanService
             ->where('owner_uid', $jobUid)
             ->latest('id')
             ->first();
-    }
-
-    /** @param array{critical: int, high: int, medium: int, low: int} $counts
-     *  @param array<string, mixed> $policy */
-    private static function isBlockedByPolicy(array $counts, array $policy): bool
-    {
-        if (! ($policy['block_deploy'] ?? false)) {
-            return false;
-        }
-        $maxCritical = (int) ($policy['max_critical'] ?? 0);
-        $maxHigh = (int) ($policy['max_high'] ?? 5);
-
-        return $counts['critical'] > $maxCritical || $counts['high'] > $maxHigh;
     }
 
     /** @param list<string> $args

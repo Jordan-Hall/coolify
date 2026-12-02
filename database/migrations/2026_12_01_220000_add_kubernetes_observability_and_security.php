@@ -13,88 +13,59 @@ return new class extends Migration
             $table->text('cloudflare_tunnel_token')->nullable();
         });
 
-        Schema::create('kubernetes_image_scans', function (Blueprint $table): void {
-            $table->id();
-            $table->string('uuid')->unique();
-            $table->foreignId('team_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('kubernetes_cluster_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('kubernetes_workload_id')->nullable()->constrained()->cascadeOnDelete();
-            $table->string('image');
-            $table->string('image_digest');
-            $table->string('grype_job_name')->nullable();
-            $table->string('syft_job_name')->nullable();
-            $table->string('status')->default('running');
-            $table->unsignedInteger('critical_count')->default(0);
-            $table->unsignedInteger('high_count')->default(0);
-            $table->unsignedInteger('medium_count')->default(0);
-            $table->unsignedInteger('low_count')->default(0);
-            $table->json('vulnerabilities')->nullable();
-            $table->json('sbom')->nullable();
-            $table->json('ignored_cves')->nullable();
-            $table->timestamp('scanned_at')->nullable();
-            $table->timestamps();
-
-            $table->index(['team_id', 'kubernetes_cluster_id']);
+        Schema::table('image_sboms', function (Blueprint $table): void {
+            $table->foreignId('server_id')->nullable()->change();
+            $table->foreignId('kubernetes_cluster_id')->nullable()->after('server_id')->constrained('kubernetes_clusters')->cascadeOnDelete();
+            $table->unique(['kubernetes_cluster_id', 'image_id']);
         });
 
-        Schema::create('kubernetes_cluster_events', function (Blueprint $table): void {
-            $table->id();
-            $table->string('uuid')->unique();
-            $table->foreignId('team_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('kubernetes_cluster_id')->constrained()->cascadeOnDelete();
-            $table->string('event_type');
-            $table->string('severity')->default('info');
-            $table->string('title');
-            $table->text('message');
-            $table->json('channels_notified')->nullable();
-            $table->json('payload')->nullable();
-            $table->timestamp('notified_at')->nullable();
-            $table->timestamps();
-
-            $table->index(['team_id', 'kubernetes_cluster_id', 'event_type'], 'k8s_events_team_cluster_type_idx');
+        Schema::table('image_scans', function (Blueprint $table): void {
+            $table->foreignId('server_id')->nullable()->change();
+            $table->foreignId('kubernetes_cluster_id')->nullable()->after('server_id')->constrained('kubernetes_clusters')->cascadeOnDelete();
+            $table->jsonb('scanner_metadata')->nullable()->after('error_context');
+            $table->index(['kubernetes_cluster_id', 'image_id']);
         });
 
-        Schema::create('kubernetes_dns_records', function (Blueprint $table): void {
-            $table->id();
-            $table->string('uuid')->unique();
-            $table->foreignId('team_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('kubernetes_workload_id')->constrained()->cascadeOnDelete();
-            $table->string('hostname');
-            $table->string('record_type')->default('A');
-            $table->string('target');
-            $table->string('zone_name')->nullable();
-            $table->string('status')->default('synced');
-            $table->timestamp('last_synced_at')->nullable();
-            $table->timestamps();
-
-            $table->unique(['kubernetes_workload_id', 'hostname']);
+        Schema::table('github_runner_configs', function (Blueprint $table): void {
+            $table->foreignId('server_id')->nullable()->change();
+            $table->foreignId('kubernetes_cluster_id')->nullable()->unique()->after('server_id')->constrained('kubernetes_clusters')->cascadeOnDelete();
+            $table->string('kubernetes_namespace')->nullable()->after('kubernetes_cluster_id');
         });
 
-        Schema::create('kubernetes_github_runners', function (Blueprint $table): void {
-            $table->id();
-            $table->string('uuid')->unique();
-            $table->foreignId('team_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('kubernetes_cluster_id')->constrained()->cascadeOnDelete();
-            $table->string('namespace');
-            $table->string('name');
-            $table->string('repository');
-            $table->json('labels')->nullable();
-            $table->string('job_name');
-            $table->string('status')->default('pending');
-            $table->timestamp('started_at')->nullable();
-            $table->timestamp('finished_at')->nullable();
-            $table->timestamps();
-
-            $table->index(['team_id', 'kubernetes_cluster_id']);
+        Schema::table('github_runner_executions', function (Blueprint $table): void {
+            $table->foreignId('github_app_id')->nullable()->change();
+            $table->unsignedBigInteger('trigger_workflow_job_id')->nullable()->change();
+            $table->foreignId('kubernetes_cluster_id')->nullable()->after('server_id')->constrained('kubernetes_clusters')->cascadeOnDelete();
+            $table->string('kubernetes_namespace')->nullable()->after('kubernetes_cluster_id');
+            $table->string('kubernetes_job_name')->nullable()->after('kubernetes_namespace');
+            $table->index(['kubernetes_cluster_id', 'status']);
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('kubernetes_github_runners');
-        Schema::dropIfExists('kubernetes_dns_records');
-        Schema::dropIfExists('kubernetes_cluster_events');
-        Schema::dropIfExists('kubernetes_image_scans');
+        Schema::table('github_runner_executions', function (Blueprint $table): void {
+            $table->dropIndex(['kubernetes_cluster_id', 'status']);
+            $table->dropConstrainedForeignId('kubernetes_cluster_id');
+            $table->dropColumn(['kubernetes_namespace', 'kubernetes_job_name']);
+        });
+
+        Schema::table('github_runner_configs', function (Blueprint $table): void {
+            $table->dropConstrainedForeignId('kubernetes_cluster_id');
+            $table->dropColumn('kubernetes_namespace');
+        });
+
+        Schema::table('image_scans', function (Blueprint $table): void {
+            $table->dropIndex(['kubernetes_cluster_id', 'image_id']);
+            $table->dropConstrainedForeignId('kubernetes_cluster_id');
+            $table->dropColumn('scanner_metadata');
+        });
+
+        Schema::table('image_sboms', function (Blueprint $table): void {
+            $table->dropUnique(['kubernetes_cluster_id', 'image_id']);
+            $table->dropConstrainedForeignId('kubernetes_cluster_id');
+        });
+
         Schema::table('kubernetes_clusters', function (Blueprint $table): void {
             $table->dropColumn(['observability_config', 'cloudflare_tunnel_token']);
         });

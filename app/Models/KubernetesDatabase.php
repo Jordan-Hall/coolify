@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\Kubernetes\Database\DatabaseEngine;
 use App\Traits\ClearsGlobalSearchCache;
+use App\Traits\HasSecretManager;
 use App\Traits\HasStars;
 use App\Traits\ScopedByAccessGrants;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,7 +17,7 @@ use Illuminate\Support\Str;
 /** A managed database running as a StatefulSet (or operator cluster) on a Kubernetes cluster. */
 class KubernetesDatabase extends BaseModel
 {
-    use ClearsGlobalSearchCache, HasFactory, HasStars, ScopedByAccessGrants;
+    use ClearsGlobalSearchCache, HasFactory, HasSecretManager, HasStars, ScopedByAccessGrants;
 
     protected $guarded = [];
 
@@ -58,7 +59,7 @@ class KubernetesDatabase extends BaseModel
             $database->tags()->detach();
             EnvironmentVariable::query()->where(['resourceable_type' => self::class, 'resourceable_id' => $database->id])->get()->each->delete();
             KubernetesExternalSecret::query()->where(['resourceable_type' => self::class, 'resourceable_id' => $database->id])->delete();
-            KubernetesBackup::query()->where(['backupable_type' => self::class, 'backupable_id' => $database->id])->get()->each->delete();
+            ScheduledDatabaseBackup::query()->where(['database_type' => self::class, 'database_id' => $database->id])->get()->each->delete();
         });
     }
 
@@ -84,7 +85,7 @@ class KubernetesDatabase extends BaseModel
 
     public function backups(): MorphMany
     {
-        return $this->morphMany(KubernetesBackup::class, 'backupable')->orderBy('id');
+        return $this->morphMany(ScheduledDatabaseBackup::class, 'database')->orderBy('id');
     }
 
     public function imports(): HasMany
@@ -120,6 +121,18 @@ class KubernetesDatabase extends BaseModel
     public function type(): string
     {
         return 'kubernetes-database';
+    }
+
+    public function statusSummary(): string
+    {
+        return match (strtolower((string) $this->status)) {
+            'running' => 'running:healthy',
+            'starting', 'deploying' => 'starting',
+            'degraded' => 'degraded',
+            'failed' => 'exited:unhealthy',
+            'stopped' => 'exited',
+            default => 'not deployed',
+        };
     }
 
     public function internalHost(): string

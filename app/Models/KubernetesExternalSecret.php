@@ -5,12 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Str;
 
-/** ExternalSecrets Operator binding or Coolify secret-provider sync for a Kubernetes resource. */
+/** ExternalSecrets Operator (external-secrets.io/v1beta1) CRD binding for a Kubernetes resource. */
 class KubernetesExternalSecret extends BaseModel
 {
     public const string PROVIDER_ESO = 'external_secret_operator';
-
-    public const string PROVIDER_COOLIFY = 'coolify_secret_provider';
 
     protected $guarded = [];
 

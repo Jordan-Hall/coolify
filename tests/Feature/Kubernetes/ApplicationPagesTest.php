@@ -3,7 +3,7 @@
 use App\Actions\Kubernetes\AdoptWorkload;
 use App\Actions\Kubernetes\DeployWorkload;
 use App\Actions\Kubernetes\ReconcileKubernetesInventory;
-use App\Enums\KubernetesDeploymentStatus as Status;
+use App\Enums\ApplicationDeploymentStatus as Status;
 use App\Jobs\Kubernetes\DeleteKubernetesWorkloadJob;
 use App\Livewire\Project\KubernetesApplication\Domains;
 use App\Livewire\Project\KubernetesApplication\Files;
@@ -318,7 +318,7 @@ it('deploys, shows the stages and stops', function () {
     $this->get($address)->assertOk()->assertSee('aria-current="step"', false)->assertSee('Switch traffic')->assertSee('Old pods serving')->assertSee('New pods serving')->assertSee('wire:poll.2000ms', false);
     ($this->show)()->call('cancel', $deployment->uuid)->assertDispatched('success');
     $this->world->finish($deployment);
-    expect($deployment->status)->toBe(Status::Cancelled);
+    expect($deployment->status)->toBe(Status::CANCELLED_BY_USER);
     $this->get($address)->assertOk()->assertDontSee('wire:poll.2000ms', false);
 });
 
@@ -344,7 +344,7 @@ it('reaches no deployment of another application', function () {
     $this->get(($this->to)('deployment.show', ['deployment_uuid' => $deployment->uuid]))->assertNotFound();
     ($this->show)()->call('cancel', $deployment->uuid)->assertNotFound();
     ($this->show)()->call('rollback', $deployment->uuid)->assertNotFound();
-    expect($deployment->fresh()->status)->toBe(Status::Queued);
+    expect($deployment->fresh()->status)->toBe(Status::QUEUED);
 });
 
 it('stops, starts and restarts', function () {

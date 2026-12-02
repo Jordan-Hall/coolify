@@ -3,7 +3,7 @@
 use App\Actions\Kubernetes\CloneWorkload;
 use App\Actions\Kubernetes\DeployWorkload;
 use App\Actions\Node\Build\ResolveGitCommit;
-use App\Enums\KubernetesDeploymentStatus as Status;
+use App\Enums\ApplicationDeploymentStatus as Status;
 use App\Models\EnvironmentVariable;
 use App\Models\GithubApp;
 use App\Models\KubernetesCluster;
@@ -92,7 +92,7 @@ it('makes an image in the cluster and starts the pods from its digest', function
         ->and($world->has('Deployment', 'web'))->toBeFalse();
     ($this->built)($deployment);
     $world->finish($deployment);
-    expect($deployment->status)->toBe(Status::Finished)
+    expect($deployment->status)->toBe(Status::FINISHED)
         ->and($deployment->image)->toStartWith('registry.example.com/apps/shop:')->toEndWith("@{$this->digest}")
         ->and($world->get('Deployment', 'web')['spec']['template']['spec']['containers'][0]['image'])->toBe($deployment->image)
         ->and(($this->job)($deployment))->toBeNull()->and($deployment->build_cluster_id)->toBeNull()
@@ -187,7 +187,7 @@ it('fails with what went wrong, and leaves the running version alone', function 
     ($this->pod)($deployment, ($this->ended)($terminated));
     ($this->close)($deployment, $condition + ['status' => 'True']);
     $world->finish($deployment);
-    expect($deployment->status)->toBe(Status::Failed)->and($deployment->message)->toContain($message)
+    expect($deployment->status)->toBe(Status::FAILED)->and($deployment->message)->toContain($message)
         ->and($world->get('Deployment', 'web')['spec']['template']['spec']['containers'][0]['image'])->toBe($image)
         ->and(($this->job)($deployment))->toBeNull();
 })->with([
@@ -231,7 +231,7 @@ it('removes a build that somebody cancels', function () {
     expect(($this->job)($deployment))->not->toBeNull();
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
-    expect($deployment->status)->toBe(Status::Cancelled)->and(($this->job)($deployment))->toBeNull();
+    expect($deployment->status)->toBe(Status::CANCELLED_BY_USER)->and(($this->job)($deployment))->toBeNull();
 });
 
 it('tries again to remove a cancelled build while the cluster does not answer', function () {
@@ -243,7 +243,7 @@ it('tries again to remove a cancelled build while the cluster does not answer', 
     expect($deployment->status->isActive())->toBeTrue();
     $world->gateway->refuseAct = null;
     $world->step($deployment);
-    expect($deployment->status)->toBe(Status::Cancelled)->and(($this->job)($deployment))->toBeNull();
+    expect($deployment->status)->toBe(Status::CANCELLED_BY_USER)->and(($this->job)($deployment))->toBeNull();
 });
 
 it('does not touch a job of the same name that is not from the deployment', function () {
@@ -251,7 +251,7 @@ it('does not touch a job of the same name that is not from the deployment', func
     $deployment = ($this->deploy)();
     $world->fake->put(['apiVersion' => 'batch/v1', 'kind' => 'Job', 'metadata' => ['name' => 'build-'.substr(hash('sha256', $deployment->uuid), 0, 20), 'namespace' => 'builds']]);
     $world->finish($deployment);
-    expect($deployment->status)->toBe(Status::Failed)->and($deployment->message)->toContain('is not from this deployment')
+    expect($deployment->status)->toBe(Status::FAILED)->and($deployment->message)->toContain('is not from this deployment')
         ->and($world->get('Job', 'build-'.substr(hash('sha256', $deployment->uuid), 0, 20)))->not->toBeNull();
 });
 
@@ -261,13 +261,13 @@ it('does not make an image twice when its job goes', function () {
     $world->fake->remove(ObjectRef::of(($this->job)($deployment)));
     $world->step($deployment);
     $world->step($deployment);
-    expect($deployment->status)->toBe(Status::Failed)->and($deployment->message)->toContain('was removed from the cluster')->and(($this->job)($deployment))->toBeNull();
+    expect($deployment->status)->toBe(Status::FAILED)->and($deployment->message)->toContain('was removed from the cluster')->and(($this->job)($deployment))->toBeNull();
 });
 
 it('builds in no namespace that has only the name of the one that was chosen', function () {
     $world = ($this->make)([], ['build_namespace_uid' => 'another']);
     $world->finish($deployment = ($this->deploy)());
-    expect($deployment->status)->toBe(Status::Failed)->and($deployment->message)->toContain('is another one than the one that was chosen')->and(($this->job)($deployment))->toBeNull();
+    expect($deployment->status)->toBe(Status::FAILED)->and($deployment->message)->toContain('is another one than the one that was chosen')->and(($this->job)($deployment))->toBeNull();
 });
 
 it('refuses to deploy when something to build is missing', function (array $settings, array $cluster, string $message, array $more = []) {
@@ -308,7 +308,7 @@ it('makes no image for a restart, a stop and start, or a rollback', function () 
         $deployment = $act();
         expect($deployment->build)->toBeNull()->and($deployment->build_hash)->toBe($first->build_hash);
         $world->finish($deployment);
-        expect($deployment->status)->toBe(Status::Finished)->and($world->workload->refresh()->isConfigurationChanged())->toBeFalse();
+        expect($deployment->status)->toBe(Status::FINISHED)->and($world->workload->refresh()->isConfigurationChanged())->toBeFalse();
     }
     expect($deployment->image)->toBe($first->image);
     $world->workload->update(['build_target' => 'other']);
@@ -370,7 +370,7 @@ it('uses no credential of another team', function (string $column) {
         : GithubApp::create(['name' => 'a', 'api_url' => 'https://api.github.com', 'html_url' => 'https://github.com', 'app_id' => 1, 'installation_id' => 2, 'client_id' => 'c', 'client_secret' => 's', 'webhook_secret' => 'w', 'team_id' => Team::factory()->create()->id, 'private_key_id' => PrivateKey::factory()->create()->id]);
     $world->workload->forceFill([$column => $foreign->id])->save();
     $world->finish($deployment = ($this->deploy)());
-    expect($deployment->status)->toBe(Status::Failed)->and($this->git->asked)->toBe([])->and(($this->job)($deployment))->toBeNull();
+    expect($deployment->status)->toBe(Status::FAILED)->and($this->git->asked)->toBe([])->and(($this->job)($deployment))->toBeNull();
 })->with(['private_key_id', 'github_app_id']);
 
 it('builds on the cluster that was chosen for it, and only when the same team has it', function () {
@@ -402,5 +402,5 @@ it('deploys an image that somebody names without a build', function () {
     $deployment = ($this->deploy)(image: 'nginx:1');
     expect($deployment->build)->toBeNull();
     $world->finish($deployment);
-    expect($deployment->status)->toBe(Status::Finished)->and($deployment->image)->toStartWith('nginx:1');
+    expect($deployment->status)->toBe(Status::FINISHED)->and($deployment->image)->toStartWith('nginx:1');
 });

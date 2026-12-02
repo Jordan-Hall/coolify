@@ -3,18 +3,32 @@
 namespace App\Services\Kubernetes\Observability;
 
 use App\Models\DnsProviderZone;
-use App\Models\KubernetesDnsRecord;
 use App\Models\KubernetesWorkload;
 use App\Models\ManagedDnsRecord;
 use App\Services\Dns\CloudflareDnsProvider;
 use App\Services\Dns\ManagedDnsRecordCleanup;
 use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
+use Illuminate\Database\Eloquent\Collection;
 use Throwable;
 
+/** Syncs Kubernetes workload domains into Coolify's existing ManagedDnsRecord & CloudflareDnsProvider pipeline. */
 final class ClusterDnsService
 {
-    /** @return list<KubernetesDnsRecord> */
+    /** @return Collection<int, ManagedDnsRecord> */
+    public static function forWorkload(KubernetesWorkload $workload): Collection
+    {
+        return ManagedDnsRecord::query()
+            ->where('team_id', $workload->team_id)
+            ->whereHas('references', fn ($query) => $query
+                ->where('resource_type', $workload->getMorphClass())
+                ->where('resource_id', $workload->getKey()))
+            ->with('zone')
+            ->orderBy('name')
+            ->get();
+    }
+
+    /** @return list<ManagedDnsRecord> */
     public static function syncWorkload(KubernetesWorkload $workload, ?string $targetOverride = null, ?string $zoneName = null): array
     {
         $cfg = is_array($workload->cluster->observability_config) ? $workload->cluster->observability_config : [];
@@ -22,9 +36,6 @@ final class ClusterDnsService
         if ($target === '' || (! filter_var($target, FILTER_VALIDATE_IP) && ! filter_var($target, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME))) {
             throw new KubernetesException(ErrorCode::Invalid, 'Cluster ingress IP or valid hostname target is required for DNS sync.');
         }
-
-        $recordType = filter_var($target, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? 'AAAA'
-            : (filter_var($target, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ? 'A' : 'CNAME');
 
         $hosts = [];
         foreach (is_array($workload->domain_routes) ? $workload->domain_routes : [] as $route) {
@@ -66,7 +77,7 @@ final class ClusterDnsService
                 ->get();
 
             try {
-                $provider->createRecord($zone, $hostname, $target, $workload, proxied: false, roundRobin: true);
+                $record = $provider->createRecord($zone, $hostname, $target, $workload, proxied: false, roundRobin: true);
             } catch (Throwable $e) {
                 throw new KubernetesException(ErrorCode::Unreachable, "DNS provider sync failed for {$hostname}: {$e->getMessage()}");
             }
@@ -75,17 +86,7 @@ final class ClusterDnsService
                 $cleanup->release($oldRecord, [[$workload->getMorphClass(), $workload->getKey()]], true);
             }
 
-            $records[] = KubernetesDnsRecord::updateOrCreate(
-                ['kubernetes_workload_id' => $workload->id, 'hostname' => $hostname],
-                [
-                    'team_id' => $workload->team_id,
-                    'record_type' => $recordType,
-                    'target' => $target,
-                    'zone_name' => $zone->name,
-                    'status' => 'synced',
-                    'last_synced_at' => now(),
-                ],
-            );
+            $records[] = $record->loadMissing('zone');
         }
 
         return $records;
@@ -104,13 +105,14 @@ final class ClusterDnsService
                 ->where('resource_id', $workload->getKey()))
             ->get();
 
+        if ($managed->isEmpty()) {
+            return false;
+        }
+
         foreach ($managed as $record) {
             $cleanup->release($record, [[$workload->getMorphClass(), $workload->getKey()]], true);
         }
 
-        return KubernetesDnsRecord::query()
-            ->where('kubernetes_workload_id', $workload->id)
-            ->where('hostname', $normalized)
-            ->delete() > 0;
+        return true;
     }
 }

@@ -7,7 +7,7 @@
     <x-slot:actions>
         <select class="select w-44" aria-label="Status" wire:model.live="deploymentStatus">
             <option value="">Every status</option>
-            @foreach (\App\Enums\KubernetesDeploymentStatus::cases() as $case)
+            @foreach (\App\Enums\ApplicationDeploymentStatus::cases() as $case)
                 <option value="{{ $case->value }}">{{ str($case->value)->replace(['_', '-'], ' ')->ucfirst() }}</option>
             @endforeach
         </select>
@@ -27,7 +27,7 @@
                     <span class="truncate text-[13px]">{{ $row->user?->name ?? ucfirst($row->trigger) }}</span>
                     <span><x-status-badge :label="str($row->status->value)->replace(['_', '-'], ' ')->ucfirst()" :type="$types[$row->status->value] ?? 'neutral'" /></span>
                     <span class="flex justify-end">
-                        @if ($row->status === \App\Enums\KubernetesDeploymentStatus::Finished && $row->id !== $current?->id && $row->spec !== null)
+                        @if ($row->status === \App\Enums\ApplicationDeploymentStatus::FINISHED && $row->id !== $current?->id && $row->spec !== null)
                             @can('deploy', $workload)
                                 <x-forms.button wire:click="rollback('{{ $row->uuid }}')" wire:confirm="Deploy the image and the settings of this deployment again?">Roll back</x-forms.button>
                             @endcan

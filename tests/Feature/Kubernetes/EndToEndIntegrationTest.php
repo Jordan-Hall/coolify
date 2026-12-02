@@ -8,9 +8,9 @@ use App\Livewire\Boarding\Index as BoardingIndex;
 use App\Livewire\KubernetesCluster\Show as ClusterShow;
 use App\Livewire\Project\New\Select;
 use App\Livewire\Project\Resource\Index as ResourceIndex;
+use App\Models\AuditEvent;
 use App\Models\Environment;
 use App\Models\InstanceSettings;
-use App\Models\KubernetesClusterEvent;
 use App\Models\KubernetesExternalSecret;
 use App\Models\Project;
 use App\Services\Kubernetes\Data\ObjectRef;
@@ -106,8 +106,9 @@ it('wires Sysbox runtimeClassName, ExternalSecret envFrom, failover topologyKey,
     $badDigest = 'sha256:'.str_repeat('f', 64);
     SecurityScanService::updatePolicy($this->world->cluster, ['enabled' => true, 'block_deploy' => true, 'max_critical' => 0]);
     $scan = SecurityScanService::scanWorkload($workload, $badDigest);
-    $grypeJob = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $scan->grype_job_name, 'shop'));
-    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $scan->grype_job_name, 'shop'), fn (array $j): array => [
+    $grypeJobName = $scan->scanner_metadata['grype_job_name'];
+    $grypeJob = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $grypeJobName, 'shop'));
+    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $grypeJobName, 'shop'), fn (array $j): array => [
         ...$j,
         'status' => ['succeeded' => 1, 'conditions' => [['type' => 'Complete', 'status' => 'True']]],
     ]);
@@ -115,10 +116,10 @@ it('wires Sysbox runtimeClassName, ExternalSecret envFrom, failover topologyKey,
         'apiVersion' => 'v1',
         'kind' => 'Pod',
         'metadata' => [
-            'name' => "{$scan->grype_job_name}-pod",
+            'name' => "{$grypeJobName}-pod",
             'namespace' => 'shop',
-            'labels' => ['coolify.io/scan-job' => $scan->grype_job_name],
-            'ownerReferences' => [['apiVersion' => 'batch/v1', 'kind' => 'Job', 'name' => $scan->grype_job_name, 'uid' => $grypeJob['metadata']['uid']]],
+            'labels' => ['coolify.io/scan-job' => $grypeJobName],
+            'ownerReferences' => [['apiVersion' => 'batch/v1', 'kind' => 'Job', 'name' => $grypeJobName, 'uid' => $grypeJob['metadata']['uid']]],
         ],
         'spec' => ['containers' => [['name' => 'grype', 'image' => SecurityScanService::GRYPE_IMAGE]]],
     ]);
@@ -133,7 +134,7 @@ it('wires Sysbox runtimeClassName, ExternalSecret envFrom, failover topologyKey,
     }
     expect($dep->status->value)->toBe('failed');
     expect($dep->message)->toContain('security gate');
-    expect(KubernetesClusterEvent::query()->where('kubernetes_cluster_id', $this->world->cluster->id)->where('event_type', 'deploy_failed')->exists())->toBeTrue();
+    expect(AuditEvent::query()->where('event', 'kubernetes.cluster.event')->where('resource_uuid', $this->world->cluster->uuid)->where('action', 'deploy_failed')->exists())->toBeTrue();
 });
 
 it('exposes Phase 7/8 controls in KubernetesCluster Show Livewire UI and Kubernetes option in Boarding Index', function () {

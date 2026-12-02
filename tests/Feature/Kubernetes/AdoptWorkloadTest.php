@@ -5,7 +5,7 @@ use App\Actions\Kubernetes\DeleteWorkload;
 use App\Actions\Kubernetes\DeployWorkload;
 use App\Actions\Kubernetes\ReconcileKubernetesInventory;
 use App\Actions\Kubernetes\ReleaseWorkload;
-use App\Enums\KubernetesDeploymentStatus as Status;
+use App\Enums\ApplicationDeploymentStatus as Status;
 use App\Jobs\Kubernetes\DeleteKubernetesWorkloadJob;
 use App\Models\AuditEvent;
 use App\Models\Environment;
@@ -88,7 +88,7 @@ it('sends only the taken fields of a later deployment', function () {
     $workload->environment_variables()->where('key', 'A')->first()->update(['value' => '2']);
     $workload->environment_variables()->create(['key' => 'C', 'value' => '3', 'is_preview' => false, 'is_runtime' => true]);
     $deployment = ($this->run)(DeployWorkload::deploy($workload, $this->world->user, image: 'shop:2'));
-    expect([$deployment->status, $deployment->message])->toBe([Status::Finished, null]);
+    expect([$deployment->status, $deployment->message])->toBe([Status::FINISHED, null]);
     expect(($this->main)()['image'])->toBe('shop:2');
     expect(array_column(($this->main)()['env'], 'value', 'name'))->toBe(['A' => '2', 'C' => '3']);
     expect(($this->main)()['env'][1]['valueFrom']['secretKeyRef']['name'])->toBe('s');
@@ -109,11 +109,11 @@ it('stops when someone changed a taken field, until a person takes it back', fun
         return $live;
     });
     $deployment = ($this->run)(DeployWorkload::deploy($workload, $this->world->user, image: 'shop:2'));
-    expect($deployment->status)->toBe(Status::Failed);
+    expect($deployment->status)->toBe(Status::FAILED);
     expect($deployment->message)->toContain('changed outside of Coolify');
     expect(($this->main)()['image'])->toBe('hotfix:1');
 
-    expect(($this->run)(DeployWorkload::deploy($workload->fresh(), $this->world->user, image: 'shop:2', force: true))->status)->toBe(Status::Finished);
+    expect(($this->run)(DeployWorkload::deploy($workload->fresh(), $this->world->user, image: 'shop:2', force: true))->status)->toBe(Status::FINISHED);
     expect(($this->main)()['image'])->toBe('shop:2');
 });
 
@@ -124,7 +124,7 @@ it('never takes a field from a controller, also when forced', function () {
     $taken['spec']['template']['spec']['containers'][1]['image'] = 'other:1';
     $this->world->fake->merge($taken, 'image-updater', true);
     foreach ([false, true] as $force) {
-        expect(($this->run)(DeployWorkload::deploy($workload->fresh(), $this->world->user, image: 'shop:2', force: $force))->status)->toBe(Status::Failed);
+        expect(($this->run)(DeployWorkload::deploy($workload->fresh(), $this->world->user, image: 'shop:2', force: $force))->status)->toBe(Status::FAILED);
         expect(($this->main)()['image'])->toBe('other:1');
     }
 });
@@ -168,7 +168,7 @@ it('refuses what Helm, Argo CD or Flux deploys', function (array $metadata) {
 it('adopts and deploys the other kinds', function (string $kind) {
     ($this->put)($kind);
     $workload = ($this->adopt)(['image']);
-    expect(($this->run)(DeployWorkload::deploy($workload, $this->world->user, image: 'shop:2'))->status)->toBe(Status::Finished);
+    expect(($this->run)(DeployWorkload::deploy($workload, $this->world->user, image: 'shop:2'))->status)->toBe(Status::FINISHED);
     expect(($this->main)()['image'])->toBe('shop:2');
 })->with(['StatefulSet', 'DaemonSet']);
 
@@ -179,11 +179,11 @@ it('puts back what ran when the pods of a set get stuck', function () {
         $this->world->step($deployment);
     }
     $this->world->fake->change(ObjectRef::of(($this->live)()), fn (array $live): array => ['status' => ['observedGeneration' => $live['metadata']['generation'], 'replicas' => 2, 'updatedReplicas' => 1, 'availableReplicas' => 1]] + $live);
-    expect($this->world->step($deployment)->status)->toBe(Status::Running);
+    expect($this->world->step($deployment)->status)->toBe(Status::IN_PROGRESS);
     expect(($this->main)()['image'])->toBe('broken:1');
     $this->travel(11)->minutes();
     $deployment = $this->world->step($deployment);
-    expect($deployment->status)->toBe(Status::Failed);
+    expect($deployment->status)->toBe(Status::FAILED);
     expect($deployment->message)->toContain('The version before it is back');
     expect(($this->main)()['image'])->toBe('shop:1');
 });
@@ -205,7 +205,7 @@ it('restarts with nothing but an annotation', function () {
     ($this->put)();
     $workload = ($this->adopt)(['replicas']);
     $before = ($this->live)()['spec'];
-    expect(($this->run)(DeployWorkload::restart($workload, $this->world->user))->status)->toBe(Status::Finished);
+    expect(($this->run)(DeployWorkload::restart($workload, $this->world->user))->status)->toBe(Status::FINISHED);
     $before['template']['metadata']['annotations']['coolify.io/restarts'] = '1';
     expect(($this->live)()['spec'])->toEqual($before);
 });
@@ -220,7 +220,7 @@ it('refuses an object that took the place of the adopted one', function () {
         for ($i = 0; $i < 9; $i++) {
             $this->world->step($deployment);
         }
-        expect($deployment->status)->toBe(Status::Failed);
+        expect($deployment->status)->toBe(Status::FAILED);
         expect($this->world->get('Deployment', 'old.shop')['spec']['template']['spec']['containers'][1]['image'] ?? null)->toBe($isBack ? 'shop:1' : null);
     }
 });

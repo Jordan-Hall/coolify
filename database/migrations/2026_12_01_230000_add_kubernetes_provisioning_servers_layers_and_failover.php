@@ -39,13 +39,17 @@ return new class extends Migration
             $table->json('os_info')->nullable();
             $table->boolean('build_enabled')->default(true);
             $table->json('settings')->nullable();
-            $table->json('security_audit')->nullable();
             $table->timestamp('last_validated_at')->nullable();
             $table->timestamp('last_patched_at')->nullable();
             $table->timestamps();
 
             $table->unique(['kubernetes_cluster_id', 'ip']);
             $table->index(['team_id', 'kubernetes_cluster_id']);
+        });
+
+        Schema::table('server_host_scans', function (Blueprint $table): void {
+            $table->foreignId('server_id')->nullable()->change();
+            $table->foreignId('kubernetes_server_id')->nullable()->unique()->after('server_id')->constrained('kubernetes_servers')->cascadeOnDelete();
         });
 
         Schema::create('kubernetes_cluster_layers', function (Blueprint $table): void {
@@ -67,6 +71,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('kubernetes_cluster_layers');
+        Schema::table('server_host_scans', function (Blueprint $table): void {
+            $table->dropConstrainedForeignId('kubernetes_server_id');
+        });
         Schema::dropIfExists('kubernetes_servers');
         Schema::table('kubernetes_workloads', function (Blueprint $table): void {
             $table->dropColumn(['runtime_class_name', 'failover_config']);

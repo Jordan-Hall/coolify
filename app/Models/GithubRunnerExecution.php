@@ -16,6 +16,9 @@ class GithubRunnerExecution extends BaseModel
         'github_app_id',
         'github_runner_config_id',
         'server_id',
+        'kubernetes_cluster_id',
+        'kubernetes_namespace',
+        'kubernetes_job_name',
         'status',
         'trigger_workflow_job_id',
         'workflow_job_id',
@@ -66,6 +69,11 @@ class GithubRunnerExecution extends BaseModel
     public function server(): BelongsTo
     {
         return $this->belongsTo(Server::class);
+    }
+
+    public function kubernetesCluster(): BelongsTo
+    {
+        return $this->belongsTo(KubernetesCluster::class, 'kubernetes_cluster_id');
     }
 
     /**

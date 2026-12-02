@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Traits\HasS3Destinations;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -11,6 +12,10 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 class ScheduledDatabaseBackup extends BaseModel
 {
     use HasS3Destinations;
+
+    public const string STRATEGY_DUMP = 'dump';
+
+    public const string STRATEGY_CSI_SNAPSHOT = 'csi_snapshot';
 
     protected function casts(): array
     {
@@ -26,7 +31,13 @@ class ScheduledDatabaseBackup extends BaseModel
     protected $fillable = [
         'uuid',
         'team_id',
+        'kubernetes_cluster_id',
+        'kubernetes_namespace',
         'description',
+        'name',
+        'strategy',
+        'volume_snapshot_class',
+        'pvc_name',
         'enabled',
         'save_s3',
         'frequency',
@@ -70,6 +81,22 @@ class ScheduledDatabaseBackup extends BaseModel
     public function isNodeDatabase(): bool
     {
         return $this->database_type === (new NodeWorkload)->getMorphClass();
+    }
+
+    /** A dump Job or CSI VolumeSnapshot backup running on a Kubernetes cluster. */
+    public function isKubernetesBackup(): bool
+    {
+        return $this->kubernetes_cluster_id !== null;
+    }
+
+    public function kubernetesCluster(): BelongsTo
+    {
+        return $this->belongsTo(KubernetesCluster::class, 'kubernetes_cluster_id');
+    }
+
+    public function cronJobName(): string
+    {
+        return 'coolify-bkp-'.substr(str_replace('-', '', (string) $this->uuid), 0, 12);
     }
 
     public function latest_log(): HasOne

@@ -6,6 +6,9 @@ use App\Actions\Kubernetes\ReconcileKubernetesInventory;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesObject;
 use App\Models\KubernetesServer;
+use App\Models\ServerHostScan;
+use App\Services\ImageScan\Finding;
+use App\Services\ImageScan\ScannerText;
 use App\Services\Kubernetes\Action;
 use App\Services\Kubernetes\Data\Container;
 use App\Services\Kubernetes\Data\LogLine;
@@ -17,6 +20,7 @@ use App\Services\Kubernetes\ObjectApplier;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
+/** Runs kube-bench CIS host security collection (persisting to Coolify's ServerHostScan) and one-node-at-a-time drained patching. */
 final class ServerSecurityPatchService
 {
     public const string NAMESPACE = 'coolify-security';
@@ -84,7 +88,7 @@ final class ServerSecurityPatchService
         return $manifests;
     }
 
-    /** @return list<array{pod: string, totals: array<string, int>, raw: ?array<string, mixed>}> */
+    /** @return list<array{pod: string, node: ?string, totals: array<string, int>, raw: ?array<string, mixed>}> */
     public static function readHostSecurityAudit(KubernetesCluster $cluster): array
     {
         $gateway = app(KubernetesGateway::class);
@@ -95,6 +99,12 @@ final class ServerSecurityPatchService
             ->where('labels->app.kubernetes.io/name', self::COLLECTOR_NAME)
             ->get();
 
+        $serversByNode = KubernetesServer::query()
+            ->where('kubernetes_cluster_id', $cluster->id)
+            ->whereNotNull('node_name')
+            ->get()
+            ->keyBy('node_name');
+
         $results = [];
         foreach ($pods as $pod) {
             try {
@@ -102,14 +112,50 @@ final class ServerSecurityPatchService
                 $rawLog = implode("\n", array_map(fn (LogLine $l): string => $l->text, $page->lines));
                 $decoded = self::parseLastJsonDocument($rawLog);
                 $totals = is_array($decoded['Totals'] ?? null) ? $decoded['Totals'] : [];
+                $parsedTotals = [
+                    'pass' => (int) ($totals['total_pass'] ?? 0),
+                    'fail' => (int) ($totals['total_fail'] ?? 0),
+                    'warn' => (int) ($totals['total_warn'] ?? 0),
+                    'info' => (int) ($totals['total_info'] ?? 0),
+                ];
+
+                $nodeName = is_array($pod->status) ? ($pod->status['node'] ?? $pod->status['nodeName'] ?? null) : null;
+                $matchedServer = is_string($nodeName) && $nodeName !== '' ? $serversByNode->get($nodeName) : ($serversByNode->count() === 1 ? $serversByNode->first() : null);
+
+                if ($matchedServer instanceof KubernetesServer && $decoded !== null) {
+                    $findings = self::extractKubeBenchFindings($decoded);
+                    ServerHostScan::query()->updateOrCreate(
+                        ['kubernetes_server_id' => $matchedServer->id],
+                        [
+                            'server_id' => null,
+                            'error_code' => null,
+                            'error_context' => null,
+                            'summary' => [
+                                'critical' => 0,
+                                'high' => $parsedTotals['fail'],
+                                'medium' => $parsedTotals['warn'],
+                                'low' => $parsedTotals['info'],
+                                'unknown' => 0,
+                                'fixable' => $parsedTotals['fail'],
+                                'exploited' => 0,
+                                'likely' => 0,
+                                'total' => $parsedTotals['fail'] + $parsedTotals['warn'],
+                                'cis_pass' => $parsedTotals['pass'],
+                                'cis_fail' => $parsedTotals['fail'],
+                                'cis_warn' => $parsedTotals['warn'],
+                                'cis_info' => $parsedTotals['info'],
+                            ],
+                            'findings' => array_slice(array_map(fn (Finding $f): array => $f->toArray(), $findings), 0, ServerHostScan::MAX_STORED_FINDINGS),
+                            'findings_truncated' => count($findings) > ServerHostScan::MAX_STORED_FINDINGS,
+                            'scanned_at' => now(),
+                        ],
+                    );
+                }
+
                 $results[] = [
                     'pod' => $pod->name,
-                    'totals' => [
-                        'pass' => (int) ($totals['total_pass'] ?? 0),
-                        'fail' => (int) ($totals['total_fail'] ?? 0),
-                        'warn' => (int) ($totals['total_warn'] ?? 0),
-                        'info' => (int) ($totals['total_info'] ?? 0),
-                    ],
+                    'node' => is_string($nodeName) ? $nodeName : null,
+                    'totals' => $parsedTotals,
                     'raw' => $decoded,
                 ];
             } catch (KubernetesException) {
@@ -134,8 +180,8 @@ final class ServerSecurityPatchService
             throw new KubernetesException(ErrorCode::Refused, 'Server has no linked Kubernetes node_name; cannot safely drain before patching.');
         }
 
-        $previousAudit = is_array($server->security_audit) ? $server->security_audit : [];
-        $retryingFromUncordonError = $server->status === 'error' && filled($previousAudit['uncordon_error'] ?? null);
+        $previousSettings = is_array($server->settings) ? $server->settings : [];
+        $retryingFromUncordonError = $server->status === 'error' && filled($previousSettings['patch_state']['uncordon_error'] ?? null);
         $previousStatus = in_array($server->status, ['draining', 'patching', 'error'], true) ? 'validated' : ($server->status ?: 'validated');
 
         DB::transaction(function () use ($server): void {
@@ -230,17 +276,20 @@ final class ServerSecurityPatchService
                 $cordonedByUs = false;
             }
 
-            $audit = is_array($server->security_audit) ? $server->security_audit : [];
-            unset($audit['uncordon_error']);
+            $settings = is_array($server->settings) ? $server->settings : [];
+            $patchState = is_array($settings['patch_state'] ?? null) ? $settings['patch_state'] : [];
+            unset($patchState['uncordon_error']);
+            $settings['patch_state'] = array_merge($patchState, [
+                'last_patched_packages' => $patchResult['patched_packages'],
+                'evicted_pods' => $evictedPods,
+                'pending_updates' => $patchResult['pending_updates'],
+                'patched_at' => now()->toIso8601String(),
+            ]);
+
             $server->update([
                 'status' => 'validated',
                 'last_patched_at' => now(),
-                'security_audit' => array_merge($audit, [
-                    'last_patched_packages' => $patchResult['patched_packages'],
-                    'evicted_pods' => $evictedPods,
-                    'pending_updates' => $patchResult['pending_updates'],
-                    'patched_at' => now()->toIso8601String(),
-                ]),
+                'settings' => $settings,
             ]);
 
             auditLog('kubernetes.server.patched', [
@@ -264,19 +313,75 @@ final class ServerSecurityPatchService
                 }
             }
 
-            $audit = is_array($server->security_audit) ? $server->security_audit : [];
+            $settings = is_array($server->settings) ? $server->settings : [];
+            $patchState = is_array($settings['patch_state'] ?? null) ? $settings['patch_state'] : [];
             $update = ['status' => $uncordonError !== null ? 'error' : $previousStatus];
             if ($uncordonError !== null) {
-                $audit['uncordon_error'] = $uncordonError;
-                $update['security_audit'] = $audit;
-            } elseif (array_key_exists('uncordon_error', $audit)) {
-                unset($audit['uncordon_error']);
-                $update['security_audit'] = $audit;
+                $patchState['uncordon_error'] = $uncordonError;
+                $settings['patch_state'] = $patchState;
+                $update['settings'] = $settings;
+            } elseif (array_key_exists('uncordon_error', $patchState)) {
+                unset($patchState['uncordon_error']);
+                $settings['patch_state'] = $patchState;
+                $update['settings'] = $settings;
             }
             $server->update($update);
 
             throw $e;
         }
+    }
+
+    /**
+     * Converts failing/warning kube-bench checks into Coolify's canonical Finding objects for ServerHostScan.
+     *
+     * @param  array<string, mixed>  $decoded
+     * @return list<Finding>
+     */
+    private static function extractKubeBenchFindings(array $decoded): array
+    {
+        $findings = [];
+        foreach (is_array($decoded['Controls'] ?? null) ? $decoded['Controls'] : [] as $control) {
+            if (! is_array($control)) {
+                continue;
+            }
+            foreach (is_array($control['tests'] ?? null) ? $control['tests'] : [] as $section) {
+                if (! is_array($section)) {
+                    continue;
+                }
+                foreach (is_array($section['results'] ?? null) ? $section['results'] : [] as $check) {
+                    if (! is_array($check)) {
+                        continue;
+                    }
+                    $status = strtoupper((string) ($check['status'] ?? ''));
+                    if (! in_array($status, ['FAIL', 'WARN'], true)) {
+                        continue;
+                    }
+                    $testNumber = ScannerText::clean($check['test_number'] ?? null, 64);
+                    $id = $testNumber !== '' ? "CIS-{$testNumber}" : 'CIS-CHECK';
+                    $desc = ScannerText::clean($check['test_desc'] ?? null, 300);
+                    $findings[] = new Finding(
+                        id: $id,
+                        aliases: [],
+                        severity: $status === 'FAIL' ? 'high' : 'medium',
+                        package: 'kubernetes-cis',
+                        version: ScannerText::clean($control['version'] ?? null, 32),
+                        type: 'cis-benchmark',
+                        artifactId: $testNumber,
+                        fixedIn: null,
+                        fixState: 'unknown',
+                        kev: false,
+                        epss: null,
+                        risk: null,
+                        summary: $desc,
+                        title: $desc !== '' ? $desc : $id,
+                        displayId: $id,
+                        namespace: 'kube-bench',
+                    );
+                }
+            }
+        }
+
+        return $findings;
     }
 
     /** @return ?array<string, mixed> */

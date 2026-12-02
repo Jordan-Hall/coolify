@@ -2,7 +2,7 @@
 
 namespace App\Actions\Kubernetes;
 
-use App\Enums\KubernetesDeploymentStatus as Status;
+use App\Enums\ApplicationDeploymentStatus as Status;
 use App\Jobs\Kubernetes\DeleteKubernetesWorkloadJob;
 use App\Models\KubernetesWorkload;
 use App\Services\Kubernetes\ErrorCode;
@@ -23,7 +23,7 @@ final class DeleteWorkload
                 throw new KubernetesException(ErrorCode::Refused, 'The application is being deleted.');
             }
             $now->update(['deleting_at' => now(), 'is_deleting_volumes' => $volumes, 'deletion_message' => null]);
-            $now->deployments()->where('status', Status::Queued)->whereNull('active_workload_id')->update(['status' => Status::Cancelled, 'message' => 'The application is deleted.', 'finished_at' => now()]);
+            $now->deployments()->where('status', Status::QUEUED)->whereNull('active_workload_id')->update(['status' => Status::CANCELLED_BY_USER, 'message' => 'The application is deleted.', 'finished_at' => now()]);
             $now->deployments()->whereNotNull('active_workload_id')->update(['is_cancel_requested' => true]);
         });
         auditLog('kubernetes.workload.delete_requested', [

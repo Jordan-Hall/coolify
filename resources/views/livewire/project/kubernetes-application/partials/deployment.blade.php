@@ -1,21 +1,21 @@
 @php
     use App\Enums\KubernetesDeploymentStage as Stage;
-    use App\Enums\KubernetesDeploymentStatus as Status;
+    use App\Enums\ApplicationDeploymentStatus as Status;
     $labels = ['build' => 'Build', 'checks' => 'Checks', 'migrate' => 'Migrate', 'start' => 'Start new', 'switch' => 'Switch traffic', 'drain' => 'Drain old', 'done' => 'Done'];
-    $isOver = ! in_array($deployment->status, [Status::Queued, Status::Running], true);
+    $isOver = ! in_array($deployment->status, [Status::QUEUED, Status::IN_PROGRESS], true);
     $canDeploy = auth()->user()->can('deploy', $workload);
 @endphp
 <x-application.settings-section id="kubernetes-application-deployment" title="Deployment">
     <x-slot:badges>
         <span><x-status-badge :label="str($deployment->status->value)->replace(['_', '-'], ' ')->ucfirst()"
-            :type="match ($deployment->status) { Status::Finished => 'success', Status::Failed => 'error', Status::Running => 'warning', default => 'neutral' }" /></span>
+            :type="match ($deployment->status) { Status::FINISHED => 'success', Status::FAILED => 'error', Status::IN_PROGRESS => 'warning', default => 'neutral' }" /></span>
     </x-slot:badges>
     <x-slot:actions>
         <a {{ wireNavigate() }} class="button" href="{{ route('project.kubernetes-application.deployments', $parameters) }}">All deployments</a>
         @if ($canDeploy && ! $isOver)
             <x-forms.button isError wire:click="cancel('{{ $deployment->uuid }}')" :disabled="$deployment->is_cancel_requested">Stop</x-forms.button>
         @endif
-        @if ($canDeploy && $current !== null && $current->id !== $deployment->id && ($isOver ? $deployment->status === Status::Finished && $deployment->spec !== null : true))
+        @if ($canDeploy && $current !== null && $current->id !== $deployment->id && ($isOver ? $deployment->status === Status::FINISHED && $deployment->spec !== null : true))
             <x-forms.button wire:click="rollback('{{ $isOver ? $deployment->uuid : $current->uuid }}')" wire:confirm="Deploy the image and the settings of that deployment again?">Roll back</x-forms.button>
         @endif
     </x-slot:actions>
@@ -23,21 +23,21 @@
     <ol class="flex flex-wrap items-center gap-2" aria-label="Stages">
         @foreach (Stage::cases() as $stage)
             @php
-                $isPast = $stage->isBefore($deployment->stage) || $deployment->status === Status::Finished;
-                $isNow = ! $isPast && $stage === $deployment->stage && $deployment->status !== Status::Queued;
+                $isPast = $stage->isBefore($deployment->stage) || $deployment->status === Status::FINISHED;
+                $isNow = ! $isPast && $stage === $deployment->stage && $deployment->status !== Status::QUEUED;
             @endphp
             <li wire:key="stage-{{ $stage->value }}" @if ($isNow) aria-current="step" @endif @class([
                 'rounded-full px-3 py-1 text-[12px] ring-1',
                 'bg-success/10 text-success ring-success/20' => $isPast,
-                'bg-error/10 text-error ring-error/20' => $isNow && $deployment->status === Status::Failed,
-                'bg-warning/10 text-warning ring-warning/20' => $isNow && $deployment->status !== Status::Failed,
+                'bg-error/10 text-error ring-error/20' => $isNow && $deployment->status === Status::FAILED,
+                'bg-warning/10 text-warning ring-warning/20' => $isNow && $deployment->status !== Status::FAILED,
                 'text-neutral-500 ring-neutral-200 dark:text-fg-dim dark:ring-white/[0.08]' => ! $isPast && ! $isNow,
             ])>{{ $labels[$stage->value] }}</li>
         @endforeach
     </ol>
 
     @if ($deployment->message)
-        <x-callout :type="$deployment->status === Status::Failed ? 'danger' : 'info'" title="{{ $deployment->status === Status::Failed ? 'The deployment failed' : 'Message' }}">{{ $deployment->message }}</x-callout>
+        <x-callout :type="$deployment->status === Status::FAILED ? 'danger' : 'info'" title="{{ $deployment->status === Status::FAILED ? 'The deployment failed' : 'Message' }}">{{ $deployment->message }}</x-callout>
     @endif
 
     <dl class="grid gap-4 text-[13px] sm:grid-cols-3">

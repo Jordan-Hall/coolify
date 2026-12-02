@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\Kubernetes\DeployWorkload;
-use App\Enums\KubernetesDeploymentStatus;
+use App\Enums\ApplicationDeploymentStatus;
 use App\Http\Controllers\Api\Concerns\HandlesKubernetesWorkloads;
 use App\Http\Controllers\Controller;
 use App\Models\KubernetesDeployment;
@@ -129,7 +129,7 @@ class KubernetesDeploymentsController extends Controller
     public function revisions(string $uuid): JsonResponse
     {
         $workload = $this->workload($uuid, 'view');
-        $kept = $workload->deployments()->where('status', KubernetesDeploymentStatus::Finished)->latest('id')->limit(Rollout::KEPT)->get();
+        $kept = $workload->deployments()->where('status', ApplicationDeploymentStatus::FINISHED)->latest('id')->limit(Rollout::KEPT)->get();
 
         return response()->json($kept->map(fn (KubernetesDeployment $deployment): array => $this->deploymentReport($deployment) + ['is_current' => $deployment->is($kept->first())])->values());
     }

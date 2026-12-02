@@ -47,46 +47,21 @@ return new class extends Migration
             $table->index(['kubernetes_cluster_id', 'namespace']);
         });
 
-        Schema::create('kubernetes_backups', function (Blueprint $table): void {
-            $table->id();
-            $table->string('uuid')->unique();
-            $table->foreignId('team_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('kubernetes_cluster_id')->constrained()->cascadeOnDelete();
-            $table->string('namespace');
-            $table->string('backupable_type');
-            $table->unsignedBigInteger('backupable_id');
-            $table->string('name');
-            $table->string('strategy')->default('dump');
-            $table->string('frequency')->default('0 2 * * *');
-            $table->boolean('enabled')->default(true);
-            $table->foreignId('s3_storage_id')->nullable()->constrained('s3_storages')->nullOnDelete();
-            $table->string('volume_snapshot_class')->nullable();
-            $table->string('pvc_name')->nullable();
-            $table->string('databases_to_backup')->nullable();
-            $table->unsignedInteger('retention_count')->default(7);
-            $table->unsignedInteger('retention_days')->default(30);
-            $table->unsignedInteger('timeout')->default(3600);
-            $table->timestamp('last_run_at')->nullable();
-            $table->timestamps();
-
-            $table->index(['backupable_type', 'backupable_id']);
-            $table->index(['team_id', 'kubernetes_cluster_id']);
+        Schema::table('scheduled_database_backups', function (Blueprint $table): void {
+            $table->foreignId('kubernetes_cluster_id')->nullable()->after('team_id')->constrained('kubernetes_clusters')->cascadeOnDelete();
+            $table->string('kubernetes_namespace')->nullable()->after('kubernetes_cluster_id');
+            $table->string('name')->nullable()->after('description');
+            $table->string('strategy')->default('dump')->after('name');
+            $table->string('volume_snapshot_class')->nullable()->after('strategy');
+            $table->string('pvc_name')->nullable()->after('volume_snapshot_class');
+            $table->index(['team_id', 'kubernetes_cluster_id'], 'sdb_team_k8s_cluster_idx');
         });
 
-        Schema::create('kubernetes_backup_executions', function (Blueprint $table): void {
-            $table->id();
-            $table->string('uuid')->unique();
-            $table->foreignId('kubernetes_backup_id')->constrained()->cascadeOnDelete();
-            $table->string('status')->default('running');
-            $table->string('strategy')->default('dump');
-            $table->string('job_name')->nullable();
-            $table->string('snapshot_name')->nullable();
-            $table->string('s3_path')->nullable();
-            $table->unsignedBigInteger('size_bytes')->nullable();
-            $table->text('message')->nullable();
-            $table->timestamp('started_at')->nullable();
-            $table->timestamp('finished_at')->nullable();
-            $table->timestamps();
+        Schema::table('scheduled_database_backup_executions', function (Blueprint $table): void {
+            $table->string('strategy')->nullable()->after('status');
+            $table->string('job_name')->nullable()->after('strategy');
+            $table->string('snapshot_name')->nullable()->after('job_name');
+            $table->timestamp('started_at')->nullable()->after('finished_at');
         });
 
         Schema::create('kubernetes_database_imports', function (Blueprint $table): void {
@@ -141,8 +116,14 @@ return new class extends Migration
         });
         Schema::dropIfExists('kubernetes_external_secrets');
         Schema::dropIfExists('kubernetes_database_imports');
-        Schema::dropIfExists('kubernetes_backup_executions');
-        Schema::dropIfExists('kubernetes_backups');
+        Schema::table('scheduled_database_backup_executions', function (Blueprint $table): void {
+            $table->dropColumn(['strategy', 'job_name', 'snapshot_name', 'started_at']);
+        });
+        Schema::table('scheduled_database_backups', function (Blueprint $table): void {
+            $table->dropIndex('sdb_team_k8s_cluster_idx');
+            $table->dropConstrainedForeignId('kubernetes_cluster_id');
+            $table->dropColumn(['kubernetes_namespace', 'name', 'strategy', 'volume_snapshot_class', 'pvc_name']);
+        });
         Schema::dropIfExists('kubernetes_databases');
     }
 };

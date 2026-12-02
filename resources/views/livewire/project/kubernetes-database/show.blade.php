@@ -2,9 +2,10 @@
     <div class="flex items-center justify-between">
         <div>
             <h1 class="text-xl font-bold">{{ $database->name }}</h1>
-            <p class="text-sm text-neutral-400">
-                {{ strtoupper($database->engine) }} · {{ $database->cluster?->name }} / {{ $database->namespace }} · {{ $database->status }}
-            </p>
+            <div class="mt-1 flex items-center gap-2 text-sm text-neutral-400">
+                <x-status-summary :status="$database->statusSummary()" title="Database status" />
+                <span>{{ strtoupper($database->engine) }} · {{ $database->cluster?->name }} / {{ $database->namespace }}</span>
+            </div>
         </div>
         <div class="flex gap-2">
             <x-forms.button wire:click="deploy">Deploy</x-forms.button>
@@ -31,7 +32,7 @@
         <h2 class="font-semibold">Backups ({{ $backups->count() }})</h2>
         @foreach ($backups as $backup)
             <div class="rounded border border-neutral-800 p-3 text-sm">
-                <div class="font-medium">{{ $backup->name }} ({{ $backup->strategy }}) — {{ $backup->frequency }}</div>
+                <div class="font-medium">{{ $backup->name ?? $backup->description }} ({{ $backup->strategy }}) — {{ $backup->frequency }}</div>
                 <div class="text-xs text-neutral-400">Executions: {{ $backup->executions->count() }}</div>
             </div>
         @endforeach
@@ -40,8 +41,9 @@
     <div class="space-y-2">
         <h2 class="font-semibold">Imports ({{ $imports->count() }})</h2>
         @foreach ($imports as $import)
-            <div class="rounded border border-neutral-800 p-3 text-sm">
-                {{ $import->target_database }} ← {{ $import->source_path }} ({{ $import->status }})
+            <div class="flex items-center justify-between rounded border border-neutral-800 p-3 text-sm">
+                <span>{{ $import->target_database }} ← {{ $import->source_path }}</span>
+                <x-status-badge :status="ucfirst((string) $import->status)" :type="match ($import->status) { 'success' => 'success', 'failed' => 'error', 'running' => 'warning', default => 'neutral' }" />
             </div>
         @endforeach
     </div>

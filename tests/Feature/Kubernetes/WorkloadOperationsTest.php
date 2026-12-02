@@ -2,8 +2,8 @@
 
 use App\Actions\Kubernetes\DeployWorkload;
 use App\Actions\Kubernetes\ReconcileKubernetesInventory;
+use App\Enums\ApplicationDeploymentStatus;
 use App\Enums\KubernetesDeploymentStage;
-use App\Enums\KubernetesDeploymentStatus;
 use App\Jobs\ScheduledJobManager;
 use App\Jobs\ScheduledTaskJob;
 use App\Models\Environment;
@@ -210,7 +210,7 @@ it('lists, shows and cancels deployments with the API of all deployments', funct
 it('lets an automatic deployment give way to a newer one, while nothing that serves has changed', function (bool $isOn, string $older, string $newer, KubernetesDeploymentStage $stage, bool $gives) {
     $this->workload->update(['is_auto_cancel_enabled' => $isOn]);
     $first = DeployWorkload::deploy($this->workload->fresh(), $this->world->user, $older);
-    $first->update(['status' => KubernetesDeploymentStatus::Running, 'stage' => $stage]);
+    $first->update(['status' => ApplicationDeploymentStatus::IN_PROGRESS, 'stage' => $stage]);
     DeployWorkload::deploy($this->workload->fresh(), $this->world->user, $newer);
     expect($first->fresh()->is_cancel_requested)->toBe($gives);
 })->with([

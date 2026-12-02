@@ -4,8 +4,8 @@ namespace App\Services\Kubernetes\Deploy;
 
 use App\Actions\Kubernetes\ReconcileKubernetesInventory;
 use App\Actions\Node\ReadImageArchitectures;
+use App\Enums\ApplicationDeploymentStatus as Status;
 use App\Enums\KubernetesDeploymentStage as Stage;
-use App\Enums\KubernetesDeploymentStatus as Status;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesDeployment;
 use App\Models\KubernetesObject;
@@ -73,23 +73,23 @@ final class Rollout
         if (! $this->deployment->status->isActive()) {
             return false;
         }
-        if ($this->deployment->status === Status::Queued) {
-            $this->deployment->update(['status' => Status::Running, 'started_at' => now()]);
+        if ($this->deployment->status === Status::QUEUED) {
+            $this->deployment->update(['status' => Status::IN_PROGRESS, 'started_at' => now()]);
         }
         try {
             $this->requireAllowed();
         } catch (KubernetesException $exception) {
-            return $this->isTemporary($exception) && ! $this->isLate() ? true : $this->end(Status::Failed, $exception->getMessage());
+            return $this->isTemporary($exception) && ! $this->isLate() ? true : $this->end(Status::FAILED, $exception->getMessage());
         }
         // It puts the version before it back already, and a new look at the pods must not call that a success.
         if ($this->deployment->ending !== null) {
             return $this->stop($this->deployment->ending, $this->deployment->ending_message ?? '');
         }
         if ($this->deployment->is_cancel_requested) {
-            return $this->stop(Status::Cancelled, 'The deployment was stopped.');
+            return $this->stop(Status::CANCELLED_BY_USER, 'The deployment was stopped.');
         }
         if ($this->isLate()) {
-            return $this->stop(Status::Failed, 'The deployment is not done after '.self::MOST_HOURS.' hours.');
+            return $this->stop(Status::FAILED, 'The deployment is not done after '.self::MOST_HOURS.' hours.');
         }
         try {
             return match ($this->deployment->stage) {
@@ -101,7 +101,7 @@ final class Rollout
             };
         } catch (KubernetesException $exception) {
             // A cluster that does not answer may answer soon. Nothing changed that cannot wait.
-            return $this->isTemporary($exception) ? true : $this->stop(Status::Failed, $this->explain($exception));
+            return $this->isTemporary($exception) ? true : $this->stop(Status::FAILED, $this->explain($exception));
         }
     }
 
@@ -149,13 +149,13 @@ final class Rollout
         $spec = $this->deployment->workloadSpec();
         $problems = $spec->problems();
         if ($problems !== []) {
-            return $this->stop(Status::Failed, implode(' ', $problems));
+            return $this->stop(Status::FAILED, implode(' ', $problems));
         }
         $digest = str_contains($spec->image, '@sha256:') ? Str::after($spec->image, '@') : '';
         SecurityScanService::enforceDeployGate($this->workload, $digest, $spec->replicas);
         $taken = TakenDomains::of($this->workload, TakenDomains::inSpec($spec));
         if ($taken !== []) {
-            return $this->stop(Status::Failed, 'Another application of this cluster has the domain '.implode(', ', $taken).'.');
+            return $this->stop(Status::FAILED, 'Another application of this cluster has the domain '.implode(', ', $taken).'.');
         }
         $manifests = $this->renderer->all();
         if ($this->workload->isAdopted()) {
@@ -288,14 +288,14 @@ final class Rollout
             return $this->next(Stage::Done);
         }
         if ($live['spec']['paused'] ?? false) {
-            return $this->stop(Status::Failed, 'Someone paused the Deployment in the cluster.');
+            return $this->stop(Status::FAILED, 'Someone paused the Deployment in the cluster.');
         }
         $progress = array_find($status['conditions'] ?? [], fn (array $condition): bool => $condition['type'] === 'Progressing');
         $replica = array_find($status['conditions'] ?? [], fn (array $condition): bool => $condition['type'] === 'ReplicaFailure' && $condition['status'] === 'True');
         // Only a Deployment tells by itself that it does not get on.
         $isStuck = $this->workload->object_kind !== 'Deployment' && $this->deployment->progressed_at?->diffInSeconds(now()) >= self::SECONDS_STUCK;
         if ($isStuck || ($progress['reason'] ?? null) === 'ProgressDeadlineExceeded') {
-            return $this->stop(Status::Failed, implode(' ', array_filter(['The new pods did not get ready in time.', $replica['message'] ?? null, ...$this->reasons($live['metadata']['uid'])])));
+            return $this->stop(Status::FAILED, implode(' ', array_filter(['The new pods did not get ready in time.', $replica['message'] ?? null, ...$this->reasons($live['metadata']['uid'])])));
         }
 
         return true;
@@ -318,11 +318,11 @@ final class Rollout
                 }
 
                 // The new pods serve already.
-                return $this->end(Status::Finished, 'The deployment is done, but its post-deployment command failed. '.$exception->getMessage());
+                return $this->end(Status::FINISHED, 'The deployment is done, but its post-deployment command failed. '.$exception->getMessage());
             }
         }
 
-        return $this->end(Status::Finished, null);
+        return $this->end(Status::FINISHED, null);
     }
 
     /** Runs a command once: the cluster has one Job of this name. @return bool Is it done? */
@@ -639,7 +639,7 @@ final class Rollout
     private function restoreState(?KubernetesDeployment $before): void
     {
         $isKnown = $before !== null && ($this->workload->adoption()?->has('replicas') ?? true);
-        if ($isKnown && ! $this->workload->deployments()->where('status', Status::Queued)->where('id', '>', $this->deployment->id)->exists()) {
+        if ($isKnown && ! $this->workload->deployments()->where('status', Status::QUEUED)->where('id', '>', $this->deployment->id)->exists()) {
             $this->workload->update(['desired_state' => $before->workloadSpec()->replicas === 0 ? 'stopped' : 'running']);
         }
     }
@@ -673,19 +673,19 @@ final class Rollout
 
     private function end(Status $status, ?string $message): bool
     {
-        $message === null || $this->deployment->line($message, $status === Status::Finished ? 'stdout' : 'stderr');
+        $message === null || $this->deployment->line($message, $status === Status::FINISHED ? 'stdout' : 'stderr');
         $this->deployment->update(['status' => $status, 'message' => $message, 'finished_at' => now(), 'active_workload_id' => null]);
         $this->deployment->workload()->where('uuid', $this->workload->uuid)->update(['updated_at' => now()]);
         auditLog('kubernetes.deployment.'.$status->value, [
             'resource' => 'kubernetes_workload', 'team_id' => $this->workload->team_id, 'workload_uuid' => $this->workload->uuid, 'deployment_uuid' => $this->deployment->uuid,
             'audit_description' => "Deployment of {$this->workload->name}: {$status->value}",
-        ], $status === Status::Failed ? 'warning' : 'info');
+        ], $status === Status::FAILED ? 'warning' : 'info');
 
-        if ($status === Status::Finished || $status === Status::Failed) {
+        if ($status === Status::FINISHED || $status === Status::FAILED) {
             ClusterNotificationService::emit(
                 $this->cluster,
-                $status === Status::Finished ? 'deploy_succeeded' : 'deploy_failed',
-                $status === Status::Finished ? 'info' : 'warning',
+                $status === Status::FINISHED ? 'deploy_succeeded' : 'deploy_failed',
+                $status === Status::FINISHED ? 'info' : 'warning',
                 "Deployment {$status->value}: {$this->workload->name}",
                 (string) ($message ?? "Deployment {$this->deployment->uuid} {$status->value}."),
                 ['workload_uuid' => $this->workload->uuid, 'deployment_uuid' => $this->deployment->uuid],
@@ -704,7 +704,7 @@ final class Rollout
 
     private function before(): ?KubernetesDeployment
     {
-        return $this->workload->deployments()->where('status', Status::Finished)->where('id', '<', $this->deployment->id)->latest('id')->first();
+        return $this->workload->deployments()->where('status', Status::FINISHED)->where('id', '<', $this->deployment->id)->latest('id')->first();
     }
 
     /** Removes what earlier versions had and this one has not. What others made is never in it. */
@@ -717,7 +717,7 @@ final class Rollout
         $key = fn (array $manifest): string => "{$manifest['kind']}/{$manifest['metadata']['name']}";
         $versions = $this->workload->deployments()->where('id', '<=', $this->deployment->id)->latest('id')->limit(2 * self::KEPT + 5)->get();
         $kept = [];
-        foreach ($versions->where('status', Status::Finished)->prepend($stays)->unique('id')->take(self::KEPT) as $version) {
+        foreach ($versions->where('status', Status::FINISHED)->prepend($stays)->unique('id')->take(self::KEPT) as $version) {
             foreach (new WorkloadRenderer($version->workloadSpec())->all() as $manifest) {
                 if ($version->is($stays) || ($manifest['kind'] === 'Secret' && ($manifest['immutable'] ?? false))) {
                     $kept[$key($manifest)] = true;

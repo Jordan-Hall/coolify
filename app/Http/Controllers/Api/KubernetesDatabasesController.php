@@ -12,13 +12,13 @@ use App\Actions\Kubernetes\ManageScheduledTask;
 use App\Actions\Kubernetes\SaveDatabase;
 use App\Http\Controllers\Controller;
 use App\Models\Environment;
-use App\Models\KubernetesBackup;
-use App\Models\KubernetesBackupExecution;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesDatabase;
 use App\Models\KubernetesDatabaseImport;
 use App\Models\KubernetesExternalSecret;
 use App\Models\Project;
+use App\Models\ScheduledDatabaseBackup;
+use App\Models\ScheduledDatabaseBackupExecution;
 use App\Models\ScheduledTask;
 use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\Data\ObjectRef;
@@ -211,7 +211,7 @@ class KubernetesDatabasesController extends Controller
     {
         $db = $this->findDatabase($uuid, 'view');
 
-        return response()->json($db->backups()->with('s3Storage')->get()->map(fn (KubernetesBackup $b): array => $this->backupReport($b))->values());
+        return response()->json($db->backups()->with('s3')->get()->map(fn (ScheduledDatabaseBackup $b): array => $this->backupReport($b))->values());
     }
 
     public function storeBackup(Request $request, string $uuid): JsonResponse
@@ -246,7 +246,7 @@ class KubernetesDatabasesController extends Controller
         $db = $this->findDatabase($uuid, 'view');
         $backup = $db->backups()->where('uuid', $backup_uuid)->firstOrFail();
 
-        return response()->json($backup->executions()->get()->map(fn (KubernetesBackupExecution $execution): KubernetesBackupExecution => ManageBackup::reconcileExecution($execution))->values());
+        return response()->json($backup->executions()->get()->map(fn (ScheduledDatabaseBackupExecution $execution): ScheduledDatabaseBackupExecution => ManageBackup::reconcileExecution($execution))->values());
     }
 
     public function destroyBackup(string $uuid, string $backup_uuid): JsonResponse
@@ -265,7 +265,7 @@ class KubernetesDatabasesController extends Controller
     {
         $db = $this->findDatabase($uuid, 'update');
         $backup = $db->backups()->where('uuid', $backup_uuid)->firstOrFail();
-        $execution = KubernetesBackupExecution::query()->where('kubernetes_backup_id', $backup->id)->where('uuid', $execution_uuid)->firstOrFail();
+        $execution = ScheduledDatabaseBackupExecution::query()->where('scheduled_database_backup_id', $backup->id)->where('uuid', $execution_uuid)->firstOrFail();
 
         return $this->runAction(function () use ($execution): JsonResponse {
             ManageBackup::deleteExecution(Auth::user(), $execution);
@@ -426,20 +426,20 @@ class KubernetesDatabasesController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function backupReport(KubernetesBackup $b): array
+    private function backupReport(ScheduledDatabaseBackup $b): array
     {
         return [
             'uuid' => $b->uuid,
-            'name' => $b->name,
+            'name' => $b->name ?? $b->description,
             'strategy' => $b->strategy,
             'frequency' => $b->frequency,
-            'enabled' => $b->enabled,
-            's3_storage_uuid' => $b->s3Storage?->uuid,
+            'enabled' => (bool) $b->enabled,
+            's3_storage_uuid' => $b->s3?->uuid,
             'volume_snapshot_class' => $b->volume_snapshot_class,
             'pvc_name' => $b->pvc_name,
-            'retention_count' => $b->retention_count,
-            'retention_days' => $b->retention_days,
-            'last_run_at' => $b->last_run_at?->toIso8601String(),
+            'retention_count' => (int) ($b->database_backup_retention_amount_s3 ?: 7),
+            'retention_days' => (int) ($b->database_backup_retention_days_s3 ?: 30),
+            'last_run_at' => $b->last_execution_at?->toIso8601String(),
         ];
     }
 

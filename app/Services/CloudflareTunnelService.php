@@ -7,10 +7,16 @@ use App\Enums\ManagedDnsDeletionResult;
 use App\Exceptions\DnsRecordConflictException;
 use App\Models\DnsProviderZone;
 use App\Models\IntegrationToken;
+use App\Models\KubernetesCluster;
 use App\Models\ManagedDnsRecord;
 use App\Models\Server;
 use App\Services\Dns\CloudflareDnsProvider;
 use App\Services\Dns\ManagedDnsRecordCleanup;
+use App\Services\Kubernetes\Data\ObjectRef;
+use App\Services\Kubernetes\ErrorCode;
+use App\Services\Kubernetes\KubernetesException;
+use App\Services\Kubernetes\ObjectApplier;
+use App\Services\Kubernetes\ObjectDeleter;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -33,10 +39,107 @@ class CloudflareTunnelService
     /** Cloudflare does not delete a tunnel while the stopping connector is still connected; wait at most this often. */
     private const DELETE_ATTEMPTS = 5;
 
+    public const string KUBERNETES_NAMESPACE = 'coolify-tunnels';
+
+    public const string KUBERNETES_DEPLOYMENT_NAME = 'coolify-cloudflared';
+
+    public const string CLOUDFLARED_IMAGE = 'cloudflare/cloudflared:2024.11.1';
+
     public function __construct(
         private CloudflareDnsProvider $dns,
         private ManagedDnsRecordCleanup $cleanup,
     ) {}
+
+    /**
+     * Deploys a restricted cloudflared Deployment and token Secret in a Kubernetes cluster.
+     *
+     * @return array<string, mixed>
+     */
+    public static function enableKubernetesCluster(KubernetesCluster $cluster, string $token, int $replicas = 2): array
+    {
+        $token = trim($token);
+        if ($token === '') {
+            throw new KubernetesException(ErrorCode::Invalid, 'A Cloudflare tunnel token is required.');
+        }
+
+        $manifests = [
+            [
+                'apiVersion' => 'v1',
+                'kind' => 'Namespace',
+                'metadata' => ['name' => self::KUBERNETES_NAMESPACE, 'labels' => ['app.kubernetes.io/managed-by' => 'coolify']],
+            ],
+            [
+                'apiVersion' => 'v1',
+                'kind' => 'Secret',
+                'metadata' => ['name' => self::KUBERNETES_DEPLOYMENT_NAME.'-token', 'namespace' => self::KUBERNETES_NAMESPACE],
+                'type' => 'Opaque',
+                'stringData' => ['TUNNEL_TOKEN' => $token],
+            ],
+            [
+                'apiVersion' => 'apps/v1',
+                'kind' => 'Deployment',
+                'metadata' => [
+                    'name' => self::KUBERNETES_DEPLOYMENT_NAME,
+                    'namespace' => self::KUBERNETES_NAMESPACE,
+                    'labels' => ['app.kubernetes.io/name' => self::KUBERNETES_DEPLOYMENT_NAME, 'app.kubernetes.io/managed-by' => 'coolify'],
+                ],
+                'spec' => [
+                    'replicas' => max(1, $replicas),
+                    'selector' => ['matchLabels' => ['app.kubernetes.io/name' => self::KUBERNETES_DEPLOYMENT_NAME]],
+                    'template' => [
+                        'metadata' => ['labels' => ['app.kubernetes.io/name' => self::KUBERNETES_DEPLOYMENT_NAME]],
+                        'spec' => [
+                            'automountServiceAccountToken' => false,
+                            'securityContext' => [
+                                'runAsNonRoot' => true,
+                                'runAsUser' => 65532,
+                                'seccompProfile' => ['type' => 'RuntimeDefault'],
+                            ],
+                            'containers' => [[
+                                'name' => 'cloudflared',
+                                'image' => self::CLOUDFLARED_IMAGE,
+                                'args' => ['tunnel', '--no-autoupdate', 'run'],
+                                'env' => [[
+                                    'name' => 'TUNNEL_TOKEN',
+                                    'valueFrom' => ['secretKeyRef' => ['name' => self::KUBERNETES_DEPLOYMENT_NAME.'-token', 'key' => 'TUNNEL_TOKEN']],
+                                ]],
+                                'securityContext' => ['allowPrivilegeEscalation' => false, 'readOnlyRootFilesystem' => true, 'capabilities' => ['drop' => ['ALL']]],
+                            ]],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        ObjectApplier::applyOrFail($cluster, $manifests);
+
+        $cluster->cloudflare_tunnel_token = $token;
+        $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
+        $cfg['cloudflare_tunnel'] = [
+            'enabled' => true,
+            'replicas' => max(1, $replicas),
+            'namespace' => self::KUBERNETES_NAMESPACE,
+            'image' => self::CLOUDFLARED_IMAGE,
+            'ingress_routes_managed_in' => 'cloudflare_zero_trust',
+        ];
+        $cluster->forceFill(['observability_config' => $cfg])->save();
+
+        return $cfg['cloudflare_tunnel'];
+    }
+
+    /** @return array<string, mixed> */
+    public static function disableKubernetesCluster(KubernetesCluster $cluster): array
+    {
+        ObjectDeleter::deleteIfPresent($cluster, new ObjectRef('apps/v1', 'Deployment', self::KUBERNETES_DEPLOYMENT_NAME, self::KUBERNETES_NAMESPACE));
+        ObjectDeleter::deleteIfPresent($cluster, new ObjectRef('v1', 'Secret', self::KUBERNETES_DEPLOYMENT_NAME.'-token', self::KUBERNETES_NAMESPACE));
+
+        $cfg = is_array($cluster->observability_config) ? $cluster->observability_config : [];
+        $cfg['cloudflare_tunnel'] = ['enabled' => false, 'namespace' => self::KUBERNETES_NAMESPACE];
+        $cluster->cloudflare_tunnel_token = null;
+        $cluster->forceFill(['observability_config' => $cfg])->save();
+
+        return $cfg['cloudflare_tunnel'];
+    }
 
     public static function tunnelName(Server $server): string
     {

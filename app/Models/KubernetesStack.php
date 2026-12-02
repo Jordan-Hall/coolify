@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\NodeStack\NodeStackComposeMapper;
 use App\Traits\ClearsGlobalSearchCache;
+use App\Traits\HasSecretManager;
 use App\Traits\HasStars;
 use App\Traits\ScopedByAccessGrants;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,7 +18,7 @@ use RuntimeException;
 /** A multi-service Compose stack rendered to Kubernetes workloads in one namespace. */
 class KubernetesStack extends BaseModel
 {
-    use ClearsGlobalSearchCache, HasFactory, HasStars, ScopedByAccessGrants;
+    use ClearsGlobalSearchCache, HasFactory, HasSecretManager, HasStars, ScopedByAccessGrants;
 
     protected $guarded = [];
 

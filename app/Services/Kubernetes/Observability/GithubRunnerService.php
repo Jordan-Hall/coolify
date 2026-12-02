@@ -2,8 +2,11 @@
 
 namespace App\Services\Kubernetes\Observability;
 
+use App\Enums\GithubRunnerStatus;
+use App\Models\GithubApp;
+use App\Models\GithubRunnerExecution;
 use App\Models\KubernetesCluster;
-use App\Models\KubernetesGithubRunner;
+use App\Services\GithubRunner\GithubRunnerApi;
 use App\Services\Kubernetes\Access\KubernetesAccess;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\ErrorCode;
@@ -11,7 +14,9 @@ use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\ObjectApplier;
 use App\Services\Kubernetes\ObjectDeleter;
 use Illuminate\Support\Str;
+use Throwable;
 
+/** Launches and cancels ephemeral GitHub Actions runners as Kubernetes Jobs backed by Coolify's GithubRunnerExecution and GithubRunnerApi. */
 final class GithubRunnerService
 {
     public const string DEFAULT_NAMESPACE = 'coolify-runners';
@@ -19,15 +24,11 @@ final class GithubRunnerService
     public const string DEFAULT_IMAGE = 'ghcr.io/actions/actions-runner:2.321.0';
 
     /** @param array<string, mixed> $attributes */
-    public static function launch(KubernetesCluster $cluster, array $attributes): KubernetesGithubRunner
+    public static function launch(KubernetesCluster $cluster, array $attributes): GithubRunnerExecution
     {
         $repo = trim((string) ($attributes['repository'] ?? ''));
         if ($repo === '' || ! preg_match('#^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$#', $repo)) {
             throw new KubernetesException(ErrorCode::Invalid, 'Repository must be in owner/repo format.');
-        }
-        $token = trim((string) ($attributes['runner_token'] ?? ''));
-        if ($token === '') {
-            throw new KubernetesException(ErrorCode::Invalid, 'A registration token is required for the ephemeral runner.');
         }
 
         $namespace = trim((string) ($attributes['namespace'] ?? self::DEFAULT_NAMESPACE));
@@ -43,7 +44,37 @@ final class GithubRunnerService
 
         $labels = is_array($attributes['labels'] ?? null) ? array_values(array_map('strval', $attributes['labels'])) : ['self-hosted', 'kubernetes', 'ephemeral'];
         $jobName = 'coolify-runner-'.Str::lower(Str::random(10));
+        $runnerName = trim((string) ($attributes['name'] ?? $jobName));
         $secretName = $jobName.'-token';
+
+        $githubApp = null;
+        $runnerId = null;
+        $jitConfig = null;
+        $token = trim((string) ($attributes['runner_token'] ?? ''));
+
+        if (filled($attributes['github_app_id'] ?? null)) {
+            $githubApp = GithubApp::query()->where('team_id', $cluster->team_id)->whereKey((int) $attributes['github_app_id'])->first();
+            if (! $githubApp instanceof GithubApp) {
+                throw new KubernetesException(ErrorCode::Forbidden, 'GitHub App does not belong to this team.');
+            }
+            $api = new GithubRunnerApi($githubApp);
+            $group = $api->ensureRunnerGroup();
+            $jit = $api->generateJitConfig($runnerName, $labels, $group['id']);
+            $runnerId = $jit['runner_id'];
+            $jitConfig = $jit['encoded_jit_config'];
+        } elseif ($token === '') {
+            throw new KubernetesException(ErrorCode::Invalid, 'A registration token or GitHub App is required for the ephemeral runner.');
+        }
+
+        $secretData = $jitConfig !== null
+            ? ['RUNNER_JIT_CONFIG' => $jitConfig]
+            : ['RUNNER_TOKEN' => $token];
+        $runnerCmd = $jitConfig !== null
+            ? 'exec ./run.sh --jitconfig "$RUNNER_JIT_CONFIG"'
+            : './config.sh --url "$REPO_URL" --token "$RUNNER_TOKEN" --labels "$LABELS" --name "$RUNNER_NAME" --ephemeral --unattended --replace && exec ./run.sh';
+        $authEnv = $jitConfig !== null
+            ? ['name' => 'RUNNER_JIT_CONFIG', 'valueFrom' => ['secretKeyRef' => ['name' => $secretName, 'key' => 'RUNNER_JIT_CONFIG']]]
+            : ['name' => 'RUNNER_TOKEN', 'valueFrom' => ['secretKeyRef' => ['name' => $secretName, 'key' => 'RUNNER_TOKEN']]];
 
         $manifests = [
             [
@@ -78,7 +109,7 @@ final class GithubRunnerService
                 'kind' => 'Secret',
                 'metadata' => ['name' => $secretName, 'namespace' => $namespace],
                 'type' => 'Opaque',
-                'stringData' => ['RUNNER_TOKEN' => $token],
+                'stringData' => $secretData,
             ],
             [
                 'apiVersion' => 'batch/v1',
@@ -106,17 +137,17 @@ final class GithubRunnerService
                                 'name' => 'runner',
                                 'image' => self::DEFAULT_IMAGE,
                                 'command' => ['/bin/sh', '-ec'],
-                                'args' => ['./config.sh --url "$REPO_URL" --token "$RUNNER_TOKEN" --labels "$LABELS" --name "$RUNNER_NAME" --ephemeral --unattended --replace && exec ./run.sh'],
+                                'args' => [$runnerCmd],
                                 'resources' => [
                                     'requests' => ['cpu' => '250m', 'memory' => '512Mi'],
                                     'limits' => ['cpu' => '2', 'memory' => '4Gi'],
                                 ],
                                 'env' => [
                                     ['name' => 'EPHEMERAL', 'value' => 'true'],
-                                    ['name' => 'RUNNER_NAME', 'value' => $jobName],
+                                    ['name' => 'RUNNER_NAME', 'value' => $runnerName],
                                     ['name' => 'REPO_URL', 'value' => "https://github.com/{$repo}"],
                                     ['name' => 'LABELS', 'value' => implode(',', $labels)],
-                                    ['name' => 'RUNNER_TOKEN', 'valueFrom' => ['secretKeyRef' => ['name' => $secretName, 'key' => 'RUNNER_TOKEN']]],
+                                    $authEnv,
                                 ],
                                 'securityContext' => ['allowPrivilegeEscalation' => false, 'runAsNonRoot' => true, 'capabilities' => ['drop' => ['ALL']]],
                             ]],
@@ -128,24 +159,37 @@ final class GithubRunnerService
 
         ObjectApplier::applyOrFail($cluster, $manifests);
 
-        return KubernetesGithubRunner::create([
-            'team_id' => $cluster->team_id,
+        return GithubRunnerExecution::create([
+            'github_app_id' => $githubApp?->id,
             'kubernetes_cluster_id' => $cluster->id,
-            'namespace' => $namespace,
-            'name' => trim((string) ($attributes['name'] ?? $jobName)),
-            'repository' => $repo,
+            'kubernetes_namespace' => $namespace,
+            'kubernetes_job_name' => $jobName,
+            'runner_name' => $runnerName,
+            'runner_id' => $runnerId,
+            'repository_full_name' => $repo,
             'labels' => $labels,
-            'job_name' => $jobName,
-            'status' => 'running',
+            'status' => GithubRunnerStatus::Running,
             'started_at' => now(),
         ]);
     }
 
-    public static function cancel(KubernetesGithubRunner $runner): KubernetesGithubRunner
+    public static function cancel(GithubRunnerExecution $runner): GithubRunnerExecution
     {
-        ObjectDeleter::deleteIfPresent($runner->cluster, new ObjectRef('batch/v1', 'Job', $runner->job_name, $runner->namespace));
-        ObjectDeleter::deleteIfPresent($runner->cluster, new ObjectRef('v1', 'Secret', $runner->job_name.'-token', $runner->namespace));
-        $runner->update(['status' => 'cancelled', 'finished_at' => now()]);
+        $cluster = $runner->kubernetesCluster()->firstOrFail();
+        $namespace = (string) ($runner->kubernetes_namespace ?: self::DEFAULT_NAMESPACE);
+        $jobName = (string) ($runner->kubernetes_job_name ?: $runner->runner_name);
+
+        ObjectDeleter::deleteIfPresent($cluster, new ObjectRef('batch/v1', 'Job', $jobName, $namespace));
+        ObjectDeleter::deleteIfPresent($cluster, new ObjectRef('v1', 'Secret', $jobName.'-token', $namespace));
+
+        if ($runner->githubApp instanceof GithubApp && $runner->runner_id !== null) {
+            try {
+                (new GithubRunnerApi($runner->githubApp))->deleteRunner((int) $runner->runner_id);
+            } catch (Throwable) {
+            }
+        }
+
+        $runner->finish(GithubRunnerStatus::Cancelled);
 
         return $runner->refresh();
     }

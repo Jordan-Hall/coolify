@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 /** A physical or cloud server participating in a Kubernetes cluster (SSH-attached or provider-provisioned). */
@@ -26,7 +27,6 @@ class KubernetesServer extends BaseModel
             'build_enabled' => 'boolean',
             'os_info' => 'array',
             'settings' => 'array',
-            'security_audit' => 'array',
             'last_validated_at' => 'datetime',
             'last_patched_at' => 'datetime',
         ];
@@ -47,5 +47,10 @@ class KubernetesServer extends BaseModel
     public function privateKey(): BelongsTo
     {
         return $this->belongsTo(PrivateKey::class);
+    }
+
+    public function hostScan(): HasOne
+    {
+        return $this->hasOne(ServerHostScan::class, 'kubernetes_server_id');
     }
 }

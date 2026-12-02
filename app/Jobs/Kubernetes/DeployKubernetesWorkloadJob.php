@@ -3,7 +3,7 @@
 namespace App\Jobs\Kubernetes;
 
 use App\Actions\Kubernetes\DeployWorkload;
-use App\Enums\KubernetesDeploymentStatus;
+use App\Enums\ApplicationDeploymentStatus;
 use App\Models\KubernetesDeployment;
 use App\Services\Kubernetes\Deploy\Rollout;
 use App\Services\Kubernetes\KubernetesGateway;
@@ -58,7 +58,7 @@ class DeployKubernetesWorkloadJob implements ShouldBeEncrypted, ShouldQueue
     {
         // Once more, so that the version before it comes back. When that breaks too, nothing is left to try.
         $isFirst = KubernetesDeployment::query()->whereKey($this->deployment->id)->whereNotNull('active_workload_id')->whereNull('ending')->update([
-            'ending' => KubernetesDeploymentStatus::Failed, 'ending_message' => 'Coolify could not go on with this.', 'heartbeat_at' => now(),
+            'ending' => ApplicationDeploymentStatus::FAILED, 'ending_message' => 'Coolify could not go on with this.', 'heartbeat_at' => now(),
         ]);
         if ($isFirst > 0) {
             self::dispatch($this->deployment);
@@ -66,7 +66,7 @@ class DeployKubernetesWorkloadJob implements ShouldBeEncrypted, ShouldQueue
             return;
         }
         $ended = KubernetesDeployment::query()->whereKey($this->deployment->id)->whereNotNull('active_workload_id')->update([
-            'status' => KubernetesDeploymentStatus::Failed, 'active_workload_id' => null, 'finished_at' => now(),
+            'status' => ApplicationDeploymentStatus::FAILED, 'active_workload_id' => null, 'finished_at' => now(),
             'message' => 'Coolify could not go on with this. Look at the application before you deploy it again.',
         ]);
         if ($ended > 0) {

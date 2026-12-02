@@ -13,11 +13,12 @@ use App\Actions\Kubernetes\SaveDatabase;
 use App\Livewire\Project\KubernetesDatabase\Show as KubernetesDatabaseShow;
 use App\Models\Environment;
 use App\Models\InstanceSettings;
-use App\Models\KubernetesBackup;
+use App\Models\IntegrationToken;
 use App\Models\KubernetesCluster;
 use App\Models\KubernetesDatabase;
 use App\Models\KubernetesExternalSecret;
 use App\Models\S3Storage;
+use App\Models\ScheduledDatabaseBackup;
 use App\Models\Team;
 use App\Services\Kubernetes\Data\Credential;
 use App\Services\Kubernetes\Data\ObjectRef;
@@ -155,13 +156,13 @@ it('runs dump Jobs to existing S3 destinations and CSI VolumeSnapshots with rete
         'secret' => 'S',
     ]);
     expect(fn () => ManageBackup::create($this->world->user, $db, [
-        'strategy' => KubernetesBackup::STRATEGY_DUMP,
+        'strategy' => ScheduledDatabaseBackup::STRATEGY_DUMP,
         's3_storage_uuid' => $otherS3->uuid,
     ]))->toThrow(KubernetesException::class, 'does not belong to this team');
 
     $dumpBackup = ManageBackup::create($this->world->user, $db, [
         'name' => 'nightly-dump',
-        'strategy' => KubernetesBackup::STRATEGY_DUMP,
+        'strategy' => ScheduledDatabaseBackup::STRATEGY_DUMP,
         'frequency' => '0 3 * * *',
         's3_storage_uuid' => $this->s3->uuid,
         'retention_count' => 2,
@@ -180,13 +181,13 @@ it('runs dump Jobs to existing S3 destinations and CSI VolumeSnapshots with rete
     $e3 = ManageBackup::runNow($this->world->user, $dumpBackup);
     $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $e3->job_name, 'shop'), fn (array $j): array => [...$j, 'status' => ['succeeded' => 1]]);
     ManageBackup::reconcileExecution($e3);
-    expect($e3->s3_path)->toContain('kubernetes-backups/shop/');
+    expect($e3->filename)->toContain('kubernetes-backups/shop/');
     ManageBackup::runNow($this->world->user, $dumpBackup);
     expect($dumpBackup->executions()->where('status', '!=', 'running')->count())->toBe(2);
 
     $snapBackup = ManageBackup::create($this->world->user, $db, [
         'name' => 'csi-snap',
-        'strategy' => KubernetesBackup::STRATEGY_CSI_SNAPSHOT,
+        'strategy' => ScheduledDatabaseBackup::STRATEGY_CSI_SNAPSHOT,
         'enabled' => false,
         'volume_snapshot_class' => 'csi-rbd-snapclass',
     ]);
@@ -284,17 +285,17 @@ it('manages scheduled tasks as CronJobs or exec tasks with execution history and
     expect($esObj['spec']['secretStoreRef']['name'])->toBe('vault-prod');
     expect($esObj['spec']['data'][0]['secretKey'])->toBe('STRIPE_SECRET');
 
-    $coolifyEs = ManageExternalSecret::save($this->world->user, $workload, [
-        'provider' => KubernetesExternalSecret::PROVIDER_COOLIFY,
-        'secret_store_name' => 'infisical-prod',
-        'remote_refs' => [
-            ['secretKey' => 'API_SIGNING_KEY', 'remoteKey' => 'prod/signing_key'],
-        ],
+    $secretToken = IntegrationToken::forceCreate([
+        'team_id' => $this->world->team->id,
+        'provider' => 'doppler',
+        'name' => 'doppler-prod',
+        'token' => 'dp.st.test',
+        'capabilities' => ['secrets'],
     ]);
-    expect($workload->environment_variables()->where('key', 'API_SIGNING_KEY')->first()?->value)->toBe('{{vault.prod/signing_key}}');
+    $workload->secretManagerLink()->create(['integration_token_id' => $secretToken->id]);
+    expect($workload->secretManagerLink()->exists())->toBeTrue();
     ManageExternalSecret::delete($this->world->user, $es, $workload);
     expect(fn () => $this->world->fake->get(new ObjectRef('external-secrets.io/v1beta1', 'ExternalSecret', $es->manifestName(), 'shop')))->toThrow(KubernetesException::class);
-    expect($coolifyEs->last_synced_at)->not->toBeNull();
 });
 
 it('exposes Kubernetes database API, sensitive gating, and cross-cluster/environment migration with explicit data copy', function () {

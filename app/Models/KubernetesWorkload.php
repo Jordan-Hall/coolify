@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\KubernetesDeploymentStatus;
+use App\Enums\ApplicationDeploymentStatus;
 use App\Services\Kubernetes\Build\BuildPack;
 use App\Services\Kubernetes\Build\BuildSpec;
 use App\Services\Kubernetes\Deploy\Adopted;
@@ -16,7 +16,9 @@ use App\Services\Kubernetes\Deploy\WorkloadRenderer;
 use App\Services\Kubernetes\Deploy\WorkloadSpec;
 use App\Services\Kubernetes\ObjectHealth;
 use App\Traits\ClearsGlobalSearchCache;
+use App\Traits\HasSecretManager;
 use App\Traits\HasStars;
+use App\Traits\ReleasesManagedDnsRecords;
 use App\Traits\ScopedByAccessGrants;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -29,7 +31,7 @@ use Illuminate\Support\Str;
 /** An application that Coolify deploys to a Kubernetes cluster. */
 class KubernetesWorkload extends BaseModel
 {
-    use ClearsGlobalSearchCache, HasFactory, HasStars, ScopedByAccessGrants;
+    use ClearsGlobalSearchCache, HasFactory, HasSecretManager, HasStars, ReleasesManagedDnsRecords, ScopedByAccessGrants;
 
     public const string DEFAULT_PREVIEW_URL_TEMPLATE = '{{pr_id}}.{{domain}}';
 
@@ -222,7 +224,7 @@ class KubernetesWorkload extends BaseModel
 
     public function backups(): MorphMany
     {
-        return $this->morphMany(KubernetesBackup::class, 'backupable')->orderBy('id');
+        return $this->morphMany(ScheduledDatabaseBackup::class, 'database')->orderBy('id');
     }
 
     public function external_secrets(): MorphMany
@@ -260,7 +262,7 @@ class KubernetesWorkload extends BaseModel
     /** What runs now, or last ran. */
     public function deployed(): ?KubernetesDeployment
     {
-        return $this->deployments()->where('status', KubernetesDeploymentStatus::Finished)->latest('id')->first();
+        return $this->deployments()->where('status', ApplicationDeploymentStatus::FINISHED)->latest('id')->first();
     }
 
     public function active(): ?KubernetesDeployment
@@ -503,6 +505,10 @@ class KubernetesWorkload extends BaseModel
 
     private function value(EnvironmentVariable $variable): string
     {
-        return (string) $variable->get_real_environment_variables_with_server($variable->value, $this);
+        $resolved = $this->environmentVariableUsesSecretManager($variable)
+            ? $this->resolveSecretManagerEnvironmentVariableValue($variable)
+            : $variable->value;
+
+        return (string) $variable->get_real_environment_variables_with_server($resolved, $this);
     }
 }

@@ -5,17 +5,21 @@ use App\Actions\Kubernetes\DeployDatabase;
 use App\Actions\Kubernetes\DeployWorkload;
 use App\Actions\Kubernetes\ManageExternalSecret;
 use App\Actions\Kubernetes\ReconcileKubernetesInventory;
+use App\Enums\ImageScanStatus;
 use App\Mcp\Tools\ManageKubernetesDatabase;
 use App\Mcp\Tools\ManageKubernetesObservability;
 use App\Mcp\Tools\ManageKubernetesProvisioning;
 use App\Mcp\Tools\RestActionTool;
 use App\Models\CloudInitScript;
 use App\Models\CloudProviderToken;
+use App\Models\ImageScanIgnore;
+use App\Models\ImageScanPolicy;
 use App\Models\InstanceSettings;
 use App\Models\KubernetesExternalSecret;
 use App\Models\KubernetesServer;
 use App\Models\PrivateKey;
 use App\Models\RegistryCredential;
+use App\Models\ServerHostScan;
 use App\Models\Team;
 use App\Services\Kubernetes\Access\Ability;
 use App\Services\Kubernetes\Access\KubernetesAccess;
@@ -95,7 +99,7 @@ it('enforces RestActionTool abilities, kubernetesEnabled, and confirmation gates
 
 it('encrypts ExternalSecret remote_refs, rejects inline resolvedValue, and blocks ClusterSecretStore for non-owner teams', function () {
     expect(fn () => ManageExternalSecret::save($this->world->user, $this->world->workload, [
-        'provider' => KubernetesExternalSecret::PROVIDER_COOLIFY,
+        'provider' => KubernetesExternalSecret::PROVIDER_ESO,
         'secret_store_name' => 'team-vault',
         'remote_refs' => [['secretKey' => 'API_KEY', 'remoteKey' => 'api_key', 'resolvedValue' => 'plaintext-secret']],
     ]))->toThrow(KubernetesException::class, 'resolvedValue');
@@ -223,7 +227,7 @@ it('blocks SSH option injection, enforces host key pins, and preserves operator-
     ServerSecurityPatchService::patchOneDrainedServer($server->fresh(), ['openssl']);
     expect(data_get($this->world->fake->get(new ObjectRef('v1', 'Node', 'node-1')), 'spec.unschedulable', false))->toBeTrue();
 
-    $server->update(['status' => 'error', 'security_audit' => ['uncordon_error' => 'prior transient failure']]);
+    $server->update(['status' => 'error', 'settings' => ['patch_state' => ['uncordon_error' => 'prior transient failure']]]);
     app()->instance(ServerSshRunner::class, new class implements ServerSshRunner
     {
         public function probe(KubernetesServer $server): array
@@ -239,7 +243,7 @@ it('blocks SSH option injection, enforces host key pins, and preserves operator-
     expect(fn () => ServerSecurityPatchService::patchOneDrainedServer($server->fresh(), ['openssl']))
         ->toThrow(KubernetesException::class, 'ssh timeout');
     expect($server->fresh()->status)->toBe('validated');
-    expect(array_key_exists('uncordon_error', $server->fresh()->security_audit ?? []))->toBeFalse();
+    expect(array_key_exists('uncordon_error', $server->fresh()->settings['patch_state'] ?? []))->toBeFalse();
     expect(data_get($this->world->fake->get(new ObjectRef('v1', 'Node', 'node-1')), 'spec.unschedulable', false))->toBeFalse();
 });
 
@@ -247,8 +251,9 @@ it('re-evaluates stale scans against current policy, prevents scan pod label for
     $digest = 'sha256:'.str_repeat('c', 64);
     SecurityScanService::updatePolicy($this->world->cluster, ['enabled' => true, 'block_deploy' => false, 'max_critical' => 0]);
     $scan = SecurityScanService::scanWorkload($this->world->workload, $digest);
-    $grypeJob = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $scan->grype_job_name, 'shop'));
-    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $scan->grype_job_name, 'shop'), fn (array $j): array => [
+    $grypeJobName = $scan->scanner_metadata['grype_job_name'];
+    $grypeJob = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $grypeJobName, 'shop'));
+    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $grypeJobName, 'shop'), fn (array $j): array => [
         ...$j,
         'status' => ['succeeded' => 1, 'conditions' => [['type' => 'Complete', 'status' => 'True']]],
     ]);
@@ -259,18 +264,20 @@ it('re-evaluates stale scans against current policy, prevents scan pod label for
         'metadata' => [
             'name' => 'forged-scanner',
             'namespace' => 'shop',
-            'labels' => ['coolify.io/scan-job' => $scan->grype_job_name],
+            'labels' => ['coolify.io/scan-job' => $grypeJobName],
         ],
         'spec' => ['containers' => [['name' => 'grype', 'image' => 'busybox']]],
     ]);
     $this->world->fake->lines["{$forgedPod['metadata']['uid']}/grype"] = [json_encode(['matches' => []])];
     ReconcileKubernetesInventory::run($this->world->cluster);
-    expect(SecurityScanService::reconcileScan($scan->fresh())->status)->toBe('failed');
+    expect(SecurityScanService::reconcileScan($scan->fresh())->status)->toBe(ImageScanStatus::Failed);
 
     $scan2 = SecurityScanService::scanWorkload($this->world->workload, $digest);
-    $grypeJob2 = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $scan2->grype_job_name, 'shop'));
-    $syftJob2 = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $scan2->syft_job_name, 'shop'));
-    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $scan2->grype_job_name, 'shop'), fn (array $j): array => [
+    $grypeJob2Name = $scan2->scanner_metadata['grype_job_name'];
+    $syftJob2Name = $scan2->scanner_metadata['syft_job_name'];
+    $grypeJob2 = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $grypeJob2Name, 'shop'));
+    $syftJob2 = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $syftJob2Name, 'shop'));
+    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $grypeJob2Name, 'shop'), fn (array $j): array => [
         ...$j,
         'status' => ['succeeded' => 1, 'conditions' => [['type' => 'Complete', 'status' => 'True']]],
     ]);
@@ -278,9 +285,9 @@ it('re-evaluates stale scans against current policy, prevents scan pod label for
         'apiVersion' => 'v1',
         'kind' => 'Pod',
         'metadata' => [
-            'name' => "{$scan2->grype_job_name}-pod",
+            'name' => "{$grypeJob2Name}-pod",
             'namespace' => 'shop',
-            'ownerReferences' => [['apiVersion' => 'batch/v1', 'kind' => 'Job', 'name' => $scan2->grype_job_name, 'uid' => $grypeJob2['metadata']['uid']]],
+            'ownerReferences' => [['apiVersion' => 'batch/v1', 'kind' => 'Job', 'name' => $grypeJob2Name, 'uid' => $grypeJob2['metadata']['uid']]],
         ],
         'spec' => ['containers' => [['name' => 'grype', 'image' => SecurityScanService::GRYPE_IMAGE]]],
     ]);
@@ -289,10 +296,11 @@ it('re-evaluates stale scans against current policy, prevents scan pod label for
     ];
     ReconcileKubernetesInventory::run($this->world->cluster);
     $reconciled = SecurityScanService::reconcileScan($scan2->fresh());
-    expect($reconciled->status)->toBe('passed');
+    expect($reconciled->status)->toBe(ImageScanStatus::Completed);
+    expect($reconciled->summary['gate_blocked'])->toBeFalse();
     expect($reconciled->sbom)->toBeNull();
 
-    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $scan2->syft_job_name, 'shop'), fn (array $j): array => [
+    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $syftJob2Name, 'shop'), fn (array $j): array => [
         ...$j,
         'status' => ['succeeded' => 1, 'conditions' => [['type' => 'Complete', 'status' => 'True']]],
     ]);
@@ -300,15 +308,15 @@ it('re-evaluates stale scans against current policy, prevents scan pod label for
         'apiVersion' => 'v1',
         'kind' => 'Pod',
         'metadata' => [
-            'name' => "{$scan2->syft_job_name}-pod",
+            'name' => "{$syftJob2Name}-pod",
             'namespace' => 'shop',
-            'ownerReferences' => [['apiVersion' => 'batch/v1', 'kind' => 'Job', 'name' => $scan2->syft_job_name, 'uid' => $syftJob2['metadata']['uid']]],
+            'ownerReferences' => [['apiVersion' => 'batch/v1', 'kind' => 'Job', 'name' => $syftJob2Name, 'uid' => $syftJob2['metadata']['uid']]],
         ],
         'spec' => ['containers' => [['name' => 'syft', 'image' => SecurityScanService::SYFT_IMAGE]]],
     ]);
-    $this->world->fake->lines["{$syftPod['metadata']['uid']}/syft"] = [json_encode(['spdxVersion' => 'SPDX-2.3', 'packages' => []])];
+    $this->world->fake->lines["{$syftPod['metadata']['uid']}/syft"] = [json_encode(['spdxVersion' => 'SPDX-2.3', 'packages' => [['SPDXID' => 'SPDXRef-pkg-1', 'name' => 'zlib', 'versionInfo' => '1.0']]])];
     ReconcileKubernetesInventory::run($this->world->cluster);
-    expect(SecurityScanService::reconcileScan($scan2->fresh())->sbom['spdxVersion'])->toBe('SPDX-2.3');
+    expect(SecurityScanService::reconcileScan($scan2->fresh())->sbom->packages[0]['name'])->toBe('zlib');
 
     SecurityScanService::updatePolicy($this->world->cluster, ['enabled' => true, 'block_deploy' => true, 'max_critical' => 0]);
     expect(fn () => SecurityScanService::enforceDeployGate($this->world->workload, $digest, 1))
@@ -342,7 +350,7 @@ it('re-evaluates stale scans against current policy, prevents scan pod label for
         'runner_token' => 'tok',
         'image' => 'evil/image:latest',
     ]);
-    $runnerJob = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $runner->job_name, GithubRunnerService::DEFAULT_NAMESPACE));
+    $runnerJob = $this->world->fake->get(new ObjectRef('batch/v1', 'Job', $runner->kubernetes_job_name, GithubRunnerService::DEFAULT_NAMESPACE));
     expect($runnerJob['spec']['template']['spec']['containers'][0]['image'])->toBe(GithubRunnerService::DEFAULT_IMAGE);
     expect($runnerJob['spec']['template']['spec']['containers'][0]['resources']['requests']['cpu'])->not->toBeEmpty();
 
@@ -355,12 +363,19 @@ it('re-evaluates stale scans against current policy, prevents scan pod label for
         'api_key' => 'ax-secret',
     ]);
     $fbCm = $this->world->fake->get(new ObjectRef('v1', 'ConfigMap', LogCollectorService::COLLECTOR_NAME.'-config', LogCollectorService::NAMESPACE));
+    $fbSecret = $this->world->fake->get(new ObjectRef('v1', 'Secret', LogCollectorService::COLLECTOR_NAME.'-secret', LogCollectorService::NAMESPACE));
     expect($fbCm['data']['fluent-bit.conf'])
-        ->toContain('Host api.axiom.co')
-        ->toContain('Port 443')
-        ->toContain('URI /v1/datasets/k8s-prod/ingest')
-        ->toContain('TLS On')
-        ->toContain('Header Authorization Bearer ${LOG_DRAIN_API_KEY}');
+        ->toContain('Host            ${AXIOM_DOMAIN}')
+        ->toContain('Port            443')
+        ->toContain('URI             /v1/ingest/${AXIOM_DATASET_NAME}')
+        ->toContain('tls On')
+        ->toContain('Header Authorization Bearer ${AXIOM_API_KEY}');
+    expect($fbSecret['stringData'])
+        ->toMatchArray([
+            'AXIOM_DOMAIN' => 'api.axiom.co',
+            'AXIOM_DATASET_NAME' => 'k8s-prod',
+            'AXIOM_API_KEY' => 'ax-secret',
+        ]);
 
     $db = CreateDatabase::run($this->world->user, $this->world->environment, $this->world->cluster, 'shop', 'postgresql', ['name' => 'logs-pg']);
     $dbPod = $this->world->fake->put([
@@ -471,17 +486,18 @@ it('re-evaluates stale scans against current policy, prevents scan pod label for
     $this->world->workload->update(['image' => 'ghcr.io/acme/web:1.0', 'registry_credential_id' => $reg->id]);
     $privDigest = 'sha256:'.str_repeat('d', 64);
     $scanPriv = SecurityScanService::scanWorkload($this->world->workload->fresh(), $privDigest);
-    $pullSecretName = 'coolify-scan-pull-'.substr($scanPriv->grype_job_name, strlen('coolify-grype-'));
+    $privGrypeJobName = $scanPriv->scanner_metadata['grype_job_name'];
+    $pullSecretName = 'coolify-scan-pull-'.substr($privGrypeJobName, strlen('coolify-grype-'));
     $pullSecret = $this->world->fake->get(new ObjectRef('v1', 'Secret', $pullSecretName, 'shop'));
     expect($pullSecret['type'])->toBe('kubernetes.io/dockerconfigjson');
     expect($pullSecret['metadata']['ownerReferences'][0]['kind'])->toBe('Job');
-    expect($pullSecret['metadata']['ownerReferences'][0]['name'])->toBe($scanPriv->grype_job_name);
+    expect($pullSecret['metadata']['ownerReferences'][0]['name'])->toBe($privGrypeJobName);
 
-    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $scanPriv->grype_job_name, 'shop'), fn (array $j): array => [
+    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $privGrypeJobName, 'shop'), fn (array $j): array => [
         ...$j,
         'status' => ['failed' => 1, 'conditions' => [['type' => 'Failed', 'status' => 'True']]],
     ]);
-    expect(SecurityScanService::reconcileScan($scanPriv->fresh())->status)->toBe('failed');
+    expect(SecurityScanService::reconcileScan($scanPriv->fresh())->status)->toBe(ImageScanStatus::Failed);
     expect(fn () => $this->world->fake->get(new ObjectRef('v1', 'Secret', $pullSecretName, 'shop')))
         ->toThrow(KubernetesException::class);
 
@@ -491,6 +507,23 @@ it('re-evaluates stale scans against current policy, prevents scan pod label for
         'max_critical' => 0,
         'ignored_cves' => ['CVE-2026-5555'],
     ]);
-    $scan2->update(['status' => 'blocked']);
+    $scan2->update(['summary' => [...($scan2->summary ?? []), 'gate_blocked' => true]]);
     SecurityScanService::enforceDeployGate($this->world->workload->fresh(), $digest, 1);
+
+    expect(ImageScanPolicy::query()->where('scope_type', $this->world->cluster->getMorphClass())->where('scope_id', $this->world->cluster->id)->exists())->toBeTrue();
+    expect(ImageScanIgnore::query()->where('resource_type', $this->world->cluster->getMorphClass())->where('resource_id', $this->world->cluster->id)->where('vulnerability_id', 'CVE-2026-5555')->exists())->toBeTrue();
+
+    $attachedServer = ClusterServerService::attach($this->world->cluster, [
+        'name' => 'cis-node-1',
+        'ip' => '198.51.100.88',
+        'role' => 'worker',
+        'node_name' => 'node-1',
+    ]);
+    ServerSecurityPatchService::readHostSecurityAudit($this->world->cluster);
+    $hostScan = ServerHostScan::query()->where('kubernetes_server_id', $attachedServer->id)->first();
+    expect($hostScan)->not->toBeNull();
+    expect($hostScan->summary['cis_pass'])->toBe(42);
+    expect($db->statusSummary())->toBe('exited');
+    $db->update(['status' => 'running']);
+    expect($db->statusSummary())->toBe('running:healthy');
 });

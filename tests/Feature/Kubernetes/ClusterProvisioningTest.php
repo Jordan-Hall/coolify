@@ -202,7 +202,7 @@ it('attaches, validates via SSH runner, configures, host-key-manages, security-p
         'packages' => ['openssl', 'linux-image-generic'],
     ])->assertOk()->json();
     expect($patched['status'])->toBe('validated');
-    expect($patched['security_audit']['last_patched_packages'])->toBe(['openssl', 'linux-image-generic']);
+    expect($patched['settings']['patch_state']['last_patched_packages'])->toBe(['openssl', 'linux-image-generic']);
     expect($this->sshState->patched)->toHaveCount(1);
     expect(data_get($this->world->fake->get(new ObjectRef('v1', 'Node', 'node-1')), 'spec.unschedulable', false))->toBeFalse();
 

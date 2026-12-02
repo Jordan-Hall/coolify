@@ -6,7 +6,7 @@ use App\Actions\Kubernetes\DeployWorkload;
 use App\Actions\Kubernetes\ManageVolume;
 use App\Actions\Kubernetes\ReconcileKubernetesInventory;
 use App\Actions\Kubernetes\SwitchMaintenance;
-use App\Enums\KubernetesDeploymentStatus as Status;
+use App\Enums\ApplicationDeploymentStatus as Status;
 use App\Jobs\Kubernetes\DeployKubernetesWorkloadJob;
 use App\Models\Environment;
 use App\Models\InstanceSettings;
@@ -56,7 +56,7 @@ beforeEach(function () {
 
             return ! $deployment->refresh()->status->isActive();
         }, 240);
-        expect($deployment->status)->toBe(Status::Finished, "{$deployment->stage->value}: {$deployment->message}");
+        expect($deployment->status)->toBe(Status::FINISHED, "{$deployment->stage->value}: {$deployment->message}");
     };
     $this->host = "$world->namespace.example.com";
     $this->node = fn (string $command) => Process::timeout(600)->run(getenv('KUBERNETES_CONTRACT_NODE_SSH').' '.escapeshellarg($command))->output();
@@ -146,7 +146,7 @@ it('puts the version before back, and serves its port and the new one until the 
 
         return ! $next->refresh()->status->isActive();
     }, 60);
-    expect($next->status)->toBe(Status::Cancelled)->and($next->message)->toContain('The version before it is back')
+    expect($next->status)->toBe(Status::CANCELLED_BY_USER)->and($next->message)->toContain('The version before it is back')
         ->and($world->kubectl(['get', 'service', 'web', '-n', $world->namespace, '-o', 'jsonpath={.spec.ports[*].port}']))->toBe('8080');
     ($this->finish)(DeployWorkload::restart($workload->fresh(), $this->user));
     expect($world->kubectl(['get', 'service', 'web', '-n', $world->namespace, '-o', 'jsonpath={.spec.ports[*].port}']))->toBe('8080');
@@ -170,5 +170,5 @@ it('brings an application with an autoscaler back when its stop is cancelled', f
 
         return ! $stop->refresh()->status->isActive();
     }, 60);
-    expect($stop->status)->toBe(Status::Cancelled)->and($replicas())->toBe('2');
+    expect($stop->status)->toBe(Status::CANCELLED_BY_USER)->and($replicas())->toBe('2');
 });

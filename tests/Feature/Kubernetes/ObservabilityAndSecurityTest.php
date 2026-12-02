@@ -1,13 +1,14 @@
 <?php
 
 use App\Actions\Kubernetes\ReconcileKubernetesInventory;
+use App\Enums\ImageScanStatus;
 use App\Models\DnsProviderZone;
 use App\Models\InstanceSettings;
 use App\Models\IntegrationToken;
 use App\Models\Team;
+use App\Services\CloudflareTunnelService;
 use App\Services\Kubernetes\Data\ObjectRef;
 use App\Services\Kubernetes\KubernetesException;
-use App\Services\Kubernetes\Observability\CloudflareTunnelService;
 use App\Services\Kubernetes\Observability\ClusterDnsService;
 use App\Services\Kubernetes\Observability\ClusterIngressService;
 use App\Services\Kubernetes\Observability\ClusterMetricsService;
@@ -186,17 +187,18 @@ it('runs Grype and Syft Jobs by immutable running digest, parses real job logs, 
     $listed = ($this->api)('GET', "/api/v1/kubernetes/applications/{$this->world->workload->uuid}/vulnerabilities")->assertOk()->json();
     expect($listed[0]['status'])->toBe('passed');
     expect($listed[0]['critical_count'])->toBe(0);
-    expect($listed[0]['sbom']['spdxVersion'])->toBe('SPDX-2.3');
+    expect($listed[0]['sbom']['packages'][0]['name'])->toBe('openssl');
 
     SecurityScanService::enforceDeployGate($this->world->workload, $digest, 1);
 
     $badDigest = 'sha256:'.str_repeat('b', 64);
     $badScan = SecurityScanService::scanWorkload($this->world->workload, $badDigest);
-    ($this->completeScanJobs)($badScan->grype_job_name, $badScan->syft_job_name, [
+    ($this->completeScanJobs)($badScan->scanner_metadata['grype_job_name'], $badScan->scanner_metadata['syft_job_name'], [
         ['vulnerability' => ['id' => 'CVE-2026-9999', 'severity' => 'Critical'], 'artifact' => ['name' => 'curl', 'version' => '8.0']],
     ]);
     $reconciled = SecurityScanService::reconcileScan($badScan);
-    expect($reconciled->status)->toBe('blocked');
+    expect($reconciled->status)->toBe(ImageScanStatus::Completed);
+    expect($reconciled->summary['gate_blocked'])->toBeTrue();
     expect(fn () => SecurityScanService::enforceDeployGate($this->world->workload, $badDigest, 1))
         ->toThrow(KubernetesException::class, 'security gate');
     SecurityScanService::enforceDeployGate($this->world->workload, $badDigest, 0);
@@ -224,11 +226,11 @@ it('configures Alloy/Fluent Bit log collectors, cloudflared tunnels, DNS records
         'token' => 'cf-tunnel-secret-token',
         'replicas' => 2,
     ])->assertCreated()->assertJsonPath('enabled', true);
-    $tunnelDep = $this->world->fake->get(new ObjectRef('apps/v1', 'Deployment', CloudflareTunnelService::DEPLOYMENT_NAME, CloudflareTunnelService::NAMESPACE));
+    $tunnelDep = $this->world->fake->get(new ObjectRef('apps/v1', 'Deployment', CloudflareTunnelService::KUBERNETES_DEPLOYMENT_NAME, CloudflareTunnelService::KUBERNETES_NAMESPACE));
     expect($tunnelDep['spec']['replicas'])->toBe(2);
     expect($tunnelDep['spec']['template']['spec']['containers'][0]['image'])->toBe(CloudflareTunnelService::CLOUDFLARED_IMAGE);
     ($this->api)('POST', "/api/v1/kubernetes/{$this->world->cluster->uuid}/cloudflare-tunnel/disable")->assertOk()->assertJsonPath('enabled', false);
-    expect(fn () => $this->world->fake->get(new ObjectRef('apps/v1', 'Deployment', CloudflareTunnelService::DEPLOYMENT_NAME, CloudflareTunnelService::NAMESPACE)))->toThrow(KubernetesException::class);
+    expect(fn () => $this->world->fake->get(new ObjectRef('apps/v1', 'Deployment', CloudflareTunnelService::KUBERNETES_DEPLOYMENT_NAME, CloudflareTunnelService::KUBERNETES_NAMESPACE)))->toThrow(KubernetesException::class);
 
     $this->world->workload->update(['domain_routes' => [['domain' => 'https://app.example.test', 'port' => 80]]]);
     ($this->api)('POST', "/api/v1/kubernetes/applications/{$this->world->workload->uuid}/dns", [

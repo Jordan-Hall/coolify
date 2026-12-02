@@ -1,6 +1,6 @@
 <?php
 
-use App\Enums\KubernetesDeploymentStatus;
+use App\Enums\ApplicationDeploymentStatus;
 use App\Models\Environment;
 use App\Models\EnvironmentVariable;
 use App\Models\KubernetesCluster;
@@ -107,7 +107,7 @@ test('a spec survives being kept, and is kept encrypted', function () {
 
 test('a change since the last deployment shows', function () {
     expect($this->workload->isConfigurationChanged())->toBeFalse();
-    ($this->deployment)(['status' => KubernetesDeploymentStatus::Finished]);
+    ($this->deployment)(['status' => ApplicationDeploymentStatus::FINISHED]);
     expect($this->workload->fresh()->isConfigurationChanged())->toBeFalse();
 
     ($this->variable)([]);

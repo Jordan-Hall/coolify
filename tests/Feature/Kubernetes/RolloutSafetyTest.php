@@ -8,8 +8,8 @@ use App\Actions\Kubernetes\ReconcileKubernetesInventory;
 use App\Actions\Kubernetes\RunWorkloadCommand;
 use App\Actions\Kubernetes\SaveWorkload;
 use App\Actions\Kubernetes\SwitchMaintenance;
+use App\Enums\ApplicationDeploymentStatus as Status;
 use App\Enums\KubernetesDeploymentStage as Stage;
-use App\Enums\KubernetesDeploymentStatus as Status;
 use App\Jobs\Kubernetes\DeployKubernetesWorkloadJob;
 use App\Models\Environment;
 use App\Models\InstanceSettings;
@@ -101,7 +101,7 @@ it('restarts the version that runs when the restart begins', function () {
     $restart = DeployWorkload::restart($world->workload->fresh(), $world->user);
     $world->finish($active);
     $world->finish($restart);
-    expect($restart->status)->toBe(Status::Finished)->and($restart->image)->toBe('nginx:2')
+    expect($restart->status)->toBe(Status::FINISHED)->and($restart->image)->toBe('nginx:2')
         ->and($world->get('Deployment', 'web')['spec']['template']['spec']['containers'][0]['image'])->toBe('nginx:2')
         ->and($world->get('Deployment', 'web')['spec']['template']['metadata']['annotations']['coolify.io/restarts'])->toBe('1');
 });
@@ -114,7 +114,7 @@ it('lets a stop join a deployment that waits, and keeps its version', function (
     expect(DeployWorkload::stop($world->workload->fresh(), $world->user)->is($waiting))->toBeTrue();
     $world->finish($active);
     $world->finish($waiting);
-    expect($waiting->status)->toBe(Status::Finished)->and($world->workload->deployed()->image)->toBe('nginx:3')
+    expect($waiting->status)->toBe(Status::FINISHED)->and($world->workload->deployed()->image)->toBe('nginx:3')
         ->and($world->get('Deployment', 'web')['spec']['replicas'])->toBe(0);
     $world->finish(DeployWorkload::start($world->workload->fresh(), $world->user));
     expect($world->get('Deployment', 'web')['spec']['replicas'])->toBe(1)
@@ -136,13 +136,13 @@ it('serves the old port and the new one until every pod is new', function () {
     $world->step($deployment);
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Running);
+    expect($deployment->refresh()->status)->toBe(Status::IN_PROGRESS);
     $world->pods(replicas: 2, updated: 1);
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Running)->and(($this->port)())->toContain(8080, 9090);
+    expect($deployment->refresh()->status)->toBe(Status::IN_PROGRESS)->and(($this->port)())->toContain(8080, 9090);
     $world->pods();
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and(($this->port)())->toBe([8080])->and(($this->policyPorts)())->not->toContain(9090);
+    expect($deployment->refresh()->status)->toBe(Status::CANCELLED_BY_USER)->and(($this->port)())->toBe([8080])->and(($this->policyPorts)())->not->toContain(9090);
 });
 
 it('closes the ports of a version that did not stay, also when its pods do not go', function () {
@@ -157,7 +157,7 @@ it('closes the ports of a version that did not stay, also when its pods do not g
     $world->fake->change($world->ref('Deployment', 'web'), fn (array $live): array => array_replace_recursive($live, ['status' => ['observedGeneration' => 0]]));
     $this->travel(11)->minutes();
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and(($this->port)())->toBe([80]);
+    expect($deployment->refresh()->status)->toBe(Status::CANCELLED_BY_USER)->and(($this->port)())->toBe([80]);
 });
 
 it('closes a published port when a first deployment is cancelled', function () {
@@ -166,7 +166,7 @@ it('closes a published port when a first deployment is cancelled', function () {
     expect($world->get('Service', 'web-public'))->not->toBeNull()->and(count($world->get('NetworkPolicy', 'web')['spec']['ingress']))->toBe(3);
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($world->get('Service', 'web-public'))->toBeNull()
+    expect($deployment->refresh()->status)->toBe(Status::CANCELLED_BY_USER)->and($world->get('Service', 'web-public'))->toBeNull()
         ->and(count($world->get('NetworkPolicy', 'web')['spec']['ingress']))->toBe(1);
 });
 
@@ -182,7 +182,7 @@ it('closes the ports of a version that did not stay when the version before cann
         'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($deployment->message)->toContain('could not be put back')
+    expect($deployment->refresh()->status)->toBe(Status::CANCELLED_BY_USER)->and($deployment->message)->toContain('could not be put back')
         ->and($world->get('Service', 'web-public'))->toBeNull()->and(($this->port)())->toBe([80])->and(($this->policyPorts)())->not->toContain(9090);
 });
 
@@ -199,7 +199,7 @@ it('closes the ports also when its Job cannot be removed, and says what could no
         'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Cancelled);
+    expect($deployment->refresh()->status)->toBe(Status::CANCELLED_BY_USER);
     $kind === 'Service'
         ? expect($deployment->message)->toContain('Who reaches its pods could not be put back: No Service.')
         : expect($world->get('Service', 'web-public'))->toBeNull();
@@ -216,10 +216,10 @@ it('tries again when the ports cannot be closed yet', function () {
     $world->gateway->refuseAct = fn (ObjectRef $ref): ?KubernetesException => $ref->kind === 'Service' ? new KubernetesException(ErrorCode::Unreachable, 'Away.') : null;
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Running);
+    expect($deployment->refresh()->status)->toBe(Status::IN_PROGRESS);
     $world->gateway->refuseAct = null;
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($world->get('Service', 'web-public'))->toBeNull();
+    expect($deployment->refresh()->status)->toBe(Status::CANCELLED_BY_USER)->and($world->get('Service', 'web-public'))->toBeNull();
 });
 
 it('keeps what the pods of a version that could not be taken back start with, and gives them the password of before', function (bool $isRefused) {
@@ -241,7 +241,7 @@ it('keeps what the pods of a version that could not be taken back start with, an
     }
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($new)->not->toBe([])->and($middleware)->not->toBe($isRefused ? [] : null);
+    expect($deployment->refresh()->status)->toBe(Status::CANCELLED_BY_USER)->and($new)->not->toBe([])->and($middleware)->not->toBe($isRefused ? [] : null);
     foreach ($new as $name) {
         expect($world->get('Secret', $name))->not->toBeNull();
     }
@@ -260,7 +260,7 @@ it('keeps a guard that came with a version that could not be taken back', functi
         'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and(json_encode($world->get('Middleware', $name)))->toContain($content);
+    expect($deployment->refresh()->status)->toBe(Status::CANCELLED_BY_USER)->and(json_encode($world->get('Middleware', $name)))->toContain($content);
     expect(json_encode($world->get('Ingress', 'web')))->toContain("shop-$name@");
 })->with([
     'a password' => [['is_http_basic_auth_enabled' => true, 'http_basic_auth_username' => 'sam', 'http_basic_auth_password' => 'open sesame'], 'web-auth', 'basicAuth'],
@@ -276,7 +276,7 @@ it('lets in who both versions let in when a version cannot be taken back', funct
         'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Cancelled);
+    expect($deployment->refresh()->status)->toBe(Status::CANCELLED_BY_USER);
     $stays === null ? expect($world->names('Ingress'))->toBe([]) : expect($world->get('Middleware', 'web-ips')['spec']['ipAllowList']['sourceRange'])->toEqualCanonicalizing($stays);
 })->with([
     'wider' => [['10.1.2.0/24'], ['10.0.0.0/8'], ['10.1.2.0/24']],
@@ -298,7 +298,7 @@ it('does not bring a password back that was changed', function () {
         'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($new)->not->toBe($old)
+    expect($deployment->refresh()->status)->toBe(Status::CANCELLED_BY_USER)->and($new)->not->toBe($old)
         ->and(password_verify('changed', explode(':', base64_decode($new), 2)[1]))->toBeTrue()
         ->and($world->get('Secret', 'web-auth')['data']['users'])->toBe($new);
 });
@@ -322,7 +322,7 @@ it('keeps the guards that the domains had already, and the maintenance page does
         $world->pods();
     }
     $guards = fn (): array => [$world->get('Secret', 'web-auth')['data']['users'] ?? null, $world->get('Middleware', 'web-ips')['spec']['ipAllowList']['sourceRange'] ?? null];
-    expect($deployment->status)->toBe(Status::Cancelled)->and(password_verify('changed', explode(':', base64_decode($new), 2)[1]))->toBeTrue()
+    expect($deployment->status)->toBe(Status::CANCELLED_BY_USER)->and(password_verify('changed', explode(':', base64_decode($new), 2)[1]))->toBeTrue()
         ->and($guards())->toBe([$new, ['10.1.0.0/16']]);
     SwitchMaintenance::run($world->workload->refresh(), true);
     SwitchMaintenance::run($world->workload->refresh(), false);
@@ -348,7 +348,7 @@ it('serves no domain when the two versions let in nobody in common, however ofte
         $world->step($deployment);
         $world->pods();
     }
-    expect($deployment->status)->toBe(Status::Cancelled)->and($world->names('Ingress'))->toBe([]);
+    expect($deployment->status)->toBe(Status::CANCELLED_BY_USER)->and($world->names('Ingress'))->toBe([]);
 });
 
 it('keeps no revoked guard in the version that stays, when a domain cannot be taken away', function (ErrorCode $code, bool $late) {
@@ -402,7 +402,7 @@ it('serves no domain when its ingress cannot ask for the password that the later
         'spec' => ['template' => ['spec' => ['containers' => [['name' => 'app', 'image' => 'nginx:hand']]]]]], 'somebody', force: true);
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($world->names('Ingress'))->toBe([]);
+    expect($deployment->refresh()->status)->toBe(Status::CANCELLED_BY_USER)->and($world->names('Ingress'))->toBe([]);
 });
 
 it('has no open port where who may call it is refused', function () {
@@ -419,7 +419,7 @@ it('has no open port where who may call it is refused', function () {
     }
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($deployment->message)->toContain('Who reaches its pods could not be put back')
+    expect($deployment->refresh()->status)->toBe(Status::CANCELLED_BY_USER)->and($deployment->message)->toContain('Who reaches its pods could not be put back')
         ->and($world->get('Service', 'web-public'))->toBeNull();
 });
 
@@ -429,7 +429,7 @@ it('closes the ports of a cancelled first deployment when its domain cannot be r
     $world->gateway->refuseAct = fn (ObjectRef $ref): ?KubernetesException => in_array($ref->kind, ['Ingress', 'IngressRoute', 'Job'], true) ? new KubernetesException(ErrorCode::Forbidden, 'No.') : null;
     DeployWorkload::cancel($deployment->refresh());
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Cancelled)->and($world->get('Service', 'web-public'))->toBeNull()
+    expect($deployment->refresh()->status)->toBe(Status::CANCELLED_BY_USER)->and($world->get('Service', 'web-public'))->toBeNull()
         ->and(count($world->get('NetworkPolicy', 'web')['spec']['ingress']))->toBe(1);
 });
 
@@ -517,19 +517,19 @@ it('puts the version before back when a worker breaks, and gives up when that br
     $world->step($deployment);
     $job = new DeployKubernetesWorkloadJob($deployment);
     $job->failed(new RuntimeException('It broke.'));
-    expect($deployment->refresh()->status)->toBe(Status::Running)->and($deployment->ending)->toBe(Status::Failed);
+    expect($deployment->refresh()->status)->toBe(Status::IN_PROGRESS)->and($deployment->ending)->toBe(Status::FAILED);
     Queue::assertPushed(DeployKubernetesWorkloadJob::class, fn ($pushed): bool => $pushed->deployment->is($deployment));
     $world->step($deployment);
     $world->pods();
     $world->step($deployment);
-    expect($deployment->refresh()->status)->toBe(Status::Failed)
+    expect($deployment->refresh()->status)->toBe(Status::FAILED)
         ->and($world->get('Deployment', 'web')['spec']['template']['spec']['containers'][0]['image'])->toBe($world->workload->image);
 
     $world->until($deployment = ($this->deploy)('nginx:3'), 'start');
     $job = new DeployKubernetesWorkloadJob($deployment);
     $job->failed(null);
     $job->failed(null);
-    expect($deployment->refresh()->status)->toBe(Status::Failed)->and($deployment->active_workload_id)->toBeNull();
+    expect($deployment->refresh()->status)->toBe(Status::FAILED)->and($deployment->active_workload_id)->toBeNull();
 });
 
 describe('an adopted application', function () {
@@ -549,7 +549,7 @@ describe('an adopted application', function () {
         expect($world->get('Deployment', 'old')['spec']['template']['spec']['containers'][0]['image'])->toBe('nginx:2');
         $deployment->update(['applied_generation' => null]);
         $world->step($deployment);
-        expect($deployment->refresh()->message)->toBeNull()->and($deployment->status)->toBe(Status::Running)
+        expect($deployment->refresh()->message)->toBeNull()->and($deployment->status)->toBe(Status::IN_PROGRESS)
             ->and($deployment->applied_generation)->not->toBeNull();
     });
 
@@ -573,7 +573,7 @@ describe('domains of another team', function () {
         $world = ($this->make)(['domain_routes' => [($this->route)($mine)], 'www_redirect' => $redirect]);
         ($this->rival)(['domain_routes' => [($this->route)($theirs)], 'www_redirect' => $theirRedirect]);
         $deployment = $world->finish(($this->deploy)());
-        expect($deployment->status)->toBe(Status::Failed)->and($deployment->message)->toContain('Another application of this cluster has the domain')
+        expect($deployment->status)->toBe(Status::FAILED)->and($deployment->message)->toContain('Another application of this cluster has the domain')
             ->and($world->names('Ingress'))->toBe([]);
     })->with([
         'mine redirects theirs' => ['www.example.com', 'www', 'example.com', 'both'],
