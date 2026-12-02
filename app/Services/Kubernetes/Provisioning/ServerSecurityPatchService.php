@@ -25,9 +25,12 @@ final class ServerSecurityPatchService
 
     public const string KUBE_BENCH_IMAGE = 'aquasec/kube-bench:v0.9.2';
 
+    public const string KUBE_BENCH_DELIMITER = '---COOLIFY_KUBE_BENCH_RUN---';
+
     /** @return list<array<string, mixed>> */
     public static function deployHostSecurityCollector(KubernetesCluster $cluster): array
     {
+        $delimiter = self::KUBE_BENCH_DELIMITER;
         $manifests = [
             [
                 'apiVersion' => 'v1',
@@ -53,7 +56,7 @@ final class ServerSecurityPatchService
                                 'name' => 'security-collector',
                                 'image' => self::KUBE_BENCH_IMAGE,
                                 'command' => ['/bin/sh', '-ec'],
-                                'args' => ['while true; do kube-bench run --json || true; sleep 86400; done'],
+                                'args' => ["while true; do echo '{$delimiter}'; kube-bench run --json || true; sleep 86400; done"],
                                 'volumeMounts' => [
                                     ['name' => 'etc-kubernetes', 'mountPath' => '/etc/kubernetes', 'readOnly' => true],
                                     ['name' => 'var-lib-kubelet', 'mountPath' => '/var/lib/kubelet', 'readOnly' => true],
@@ -96,7 +99,8 @@ final class ServerSecurityPatchService
         foreach ($pods as $pod) {
             try {
                 $page = $gateway->logs($cluster, new Container($pod->namespace, $pod->name, $pod->uid, 'security-collector', (int) $cluster->team_id), 20000);
-                $decoded = json_decode(implode("\n", array_map(fn (LogLine $l): string => $l->text, $page->lines)), true);
+                $rawLog = implode("\n", array_map(fn (LogLine $l): string => $l->text, $page->lines));
+                $decoded = self::parseLastJsonDocument($rawLog);
                 $totals = is_array($decoded['Totals'] ?? null) ? $decoded['Totals'] : [];
                 $results[] = [
                     'pod' => $pod->name,
@@ -106,7 +110,7 @@ final class ServerSecurityPatchService
                         'warn' => (int) ($totals['total_warn'] ?? 0),
                         'info' => (int) ($totals['total_info'] ?? 0),
                     ],
-                    'raw' => is_array($decoded) ? $decoded : null,
+                    'raw' => $decoded,
                 ];
             } catch (KubernetesException) {
             }
@@ -116,7 +120,7 @@ final class ServerSecurityPatchService
     }
 
     /** @param list<string> $packages */
-    public static function patchOneDrainedServer(KubernetesServer $server, array $packages = []): KubernetesServer
+    public static function patchOneDrainedServer(KubernetesServer $server, array $packages = [], int $pollIntervalMicros = 500_000): KubernetesServer
     {
         ClusterServerService::assertValidHostAndUser((string) $server->ip, (string) $server->user);
         foreach ($packages as $pkg) {
@@ -130,18 +134,26 @@ final class ServerSecurityPatchService
             throw new KubernetesException(ErrorCode::Refused, 'Server has no linked Kubernetes node_name; cannot safely drain before patching.');
         }
 
-        $previousStatus = in_array($server->status, ['draining', 'patching'], true) ? 'validated' : ($server->status ?: 'validated');
+        $previousAudit = is_array($server->security_audit) ? $server->security_audit : [];
+        $retryingFromUncordonError = $server->status === 'error' && filled($previousAudit['uncordon_error'] ?? null);
+        $previousStatus = in_array($server->status, ['draining', 'patching', 'error'], true) ? 'validated' : ($server->status ?: 'validated');
 
         DB::transaction(function () use ($server): void {
             KubernetesCluster::query()->whereKey($server->kubernetes_cluster_id)->lockForUpdate()->firstOrFail();
 
-            $busy = KubernetesServer::query()
+            $busyOther = KubernetesServer::query()
                 ->where('kubernetes_cluster_id', $server->kubernetes_cluster_id)
+                ->where('id', '!=', $server->id)
+                ->whereIn('status', ['draining', 'patching', 'error'])
+                ->exists();
+
+            $busySelf = KubernetesServer::query()
+                ->whereKey($server->id)
                 ->whereIn('status', ['draining', 'patching'])
                 ->exists();
 
-            if ($busy) {
-                throw new KubernetesException(ErrorCode::Conflict, 'Another server in this cluster is currently draining or patching; only one server may be patched at a time.');
+            if ($busyOther || $busySelf) {
+                throw new KubernetesException(ErrorCode::Conflict, 'Another server in this cluster is currently draining, patching, or in an unresolved error state; only one server may be patched at a time.');
             }
 
             KubernetesServer::query()->whereKey($server->id)->update(['status' => 'draining']);
@@ -151,7 +163,7 @@ final class ServerSecurityPatchService
         $gateway = app(KubernetesGateway::class);
         $nodeRef = new ObjectRef('v1', 'Node', $nodeName);
         $nodeUid = '';
-        $cordonedByUs = false;
+        $cordonedByUs = $retryingFromUncordonError;
         $evictedPods = [];
 
         try {
@@ -167,7 +179,9 @@ final class ServerSecurityPatchService
                 $cordonedByUs = true;
             }
 
-            ReconcileKubernetesInventory::run($server->cluster);
+            if (! ReconcileKubernetesInventory::run($server->cluster)) {
+                throw new KubernetesException(ErrorCode::Conflict, 'Cluster inventory reconciliation is busy; retry server drain once idle.');
+            }
 
             $pods = KubernetesObject::query()
                 ->where('kubernetes_cluster_id', $server->kubernetes_cluster_id)
@@ -197,13 +211,14 @@ final class ServerSecurityPatchService
                 }
 
                 $podUid = (string) ($livePod['metadata']['uid'] ?? $podObj->uid);
+                $graceSeconds = max(1, min(120, (int) ($livePod['spec']['terminationGracePeriodSeconds'] ?? 30)));
                 try {
                     $gateway->act($server->cluster, $podRef, $podUid, Action::evict());
                 } catch (KubernetesException $e) {
                     throw new KubernetesException(ErrorCode::Conflict, "Drain aborted before patching: pod {$podObj->namespace}/{$podObj->name} could not be evicted ({$e->getMessage()}).");
                 }
 
-                self::verifyPodTerminated($gateway, $server->cluster, $podRef, $nodeName, $podUid);
+                self::verifyPodTerminated($gateway, $server->cluster, $podRef, $nodeName, $podUid, $graceSeconds + 5, $pollIntervalMicros);
                 $evictedPods[] = "{$podObj->namespace}/{$podObj->name}";
             }
 
@@ -215,10 +230,12 @@ final class ServerSecurityPatchService
                 $cordonedByUs = false;
             }
 
+            $audit = is_array($server->security_audit) ? $server->security_audit : [];
+            unset($audit['uncordon_error']);
             $server->update([
                 'status' => 'validated',
                 'last_patched_at' => now(),
-                'security_audit' => array_merge(is_array($server->security_audit) ? $server->security_audit : [], [
+                'security_audit' => array_merge($audit, [
                     'last_patched_packages' => $patchResult['patched_packages'],
                     'evicted_pods' => $evictedPods,
                     'pending_updates' => $patchResult['pending_updates'],
@@ -259,14 +276,62 @@ final class ServerSecurityPatchService
         }
     }
 
+    /** @return ?array<string, mixed> */
+    private static function parseLastJsonDocument(string $rawLog): ?array
+    {
+        $rawLog = trim($rawLog);
+        if ($rawLog === '') {
+            return null;
+        }
+
+        if (str_contains($rawLog, self::KUBE_BENCH_DELIMITER)) {
+            $segments = array_reverse(explode(self::KUBE_BENCH_DELIMITER, $rawLog));
+            foreach ($segments as $segment) {
+                $decoded = json_decode(trim($segment), true);
+                if (is_array($decoded)) {
+                    return $decoded;
+                }
+            }
+        }
+
+        $direct = json_decode($rawLog, true);
+        if (is_array($direct)) {
+            return $direct;
+        }
+
+        $lines = array_reverse(array_values(array_filter(array_map('trim', explode("\n", $rawLog)))));
+        foreach ($lines as $line) {
+            $decoded = json_decode($line, true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+
+        $pos = strlen($rawLog);
+        while (($pos = strrpos(substr($rawLog, 0, $pos), '{')) !== false) {
+            $decoded = json_decode(substr($rawLog, $pos), true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+
+        return null;
+    }
+
     private static function verifyPodTerminated(
         KubernetesGateway $gateway,
         KubernetesCluster $cluster,
         ObjectRef $podRef,
         string $nodeName,
         string $podUid,
+        int $waitSeconds,
+        int $pollIntervalMicros,
     ): void {
-        for ($attempt = 0; $attempt < 10; $attempt++) {
+        $interval = max(1_000, $pollIntervalMicros);
+        $maxAttempts = max(1, (int) ceil(($waitSeconds * 1_000_000) / $interval));
+        $deadline = microtime(true) + $waitSeconds;
+
+        for ($attempt = 0; $attempt < $maxAttempts; $attempt++) {
             try {
                 $current = $gateway->read($cluster, $podRef);
             } catch (KubernetesException $e) {
@@ -283,9 +348,10 @@ final class ServerSecurityPatchService
                 return;
             }
 
-            if ($attempt < 9) {
-                usleep(200_000);
+            if (microtime(true) >= $deadline || $attempt + 1 >= $maxAttempts) {
+                break;
             }
+            usleep($interval);
         }
 
         throw new KubernetesException(ErrorCode::Conflict, "Drain aborted before patching: pod {$podRef->namespace}/{$podRef->name} remained active on node {$nodeName} after eviction.");

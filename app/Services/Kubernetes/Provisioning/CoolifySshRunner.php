@@ -52,6 +52,9 @@ SH;
         }
 
         $hostKey = $this->resolveTrustedHostKey($server, requireExistingPin: $server->host_key_check_mode === 'strict');
+        if ($server->host_key_check_mode === 'accept-new' && blank($server->ssh_host_key_fingerprint)) {
+            $server->update(['ssh_host_key_fingerprint' => $hostKey['fingerprint']]);
+        }
 
         $pkgArgs = implode(' ', array_map('escapeshellarg', $packages));
         $sudo = $server->user === 'root' ? '' : 'sudo -n ';

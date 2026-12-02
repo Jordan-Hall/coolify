@@ -64,14 +64,15 @@ final class ClusterDnsService
                     ->where('resource_type', $workload->getMorphClass())
                     ->where('resource_id', $workload->getKey()))
                 ->get();
-            foreach ($stale as $oldRecord) {
-                $cleanup->release($oldRecord, [[$workload->getMorphClass(), $workload->getKey()]], true);
-            }
 
             try {
-                $provider->createRecord($zone, $hostname, $target, $workload, proxied: false, roundRobin: false);
+                $provider->createRecord($zone, $hostname, $target, $workload, proxied: false, roundRobin: true);
             } catch (Throwable $e) {
                 throw new KubernetesException(ErrorCode::Unreachable, "DNS provider sync failed for {$hostname}: {$e->getMessage()}");
+            }
+
+            foreach ($stale as $oldRecord) {
+                $cleanup->release($oldRecord, [[$workload->getMorphClass(), $workload->getKey()]], true);
             }
 
             $records[] = KubernetesDnsRecord::updateOrCreate(

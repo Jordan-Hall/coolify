@@ -26,7 +26,11 @@ final class ClusterLayerService
             ->where('kubernetes_cluster_id', $cluster->id)
             ->where('layer', $layer)
             ->first();
-        $previousNamespace = is_array($existing?->config) ? ($existing->config['namespace'] ?? null) : null;
+        $previousConfig = is_array($existing?->config) ? $existing->config : [];
+        $previousNamespace = $previousConfig['namespace'] ?? null;
+        if (! $enabled && $config === [] && $previousConfig !== []) {
+            $config = $previousConfig;
+        }
 
         if (in_array($layer, ['firewall', 'pressure_policy'], true)) {
             $ns = filled($config['namespace'] ?? null)
@@ -58,13 +62,9 @@ final class ClusterLayerService
             }
         }
 
+        $oldManifestsToDelete = [];
         if ($existing instanceof KubernetesClusterLayer && is_string($previousNamespace) && $previousNamespace !== '' && ($config['namespace'] ?? null) !== $previousNamespace) {
-            foreach (self::manifestsFor($existing) as $oldManifest) {
-                if (($oldManifest['kind'] ?? '') === 'Namespace') {
-                    continue;
-                }
-                ObjectDeleter::deleteIfPresent($cluster, ObjectRef::of($oldManifest));
-            }
+            $oldManifestsToDelete = self::manifestsFor($existing);
         }
 
         $record = KubernetesClusterLayer::updateOrCreate(
@@ -77,7 +77,16 @@ final class ClusterLayerService
             ],
         );
 
-        return self::reconcileLayer($cluster, $record);
+        $reconciled = self::reconcileLayer($cluster, $record);
+
+        foreach ($oldManifestsToDelete as $oldManifest) {
+            if (($oldManifest['kind'] ?? '') === 'Namespace') {
+                continue;
+            }
+            ObjectDeleter::deleteIfPresent($cluster, ObjectRef::of($oldManifest));
+        }
+
+        return $reconciled;
     }
 
     public static function reconcileLayer(KubernetesCluster $cluster, KubernetesClusterLayer $layer): KubernetesClusterLayer

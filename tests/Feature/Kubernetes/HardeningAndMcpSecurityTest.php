@@ -9,11 +9,13 @@ use App\Mcp\Tools\ManageKubernetesDatabase;
 use App\Mcp\Tools\ManageKubernetesObservability;
 use App\Mcp\Tools\ManageKubernetesProvisioning;
 use App\Mcp\Tools\RestActionTool;
+use App\Models\CloudInitScript;
 use App\Models\CloudProviderToken;
 use App\Models\InstanceSettings;
 use App\Models\KubernetesExternalSecret;
 use App\Models\KubernetesServer;
 use App\Models\PrivateKey;
+use App\Models\RegistryCredential;
 use App\Models\Team;
 use App\Services\Kubernetes\Access\Ability;
 use App\Services\Kubernetes\Access\KubernetesAccess;
@@ -293,10 +295,19 @@ it('re-evaluates stale scans against current policy, prevents scan pod label for
         ->toThrow(KubernetesException::class, 'security gate');
 
     $mysqlCmd = DatabaseEngine::Mysql->restoreCommand('db.shop.svc', 'new_db', false);
-    expect($mysqlCmd)->toContain('GRANT ALL PRIVILEGES ON \`new_db\`.*')->toContain('DROP USER IF EXISTS')->toContain('-u "$imp_user"');
+    expect($mysqlCmd)
+        ->toContain('GRANT ALL PRIVILEGES ON \`new\_db\`.*')
+        ->toContain('--binary-mode')
+        ->toContain('DROP USER IF EXISTS')
+        ->toContain('-u "$imp_user"');
 
     $chCmd = DatabaseEngine::Clickhouse->restoreCommand('ch.shop.svc', 'new_ch', false);
-    expect($chCmd)->toContain('CREATE USER IF NOT EXISTS')->toContain('GRANT ALL ON new_ch.*');
+    expect($chCmd)
+        ->toContain('CREATE USER ${imp_user}')
+        ->toContain('GRANT ALL ON new_ch.*')
+        ->not->toContain('else');
+    expect(DatabaseEngine::Clickhouse->secretEnv(['username' => 'u', 'password' => 'p', 'database' => 'd']))
+        ->toHaveKey('CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT', '1');
 
     expect(fn () => GithubRunnerService::launch($this->world->cluster, [
         'repository' => 'acme/app',
@@ -372,4 +383,75 @@ it('re-evaluates stale scans against current policy, prevents scan pod label for
     ]);
     expect($k3s['cluster']->endpoint)->toBe('https://[2001:db8::10]:6443');
     expect($k3s['cloud_init'])->toContain('--tls-san');
+
+    $yamlInit = CloudInitScript::forceCreate([
+        'uuid' => (string) Str::uuid(),
+        'team_id' => $this->world->team->id,
+        'name' => 'yaml-init',
+        'script' => "#cloud-config\npackages:\n  - jq\nruncmd:\n  - echo ready\n",
+    ]);
+    $k3sYaml = K3sBootstrapService::provisionK3sCluster($this->world->team, [
+        'name' => 'yaml-k3s',
+        'cloud_provider_token_uuid' => $token->uuid,
+        'cloud_init_script_uuid' => $yamlInit->uuid,
+        'control_plane_count' => 1,
+        'worker_count' => 0,
+    ]);
+    expect($k3sYaml['cloud_init'])
+        ->toContain('jq')
+        ->toContain('echo ready')
+        ->not->toContain('coolify-custom-init.sh');
+
+    ServerSecurityPatchService::deployHostSecurityCollector($this->world->cluster);
+    $collectorPod = $this->world->fake->put([
+        'apiVersion' => 'v1',
+        'kind' => 'Pod',
+        'metadata' => [
+            'name' => 'kb-pod-1',
+            'namespace' => ServerSecurityPatchService::NAMESPACE,
+            'labels' => ['app.kubernetes.io/name' => ServerSecurityPatchService::COLLECTOR_NAME],
+        ],
+        'spec' => ['containers' => [['name' => 'security-collector', 'image' => ServerSecurityPatchService::KUBE_BENCH_IMAGE]]],
+    ]);
+    $this->world->fake->lines["{$collectorPod['metadata']['uid']}/security-collector"] = [
+        ServerSecurityPatchService::KUBE_BENCH_DELIMITER,
+        json_encode(['Totals' => ['total_pass' => 10, 'total_fail' => 5, 'total_warn' => 1, 'total_info' => 0]]),
+        ServerSecurityPatchService::KUBE_BENCH_DELIMITER,
+        json_encode(['Totals' => ['total_pass' => 42, 'total_fail' => 0, 'total_warn' => 2, 'total_info' => 1]]),
+    ];
+    ReconcileKubernetesInventory::run($this->world->cluster);
+    $audit = ServerSecurityPatchService::readHostSecurityAudit($this->world->cluster);
+    expect($audit[0]['totals']['pass'])->toBe(42);
+    expect($audit[0]['totals']['fail'])->toBe(0);
+
+    $reg = RegistryCredential::forceCreate([
+        'uuid' => (string) Str::uuid(),
+        'team_id' => $this->world->team->id,
+        'name' => 'priv-reg',
+        'registry' => 'ghcr.io',
+        'username' => 'bot',
+        'password' => 'secret',
+    ]);
+    $this->world->workload->update(['image' => 'ghcr.io/acme/web:1.0', 'registry_credential_id' => $reg->id]);
+    $privDigest = 'sha256:'.str_repeat('d', 64);
+    $scanPriv = SecurityScanService::scanWorkload($this->world->workload->fresh(), $privDigest);
+    $pullSecretName = 'coolify-scan-pull-'.substr($scanPriv->grype_job_name, strlen('coolify-grype-'));
+    expect($this->world->fake->get(new ObjectRef('v1', 'Secret', $pullSecretName, 'shop'))['type'])->toBe('kubernetes.io/dockerconfigjson');
+
+    $this->world->fake->change(new ObjectRef('batch/v1', 'Job', $scanPriv->grype_job_name, 'shop'), fn (array $j): array => [
+        ...$j,
+        'status' => ['failed' => 1, 'conditions' => [['type' => 'Failed', 'status' => 'True']]],
+    ]);
+    expect(SecurityScanService::reconcileScan($scanPriv->fresh())->status)->toBe('failed');
+    expect(fn () => $this->world->fake->get(new ObjectRef('v1', 'Secret', $pullSecretName, 'shop')))
+        ->toThrow(KubernetesException::class);
+
+    SecurityScanService::updatePolicy($this->world->cluster, [
+        'enabled' => true,
+        'block_deploy' => true,
+        'max_critical' => 0,
+        'ignored_cves' => ['CVE-2026-5555'],
+    ]);
+    $scan2->update(['status' => 'blocked']);
+    SecurityScanService::enforceDeployGate($this->world->workload->fresh(), $digest, 1);
 });

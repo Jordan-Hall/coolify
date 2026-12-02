@@ -13,6 +13,7 @@ use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\Yaml\Yaml;
 use Throwable;
 
 final class K3sBootstrapService
@@ -250,21 +251,48 @@ final class K3sBootstrapService
     /** @param list<string> $runcmd */
     private static function renderCloudConfig(array $runcmd, ?CloudInitScript $customInit = null): string
     {
-        $lines = ['#cloud-config', 'package_update: true'];
+        $config = [
+            'package_update' => true,
+        ];
+
         if ($customInit !== null && filled($customInit->script)) {
-            $encoded = base64_encode((string) $customInit->script);
-            $lines[] = 'write_files:';
-            $lines[] = '  - path: /usr/local/sbin/coolify-custom-init.sh';
-            $lines[] = '    permissions: "0700"';
-            $lines[] = '    encoding: b64';
-            $lines[] = "    content: {$encoded}";
-            $runcmd[] = '/usr/local/sbin/coolify-custom-init.sh';
-        }
-        $lines[] = 'runcmd:';
-        foreach ($runcmd as $cmd) {
-            $lines[] = '  - '.json_encode($cmd, JSON_UNESCAPED_SLASHES);
+            $script = ltrim((string) $customInit->script);
+            if (str_starts_with($script, '#cloud-config')) {
+                try {
+                    $parsed = Yaml::parse($script);
+                } catch (Throwable $e) {
+                    throw new KubernetesException(ErrorCode::Invalid, 'Custom #cloud-config script is not valid YAML: '.$e->getMessage());
+                }
+                if (! is_array($parsed)) {
+                    throw new KubernetesException(ErrorCode::Invalid, 'Custom #cloud-config script must be a YAML mapping.');
+                }
+                if (isset($parsed['packages']) && is_array($parsed['packages'])) {
+                    $config['packages'] = array_values($parsed['packages']);
+                }
+                if (isset($parsed['ssh_authorized_keys']) && is_array($parsed['ssh_authorized_keys'])) {
+                    $config['ssh_authorized_keys'] = array_values($parsed['ssh_authorized_keys']);
+                }
+                if (isset($parsed['write_files']) && is_array($parsed['write_files'])) {
+                    $config['write_files'] = array_values($parsed['write_files']);
+                }
+                if (isset($parsed['runcmd']) && is_array($parsed['runcmd'])) {
+                    foreach ($parsed['runcmd'] as $cmd) {
+                        $runcmd[] = $cmd;
+                    }
+                }
+            } else {
+                $config['write_files'] = [[
+                    'path' => '/usr/local/sbin/coolify-custom-init.sh',
+                    'permissions' => '0700',
+                    'encoding' => 'b64',
+                    'content' => base64_encode((string) $customInit->script),
+                ]];
+                $runcmd[] = '/usr/local/sbin/coolify-custom-init.sh';
+            }
         }
 
-        return implode("\n", $lines)."\n";
+        $config['runcmd'] = $runcmd;
+
+        return "#cloud-config\n".Yaml::dump($config, 4, 2);
     }
 }

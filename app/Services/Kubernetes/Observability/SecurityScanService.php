@@ -14,6 +14,7 @@ use App\Services\Kubernetes\ErrorCode;
 use App\Services\Kubernetes\KubernetesException;
 use App\Services\Kubernetes\KubernetesGateway;
 use App\Services\Kubernetes\ObjectApplier;
+use App\Services\Kubernetes\ObjectDeleter;
 use Illuminate\Support\Str;
 
 final class SecurityScanService
@@ -107,11 +108,18 @@ final class SecurityScanService
 
         if ($scan->status !== 'running') {
             if ($scan->sbom === null && filled($scan->syft_job_name)) {
-                $sbom = self::readSyftSbom($gateway, $cluster, $workload, (string) $scan->syft_job_name);
-                if ($sbom !== null) {
-                    $scan->update(['sbom' => $sbom]);
+                $syftState = self::jobState($gateway, $cluster, $workload->namespace, (string) $scan->syft_job_name);
+                if ($syftState['state'] === 'complete') {
+                    $sbom = self::readSyftSbom($gateway, $cluster, $workload, (string) $scan->syft_job_name);
+                    if ($sbom !== null) {
+                        $scan->update(['sbom' => $sbom]);
+                    }
+                    self::cleanupPullSecret($cluster, $workload->namespace, (string) $scan->grype_job_name);
 
                     return $scan->refresh();
+                }
+                if ($syftState['state'] === 'failed') {
+                    self::cleanupPullSecret($cluster, $workload->namespace, (string) $scan->grype_job_name);
                 }
             }
 
@@ -125,6 +133,7 @@ final class SecurityScanService
 
         if ($grypeState['state'] === 'failed') {
             $scan->update(['status' => 'failed', 'scanned_at' => now()]);
+            self::cleanupPullSecret($cluster, $workload->namespace, (string) $scan->grype_job_name);
 
             return $scan->refresh();
         }
@@ -133,6 +142,7 @@ final class SecurityScanService
         $parsedGrype = $grypeRaw !== null ? json_decode($grypeRaw, true) : null;
         if (! is_array($parsedGrype) || ! isset($parsedGrype['matches']) || ! is_array($parsedGrype['matches'])) {
             $scan->update(['status' => 'failed', 'scanned_at' => now()]);
+            self::cleanupPullSecret($cluster, $workload->namespace, (string) $scan->grype_job_name);
 
             return $scan->refresh();
         }
@@ -160,9 +170,15 @@ final class SecurityScanService
         }
 
         $counts = self::countActiveVulnerabilities($allVulns, $ignored);
-        $sbom = filled($scan->syft_job_name)
-            ? self::readSyftSbom($gateway, $cluster, $workload, (string) $scan->syft_job_name)
-            : null;
+        $syftDone = true;
+        $sbom = null;
+        if (filled($scan->syft_job_name)) {
+            $syftState = self::jobState($gateway, $cluster, $workload->namespace, (string) $scan->syft_job_name);
+            $syftDone = $syftState['state'] !== 'running';
+            if ($syftState['state'] === 'complete') {
+                $sbom = self::readSyftSbom($gateway, $cluster, $workload, (string) $scan->syft_job_name);
+            }
+        }
         $gateBlocked = self::isBlockedByPolicy($counts, $policy);
 
         $scan->update([
@@ -176,6 +192,10 @@ final class SecurityScanService
             'ignored_cves' => $ignored,
             'scanned_at' => now(),
         ]);
+
+        if ($syftDone) {
+            self::cleanupPullSecret($cluster, $workload->namespace, (string) $scan->grype_job_name);
+        }
 
         if ($gateBlocked) {
             ClusterNotificationService::emit(
@@ -256,8 +276,20 @@ final class SecurityScanService
                 'low' => (int) $latest->low_count,
             ];
 
-        if ($latest->status === 'blocked' || self::isBlockedByPolicy($counts, $policy)) {
+        if (self::isBlockedByPolicy($counts, $policy)) {
             throw new KubernetesException(ErrorCode::Refused, "Deployment blocked by image security gate for digest {$digest} (critical: {$counts['critical']}, high: {$counts['high']}).");
+        }
+    }
+
+    private static function cleanupPullSecret(KubernetesCluster $cluster, string $namespace, string $grypeJobName): void
+    {
+        if (! str_starts_with($grypeJobName, 'coolify-grype-')) {
+            return;
+        }
+        $secretName = 'coolify-scan-pull-'.substr($grypeJobName, strlen('coolify-grype-'));
+        try {
+            ObjectDeleter::deleteIfPresent($cluster, new ObjectRef('v1', 'Secret', $secretName, $namespace));
+        } catch (KubernetesException) {
         }
     }
 

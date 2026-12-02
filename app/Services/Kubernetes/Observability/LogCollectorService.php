@@ -66,7 +66,9 @@ final class LogCollectorService
             return $cfg['log_drain'];
         }
 
-        $hasApiKey = filled($config['api_key'] ?? null);
+        $apiKeyProvided = array_key_exists('api_key', $config) && $config['api_key'] !== null;
+        $hasApiKey = filled($config['api_key'] ?? null) || (! $apiKeyProvided && (bool) ($cfg['log_drain']['has_api_key'] ?? false));
+        $cfg['log_drain']['has_api_key'] = $hasApiKey;
         $image = $collector === 'alloy' ? self::ALLOY_IMAGE : self::FLUENT_BIT_IMAGE;
         $configKey = $collector === 'alloy' ? 'config.alloy' : 'fluent-bit.conf';
         $args = $collector === 'alloy'
@@ -88,48 +90,53 @@ final class LogCollectorService
                 'metadata' => ['name' => self::COLLECTOR_NAME.'-config', 'namespace' => self::NAMESPACE],
                 'data' => [$configKey => $configBody],
             ],
-            [
+        ];
+        if ($apiKeyProvided || ! ($cfg['log_drain']['has_api_key'] ?? false)) {
+            $manifests[] = [
                 'apiVersion' => 'v1',
                 'kind' => 'Secret',
                 'metadata' => ['name' => self::COLLECTOR_NAME.'-secret', 'namespace' => self::NAMESPACE],
                 'type' => 'Opaque',
                 'stringData' => ['LOG_DRAIN_API_KEY' => (string) ($config['api_key'] ?? '')],
+            ];
+        }
+        $manifests[] = [
+            'apiVersion' => 'apps/v1',
+            'kind' => 'DaemonSet',
+            'metadata' => [
+                'name' => self::COLLECTOR_NAME,
+                'namespace' => self::NAMESPACE,
+                'labels' => ['app.kubernetes.io/name' => self::COLLECTOR_NAME, 'coolify.io/collector' => $collector],
             ],
-            [
-                'apiVersion' => 'apps/v1',
-                'kind' => 'DaemonSet',
-                'metadata' => [
-                    'name' => self::COLLECTOR_NAME,
-                    'namespace' => self::NAMESPACE,
-                    'labels' => ['app.kubernetes.io/name' => self::COLLECTOR_NAME, 'coolify.io/collector' => $collector],
-                ],
-                'spec' => [
-                    'selector' => ['matchLabels' => ['app.kubernetes.io/name' => self::COLLECTOR_NAME]],
-                    'template' => [
-                        'metadata' => ['labels' => ['app.kubernetes.io/name' => self::COLLECTOR_NAME, 'coolify.io/collector' => $collector]],
-                        'spec' => [
-                            'automountServiceAccountToken' => false,
-                            'containers' => [[
-                                'name' => $collector,
-                                'image' => $image,
-                                'args' => $args,
-                                'envFrom' => [['secretRef' => ['name' => self::COLLECTOR_NAME.'-secret']]],
-                                'volumeMounts' => [
-                                    ['name' => 'config', 'mountPath' => '/etc/collector', 'readOnly' => true],
-                                    ['name' => 'varlogpods', 'mountPath' => '/var/log/pods', 'readOnly' => true],
-                                    ['name' => 'varlogcontainers', 'mountPath' => '/var/log/containers', 'readOnly' => true],
-                                    ['name' => 'state', 'mountPath' => '/var/lib/alloy'],
-                                    ['name' => 'tmp', 'mountPath' => '/tmp'],
-                                ],
-                                'securityContext' => ['allowPrivilegeEscalation' => false, 'readOnlyRootFilesystem' => true, 'capabilities' => ['drop' => ['ALL']]],
-                            ]],
-                            'volumes' => [
-                                ['name' => 'config', 'configMap' => ['name' => self::COLLECTOR_NAME.'-config']],
-                                ['name' => 'varlogpods', 'hostPath' => ['path' => '/var/log/pods']],
-                                ['name' => 'varlogcontainers', 'hostPath' => ['path' => '/var/log/containers']],
-                                ['name' => 'state', 'emptyDir' => (object) []],
-                                ['name' => 'tmp', 'emptyDir' => (object) []],
+            'spec' => [
+                'selector' => ['matchLabels' => ['app.kubernetes.io/name' => self::COLLECTOR_NAME]],
+                'template' => [
+                    'metadata' => [
+                        'labels' => ['app.kubernetes.io/name' => self::COLLECTOR_NAME, 'coolify.io/collector' => $collector],
+                        'annotations' => ['coolify.io/config-checksum' => hash('sha256', $configBody)],
+                    ],
+                    'spec' => [
+                        'automountServiceAccountToken' => false,
+                        'containers' => [[
+                            'name' => $collector,
+                            'image' => $image,
+                            'args' => $args,
+                            'envFrom' => [['secretRef' => ['name' => self::COLLECTOR_NAME.'-secret', 'optional' => true]]],
+                            'volumeMounts' => [
+                                ['name' => 'config', 'mountPath' => '/etc/collector', 'readOnly' => true],
+                                ['name' => 'varlogpods', 'mountPath' => '/var/log/pods', 'readOnly' => true],
+                                ['name' => 'varlogcontainers', 'mountPath' => '/var/log/containers', 'readOnly' => true],
+                                ['name' => 'state', 'mountPath' => '/var/lib/alloy'],
+                                ['name' => 'tmp', 'mountPath' => '/tmp'],
                             ],
+                            'securityContext' => ['allowPrivilegeEscalation' => false, 'readOnlyRootFilesystem' => true, 'capabilities' => ['drop' => ['ALL']]],
+                        ]],
+                        'volumes' => [
+                            ['name' => 'config', 'configMap' => ['name' => self::COLLECTOR_NAME.'-config']],
+                            ['name' => 'varlogpods', 'hostPath' => ['path' => '/var/log/pods']],
+                            ['name' => 'varlogcontainers', 'hostPath' => ['path' => '/var/log/containers']],
+                            ['name' => 'state', 'emptyDir' => (object) []],
+                            ['name' => 'tmp', 'emptyDir' => (object) []],
                         ],
                     ],
                 ],

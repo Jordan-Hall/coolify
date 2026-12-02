@@ -413,7 +413,10 @@ final readonly class DatabaseRenderer
             ],
             // initdb refuses a directory that is not empty, such as a volume with a lost+found.
             ...($engine === DatabaseEngine::Postgresql ? ['env' => [['name' => 'PGDATA', 'value' => $engine->dataPath().'/pgdata']]] : []),
-            'envFrom' => [['secretRef' => ['name' => $this->secretName()]]],
+            'envFrom' => [
+                ['secretRef' => ['name' => $this->secretName()]],
+                ['secretRef' => ['name' => $this->database->object_name.'-external-secrets', 'optional' => true]],
+            ],
             'volumeMounts' => $volumeMounts,
             'readinessProbe' => $engine->readinessProbe(),
             'resources' => array_filter([
